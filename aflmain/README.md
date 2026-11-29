@@ -1,5 +1,19 @@
 # Afillimetrics — Ecossistema de Automação para Afiliados
 
+## Atualização 26/11/2026 — Issue 03: metas, preferências e onboarding
+
+- Novos cadastros seguem para `/onboarding/` após criar a conta e entrar automaticamente.
+- O formulário inicial salva investimento mensal planejado, retorno mensal esperado, plataformas de divulgação e nicho em `PerfilUsuario`, o mesmo registro central já utilizado pela página `/perfil/`.
+- Após salvar as preferências, um modal pergunta se a pessoa já tem experiência no mercado de afiliados. A resposta e o estado de conclusão são persistidos no perfil; o acesso à Home retoma o onboarding enquanto ele estiver pendente.
+- Os tutoriais de iniciante e de usuário experiente são configuráveis em **Django Admin → Tutoriais de onboarding**. A migration cria os dois registros-base desativados e sem URLs. Configure e teste os destinos antes de ativá-los; nenhum link de vídeo foi presumido.
+- Perfis existentes recebem os estados de onboarding como concluídos por padrão para não interromper usuários atuais. Somente o fluxo de cadastro novo marca os estados como pendentes.
+- A migration `core/migrations/0012_user_onboarding_and_tutorials.py` preserva os campos de metas/preferências já adicionados pela Issue 01 e cria apenas os estados de onboarding e o catálogo de tutoriais.
+- Testes isolados: `run_tests.cmd core.test_onboarding`; suíte completa: `run_tests.cmd all`. Consulte `docs/TESTES.md`.
+
+**Commit previsto:** `feat(profile): adicionar metas, preferências e onboarding`. Não marque a Issue 03 como concluída antes de executar as verificações Django, a migration em banco de teste e os casos descritos na matriz.
+
+---
+
 ## Atualização 26/11/2026 — Issue 02: segundo fator e proteção de login
 
 - A autenticação central agora oferece TOTP RFC 6238 (SHA-1, seis dígitos, 30 segundos), QR Code padrão e ativação somente após confirmação do código. A configuração fica em **Perfil → Segurança da conta** (`/perfil/seguranca/`).
@@ -843,7 +857,7 @@ Para executar **todos os módulos de teste catalogados**, inclusive Magalu e Des
 run_tests.cmd all
 ```
 
-Cadastro, login, perfil e exclusão de conta também podem ser executados separadamente por classe: `run_tests.cmd core.test_authentication.RegistrationTests`, `run_tests.cmd core.test_authentication.LoginTests`, `run_tests.cmd core.test_profile.ProfileTests` e `run_tests.cmd core.test_profile.AccountDeletionTests`. Os demais módulos têm comandos isolados. A matriz completa, os comandos e o procedimento da página de testes estão em [`docs/TESTES.md`](docs/TESTES.md).
+Cadastro, login, perfil, onboarding e exclusão de conta também podem ser executados separadamente: `run_tests.cmd core.test_authentication.RegistrationTests`, `run_tests.cmd core.test_authentication.LoginTests`, `run_tests.cmd core.test_profile.ProfileTests`, `run_tests.cmd core.test_onboarding` e `run_tests.cmd core.test_profile.AccountDeletionTests`. Os demais módulos têm comandos isolados. A matriz completa, os comandos e o procedimento da página de testes estão em [`docs/TESTES.md`](docs/TESTES.md).
 
 Em desenvolvimento, um usuário staff com `DEBUG=True` pode abrir `http://127.0.0.1:8000/desenvolvimento/testes/` e executar cada suíte pela interface. A página usa um SQLite temporário, não o banco configurado do projeto, e não fica disponível em produção.
 

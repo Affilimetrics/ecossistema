@@ -1,7 +1,7 @@
 # Plano e execução de testes — AffiliMetrics
 
 **Atualizado em:** 26/11/2026  
-**Escopo desta revisão:** Issues 01 e 02 do roadmap — cadastro, perfil, autenticação, TOTP, dispositivos confiáveis, bloqueio de tentativas e recuperação de acesso.
+**Escopo desta revisão:** Issues 01, 02 e 03 do roadmap — cadastro, perfil, autenticação, TOTP, dispositivos confiáveis, bloqueio de tentativas, recuperação de acesso, metas, preferências e onboarding.
 
 ## 1. Framework adotado
 
@@ -29,6 +29,7 @@ run_tests.cmd core.test_authentication.RegistrationTests
 run_tests.cmd core.test_authentication.LoginTests
 run_tests.cmd core.test_security
 run_tests.cmd core.test_profile.ProfileTests
+run_tests.cmd core.test_onboarding
 run_tests.cmd core.test_profile.AccountDeletionTests
 run_tests.cmd core.test_test_runner
 run_tests.cmd all
@@ -44,6 +45,7 @@ A tabela abaixo informa os rótulos Django correspondentes; pode ser usada diret
 | Login e sessão (Issue 01) | `run_tests.cmd core.test_authentication.LoginTests` | Login por e-mail, contas legadas, duração da sessão, credenciais inválidas e redirecionamento seguro. |
 | Segurança e TOTP (Issue 02) | `run_tests.cmd core.test_security` | Vetor RFC 6238, URI/QR de provisionamento, segredo criptografado, ativação mediante código, primeiro acesso, confiança/revogação de dispositivo, cinco falhas, lock compartilhado, token de recuperação único/expirável e isolamento multiusuário. |
 | Perfil e preferências (Issue 01) | `run_tests.cmd core.test_profile.ProfileTests` | Edição de perfil, e-mail, metas, preferências, senha e foto. |
+| Metas, preferências e onboarding (Issue 03) | `run_tests.cmd core.test_onboarding` | Rota autenticada, gravação central no PerfilUsuario, validação de metas/plataformas, modal de experiência, seleção de tutorial por perfil, configuração ausente/inativa, conclusão única, retorno à Home e compatibilidade de perfis antigos. |
 | Exclusão de conta (Issue 01) | `run_tests.cmd core.test_profile.AccountDeletionTests` | Confirmação, relações protegidas, cascata, dados de outras contas e remoção da foto. |
 | Core e ofertas | `run_tests.cmd core.tests` | Serviços de ofertas, autenticação existente, acesso protegido, templates e ranking de produtos. |
 | Ferramentas integradas na Home | `run_tests.cmd core.test_advanced_tools` | Rotas namespaced, autenticação compartilhada, métricas e isolamento CPA/ROI. |
@@ -91,6 +93,7 @@ python manage.py makemigrations --check --dry-run
 run_tests.cmd core.test_authentication
 run_tests.cmd core.test_security
 run_tests.cmd core.test_profile
+run_tests.cmd core.test_onboarding
 run_tests.cmd core.test_test_runner
 run_tests.cmd all
 ```
@@ -153,13 +156,30 @@ Não use `flush`, não apague o banco local e não remova migrations para resolv
 
 **Status de execução desta entrega:** os testes foram adicionados e incluídos nos comandos, mas não foram executados nesta sessão. O ambiente disponível não possui Django e dependências do projeto, e a instalação não pôde ser obtida por indisponibilidade de rede/DNS. Só marque os casos como aprovados após executá-los localmente com `pip install -r requirements.txt` e as verificações obrigatórias.
 
-## 8. Interpretação e limites de cobertura
+## 8. Matriz de testes obrigatórios — Issue 03
+
+| Critério da Issue 03 | Teste automatizado |
+|---|---|
+| Preferências iniciais persistidas no perfil do usuário autenticado e isoladas de outras contas | `OnboardingTests.test_preferences_are_saved_to_the_authenticated_users_profile`, `OnboardingTests.test_another_users_preferences_are_not_modified` |
+| Campos opcionais não geram valores presumidos | `OnboardingTests.test_optional_preferences_can_be_saved_without_inventing_values` |
+| Valores negativos e plataformas não cadastradas rejeitados | `OnboardingTests.test_negative_amounts_and_unknown_platform_are_rejected` |
+| Modal de experiência exibido após salvar preferências | `OnboardingTests.test_preferences_are_saved_to_the_authenticated_users_profile` |
+| Iniciante redirecionado ao tutorial correspondente | `OnboardingTests.test_beginner_is_redirected_to_configured_beginner_tutorial` |
+| Usuário experiente redirecionado ao tutorial correspondente | `OnboardingTests.test_experienced_user_is_redirected_to_configured_experienced_tutorial` |
+| Ausência ou desativação de tutorial não bloqueia conclusão nem afirma abertura de vídeo | `OnboardingTests.test_missing_tutorial_does_not_block_completion_or_claim_a_video_was_sent`, `OnboardingTests.test_inactive_tutorial_is_not_used` |
+| Onboarding concluído não reaparece | `OnboardingTests.test_completed_onboarding_does_not_repeat` |
+| Home retoma onboarding pendente | `OnboardingTests.test_home_redirects_new_account_until_onboarding_is_completed` |
+| Preferências continuam editáveis em Perfil | `OnboardingTests.test_profile_preferences_remain_editable_after_onboarding` |
+| Perfis anteriores não são forçados a repetir o onboarding | `OnboardingTests.test_old_profiles_default_to_completed_and_are_not_forced_through_onboarding` |
+| URL do tutorial limitada a HTTP/HTTPS | `OnboardingTutorialValidationTests.test_tutorial_rejects_non_http_url` |
+
+## 9. Interpretação e limites de cobertura
 
 A matriz do item 3 inclui **todos os módulos de teste automatizados encontrados nesta versão do ZIP**: Core, API Desktop, Magalu, TPB, LTV, CPA, ROI e parser Desktop. Como Magalu e Desktop possuem pacotes de testes que não estão em `INSTALLED_APPS`, a suíte completa usa rótulos explícitos; o comando padrão `python manage.py test` sozinho não garante a execução desses pacotes. As suítes testam os comportamentos indicados na tabela, não comprovam todos os cenários possíveis de cada módulo nem substituem um teste de aceitação operacional com serviços externos reais.
 
 Ao adicionar uma funcionalidade, inclua o teste novo na suíte apropriada, atualize esta matriz e disponibilize o comando isolado correspondente. Não declare cobertura de um fluxo se ele não tiver um teste executável.
 
-## 9. Regras para dados de teste
+## 10. Regras para dados de teste
 
 - Use usuários, produtos, contas e credenciais fictícios.
 - Não use tokens de produção, cookies pessoais ou banco de produção nos testes.

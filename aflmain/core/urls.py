@@ -43,6 +43,7 @@ urlpatterns = [
     path("login/recuperar/<uidb64>/<token>/", security_views.confirm_login_recovery, name="security_recovery_confirm"),
 
     path("cadastro/", views.cadastro, name="cadastro"),
+    path("onboarding/", views.onboarding, name="onboarding"),
     path("perfil/", views.perfil, name="perfil"),
     path("perfil/seguranca/", security_views.security_settings, name="security_settings"),
     path("perfil/seguranca/totp/iniciar/", security_views.start_totp_setup, name="security_totp_start"),

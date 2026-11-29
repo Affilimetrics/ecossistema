@@ -423,3 +423,38 @@ O aplicativo desktop solicita TOTP quando a conta está protegida e a instalaç�
 - Testes: `core.test_security` e `core.test_desktop_api`; execução completa via `run_tests.cmd all`. Ver `docs/TESTES.md`.
 
 **Commit obrigatório após revisão e testes:** `feat(security): adicionar TOTP e proteção contra brute force`. Não considerar a Issue 02 concluída até `python manage.py check`, `python manage.py makemigrations --check --dry-run`, migrations em banco de teste e a matriz de testes desta issue passarem.
+
+
+## 21. Metas, preferências e onboarding — Issue 03
+
+### 21.1 Fonte de dados
+
+As metas e preferências continuam centralizadas em `core.PerfilUsuario`, relacionado por `OneToOneField` ao `auth.User`. Os campos `meta_investimento_mensal`, `meta_retorno_mensal`, `plataformas_divulgacao` e `nicho` já existiam desde a Issue 01; a Issue 03 reutiliza esses campos e não cria uma segunda tabela de preferências. `/perfil/` permanece como tela de edição posterior.
+
+A Issue 03 acrescenta os estados:
+
+- `onboarding_preferences_completed`: indica que o formulário inicial foi salvo;
+- `onboarding_completed`: indica que a pergunta de experiência foi respondida e o onboarding terminou;
+- `affiliate_market_experience`: `True` para usuário experiente, `False` para iniciante e `NULL` enquanto não há resposta (ou para perfis legados).
+
+Na migration `core/0012_user_onboarding_and_tutorials.py`, os valores padrão de conclusão são `True` para perfis existentes e para novos registros criados fora do fluxo de cadastro. O cadastro da aplicação define ambos como `False` explicitamente. Isso evita interromper usuários existentes e não altera suas metas ou preferências já gravadas.
+
+### 21.2 Fluxo
+
+- Cadastro cria usuário e `PerfilUsuario` em uma transação, autentica o usuário e redireciona para `/onboarding/`.
+- A primeira etapa permite salvar investimento mensal, retorno esperado, plataformas selecionadas e nicho. Os campos podem ficar vazios; valores negativos e plataformas fora das opções cadastradas são rejeitados no servidor.
+- Depois de salvar, a página apresenta o modal perguntando se o usuário já tem experiência no mercado de afiliados.
+- A resposta é persistida e marca `onboarding_completed=True`. A Home redireciona para `/onboarding/` enquanto esse estado estiver pendente, inclusive no retorno ao painel depois de novo login. As preferências ficam disponíveis centralmente por `request.user.perfil_local` para consumo futuro; a aplicação de pesos/filtros ao sistema de recomendações pertence à Issue 11, que define a personalização do catálogo.
+- Depois da resposta, o sistema redireciona para o vídeo configurado da categoria correspondente. Se o tutorial estiver ausente, inativo ou sem URL, o onboarding é concluído e o usuário recebe um aviso para continuar ao painel; não é inventado um destino.
+
+### 21.3 Configuração de tutoriais
+
+`core.OnboardingTutorial` mantém no banco uma configuração por nível (`BEGINNER` ou `EXPERIENCED`), com título, URL e estado ativo. A migration cria os dois registros-base, desativados e sem URL. Um usuário staff deve abrir **Django Admin → Tutoriais de onboarding**, configurar URLs HTTP/HTTPS válidas, testar os destinos e ativar cada registro. A alteração dos vídeos futuros não exige mudança de código ou nova migration.
+
+A especificação/ZIP de origem não forneceu URLs de vídeos; por isso, nenhum endereço de YouTube ou outro provedor foi presumido nesta entrega. Sem configuração ativa, a aplicação informa que o vídeo ainda não está disponível, sem afirmar que abriu ou enviou um tutorial.
+
+### 21.4 Testes e rastreabilidade
+
+A suíte `core.test_onboarding` cobre autenticação da rota, persistência das quatro preferências, validação de valores/plataformas, modal após a etapa inicial, redirecionamentos para tutoriais configurados, ausência de tutorial, conclusão única, acesso Home enquanto pendente, edição posterior em Perfil, isolamento entre usuários e compatibilidade de perfis legados. Ela está incluída em `run_tests.cmd all` e no painel local de testes (`onboarding`). Ver `docs/TESTES.md`.
+
+**Commit previsto após revisão e validação:** `feat(profile): adicionar metas, preferências e onboarding`. A implementação dos campos de meta continua atribuída à Issue 01; a Issue 03 implementa a jornada inicial e o roteamento de tutoriais sobre esses campos. Não marcar a issue como concluída enquanto `manage.py check`, `makemigrations --check --dry-run`, migration em banco de teste e testes Django não passarem.

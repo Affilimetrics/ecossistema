@@ -89,6 +89,39 @@ class CadastroForm(forms.Form):
         return cleaned
 
 
+class OnboardingPreferencesForm(forms.Form):
+    """Preferências iniciais; reutiliza as mesmas opções exibidas no Perfil."""
+
+    meta_investimento_mensal = forms.DecimalField(
+        required=False, min_value=0, max_digits=12, decimal_places=2,
+        label="Quanto pretende investir por mês?",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.01"}),
+    )
+    meta_retorno_mensal = forms.DecimalField(
+        required=False, min_value=0, max_digits=12, decimal_places=2,
+        label="Qual retorno mensal espera alcançar?",
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.01"}),
+    )
+    plataformas_divulgacao = forms.MultipleChoiceField(
+        required=False, choices=PLATAFORMAS_DIVULGACAO,
+        widget=forms.CheckboxSelectMultiple,
+        label="Em quais plataformas pretende divulgar?",
+        error_messages={"invalid_choice": "Selecione uma plataforma válida."},
+    )
+    nicho = forms.CharField(
+        max_length=120, required=False, strip=True, label="Qual é seu nicho de atuação?",
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Ex.: casa e decoração"}),
+    )
+
+
+class OnboardingExperienceForm(forms.Form):
+    experienced = forms.ChoiceField(
+        choices=(("no", "Ainda não tenho experiência"), ("yes", "Sim, já tenho experiência")),
+        widget=forms.RadioSelect,
+        error_messages={"invalid_choice": "Selecione uma das opções para continuar."},
+    )
+
+
 class PerfilForm(forms.Form):
     nome = forms.CharField(max_length=150, label="Nome")
     email = forms.EmailField(label="E-mail")

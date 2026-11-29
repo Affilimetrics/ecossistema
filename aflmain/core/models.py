@@ -289,10 +289,47 @@ class PerfilUsuario(models.Model):
     meta_retorno_mensal = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     plataformas_divulgacao = models.JSONField(default=list, blank=True)
     nicho = models.CharField(max_length=120, blank=True, default="")
+    # Contas anteriores à Issue 03 são consideradas já integradas para não
+    # interromper o fluxo de quem já utiliza o sistema. O cadastro novo marca
+    # explicitamente estes estados como False.
+    onboarding_preferences_completed = models.BooleanField(default=True)
+    onboarding_completed = models.BooleanField(default=True)
+    affiliate_market_experience = models.BooleanField(null=True, blank=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"Perfil de {self.owner}"
+
+
+class OnboardingTutorial(models.Model):
+    EXPERIENCE_LEVELS = (
+        ("BEGINNER", "Ainda não tenho experiência"),
+        ("EXPERIENCED", "Já tenho experiência"),
+    )
+
+    experience_level = models.CharField(max_length=12, choices=EXPERIENCE_LEVELS, unique=True)
+    title = models.CharField(max_length=160)
+    video_url = models.URLField(max_length=500, blank=True, default="", help_text="URL completa do vídeo (HTTP ou HTTPS). Configure e teste o destino antes de ativar o tutorial.")
+    is_active = models.BooleanField(default=False, help_text="Ative somente depois de configurar a URL do vídeo.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["experience_level"]
+        verbose_name = "tutorial de onboarding"
+        verbose_name_plural = "tutoriais de onboarding"
+
+    def clean(self):
+        from urllib.parse import urlsplit
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+        if self.video_url:
+            parsed = urlsplit(self.video_url.strip())
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValidationError({"video_url": "Informe uma URL de vídeo HTTP ou HTTPS válida."})
+
+    def __str__(self):
+        return self.get_experience_level_display()
 
 
 class ProgressoColeta(models.Model):

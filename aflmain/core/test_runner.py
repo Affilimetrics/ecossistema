@@ -13,6 +13,7 @@ ALL_TEST_LABELS = [
     "core.test_authentication",
     "core.test_security",
     "core.test_profile",
+    "core.test_onboarding",
     "core.tests",
     "core.test_advanced_tools",
     "core.test_desktop_api",
@@ -51,6 +52,11 @@ TEST_SUITES = {
         "description": "Dados pessoais, e-mail, metas, fuso, preferências, senha e foto de perfil.",
         "labels": ["core.test_profile.ProfileTests"],
     },
+    "onboarding": {
+        "title": "Metas, preferências e onboarding",
+        "description": "Preferências iniciais, escolha de experiência, tutoriais configuráveis, conclusão e isolamento por usuário.",
+        "labels": ["core.test_onboarding"],
+    },
     "exclusao_conta": {
         "title": "Exclusão de conta e dados vinculados",
         "description": "Senha e confirmação, limpeza de relações protegidas, dados de outras contas e foto de perfil.",
@@ -59,7 +65,7 @@ TEST_SUITES = {
     "core": {
         "title": "Core, dashboard e API Desktop",
         "description": "Fluxos principais, ferramentas avançadas, isolamento de dados e API desktop.",
-        "labels": ["core.tests", "core.test_advanced_tools", "core.test_desktop_api", "core.test_security", "core.test_testing_portal", "core.test_test_runner"],
+        "labels": ["core.tests", "core.test_advanced_tools", "core.test_desktop_api", "core.test_security", "core.test_onboarding", "core.test_testing_portal", "core.test_test_runner"],
     },
     "magalu": {
         "title": "Magalu e validação de afiliados",

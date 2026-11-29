@@ -26,7 +26,7 @@ class RegistrationTests(TestCase):
 
     def test_registration_creates_user_profile_and_bcrypt_sha256_hash(self):
         response = self.client.post(reverse("cadastro"), self.payload())
-        self.assertRedirects(response, reverse("home"))
+        self.assertRedirects(response, reverse("onboarding"))
         user = User.objects.get(email="pessoa@example.com")
         profile = PerfilUsuario.objects.get(owner=user)
         self.assertEqual(user.username, "pessoa@example.com")
@@ -35,6 +35,8 @@ class RegistrationTests(TestCase):
         self.assertTrue(user.password.startswith("bcrypt_sha256$"))
         self.assertEqual(str(profile.data_nascimento), "1992-04-03")
         self.assertEqual(profile.telefone, "+55 11 99999-0000")
+        self.assertFalse(profile.onboarding_preferences_completed)
+        self.assertFalse(profile.onboarding_completed)
         self.assertTrue(response.wsgi_request.user.is_authenticated)
 
     def test_duplicate_email_is_rejected_case_insensitively(self):

@@ -145,22 +145,35 @@ Os casos foram adicionados, mas não devem ser marcados como aprovados antes da 
 ## Issue 03 --- Metas, preferências e onboarding do usuário
 
 **Prioridade:** P1\
+**Status:** `[-]` Implementação adicionada; validação automatizada e operacional pendente.\
 **Commit:** `feat(profile): adicionar metas, preferências e onboarding`\
 **Dependências:** Issue 01.\
 **Requisitos:** RF010, RF011; apoio a RF019.
 
 ### Escopo
 
--   [ ] Exibir formulário após cadastro com investimento mensal, retorno
-    esperado mensal, plataformas de divulgação e nicho.
--   [ ] Persistir preferências em estrutura central vinculada ao
-    usuário.
--   [ ] Permitir edição posterior no Perfil.
--   [ ] Após definição inicial, exibir modal perguntando se o usuário já
+-   [x] Exibir formulário após cadastro com investimento mensal, retorno
+    esperado mensal, plataformas de divulgação e nicho. (campos existentes de Perfil reutilizados)
+-   [x] Persistir preferências em estrutura central vinculada ao
+    usuário (`PerfilUsuario`).
+-   [x] Permitir edição posterior no Perfil (já disponível desde a Issue 01; validado na suíte da Issue 03).
+-   [x] Após definição inicial, exibir modal perguntando se o usuário já
     tem experiência no mercado.
--   [ ] Direcionar o usuário ao tutorial em vídeo correspondente.
--   [ ] Disponibilizar estado de onboarding concluído para evitar
+-   [x] Direcionar o usuário ao tutorial em vídeo correspondente quando
+    houver URL ativa configurada no Django Admin.
+-   [x] Disponibilizar estado de onboarding concluído para evitar
     repetição indevida.
+
+### Registro desta execução (26/11/2026)
+
+- O cadastro passa a encaminhar o novo usuário para `/onboarding/`; as preferências são gravadas nos campos já existentes de `PerfilUsuario` e continuam editáveis em `/perfil/`.
+- O estado do fluxo e a resposta de experiência são persistidos em `onboarding_preferences_completed`, `onboarding_completed` e `affiliate_market_experience`.
+- A migration `core/migrations/0012_user_onboarding_and_tutorials.py` preserva contas anteriores (marcadas como concluídas), cria os estados do perfil e semeia dois registros-base de tutoriais desativados.
+- `core.OnboardingTutorial` é configurável em Django Admin, com uma entrada para iniciantes e outra para usuários experientes. Não foram inventados links de vídeos; o administrador deve configurá-los e ativá-los.
+- Criada a suíte `core.test_onboarding`, incluída no executor do projeto e em `run_tests.cmd all`.
+- **Verificações executadas:** integridade e sintaxe Python dos arquivos alterados, revisão estática das rotas, formulário, estado e migration.
+- **Pendente:** `python manage.py check`, `makemigrations --check --dry-run`, aplicar a migration em SQLite de teste e executar a suíte Django. Django não está instalado neste ambiente (`ModuleNotFoundError: No module named 'django'`) e não é possível confirmar a execução dos testes/migration aqui.
+- **Commit Git não criado:** o ZIP não inclui metadados `.git`. Ao integrar no repositório original, revisar/validar e criar o commit com a mensagem indicada no cabeçalho da Issue 03.
 
 ### Critérios de aceite
 

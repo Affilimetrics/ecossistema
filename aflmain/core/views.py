@@ -16,10 +16,11 @@ from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
+from urllib.parse import urlsplit
 from django.views.decorators.http import require_POST
 from .models import (Produto, Execucao, Oferta, LogExecucao, ConfiguracaoCanal,
-                     ConfiguracaoAutomacao, TemplateOferta, AlertaSistema, ProdutoQuente, PerfilUsuario)
-from .forms import CadastroForm, PerfilForm, ExclusaoContaForm
+                     ConfiguracaoAutomacao, TemplateOferta, AlertaSistema, ProdutoQuente, PerfilUsuario, OnboardingTutorial)
+from .forms import CadastroForm, PerfilForm, ExclusaoContaForm, OnboardingPreferencesForm, OnboardingExperienceForm
 from .test_runner import TEST_SUITES, executar_suite_isolada
 from .account_deletion import excluir_conta_e_dados_relacionados
 from .security import (
@@ -82,6 +83,10 @@ def index(request):
 @login_required
 def home(request):
     """Home operacional do usuário autenticado, com métricas e gráficos."""
+    perfil, _ = PerfilUsuario.objects.get_or_create(owner=request.user)
+    if not perfil.onboarding_completed:
+        return redirect("onboarding")
+
     produtos_qs = list(
         Produto.objects.filter(
             owner=request.user,
@@ -128,7 +133,6 @@ def home(request):
     ofertas = Oferta.objects.filter(owner=request.user).count()
     enviadas = Oferta.objects.filter(owner=request.user, status="ENVIADA").count()
     ultima_execucao = Execucao.objects.filter(owner=request.user).first()
-    perfil, _ = PerfilUsuario.objects.get_or_create(owner=request.user)
     categoria_termometro = (request.GET.get("categoria_termometro") or "").strip()
     categorias_nativas = list(CATEGORIAS_PRINCIPAIS.values())
     if categoria_termometro not in categorias_nativas:
@@ -291,11 +295,92 @@ def cadastro(request):
                 estado=(dados.get("estado") or "").strip(),
                 cidade=(dados.get("cidade") or "").strip(),
                 timezone=dados.get("timezone") or "America/Sao_Paulo",
+                onboarding_preferences_completed=False,
+                onboarding_completed=False,
             )
         auth_login(request, user)
-        messages.success(request, "Conta criada com sucesso.")
-        return redirect("home")
+        messages.success(request, "Conta criada com sucesso. Vamos configurar suas metas e preferências.")
+        return redirect("onboarding")
     return render(request, "core/cadastro.html", {"form": form})
+
+
+@login_required
+def onboarding(request):
+    """Coleta preferências e experiência inicial sem repetir o fluxo concluído."""
+    perfil_usuario, _ = PerfilUsuario.objects.get_or_create(owner=request.user)
+    if perfil_usuario.onboarding_completed:
+        return redirect("home")
+
+    if not perfil_usuario.onboarding_preferences_completed:
+        initial = {
+            "meta_investimento_mensal": perfil_usuario.meta_investimento_mensal,
+            "meta_retorno_mensal": perfil_usuario.meta_retorno_mensal,
+            "plataformas_divulgacao": perfil_usuario.plataformas_divulgacao,
+            "nicho": perfil_usuario.nicho,
+        }
+        form = OnboardingPreferencesForm(request.POST if request.method == "POST" else None, initial=initial)
+        if request.method == "POST" and form.is_valid():
+            dados = form.cleaned_data
+            with transaction.atomic():
+                perfil_usuario = PerfilUsuario.objects.select_for_update().get(owner=request.user)
+                if perfil_usuario.onboarding_completed:
+                    return redirect("home")
+                perfil_usuario.meta_investimento_mensal = dados.get("meta_investimento_mensal")
+                perfil_usuario.meta_retorno_mensal = dados.get("meta_retorno_mensal")
+                perfil_usuario.plataformas_divulgacao = dados.get("plataformas_divulgacao") or []
+                perfil_usuario.nicho = (dados.get("nicho") or "").strip()
+                perfil_usuario.onboarding_preferences_completed = True
+                perfil_usuario.save(update_fields=[
+                    "meta_investimento_mensal", "meta_retorno_mensal",
+                    "plataformas_divulgacao", "nicho",
+                    "onboarding_preferences_completed", "atualizado_em",
+                ])
+            messages.success(request, "Preferências salvas. Responda à próxima pergunta para concluir a configuração inicial.")
+            return redirect("onboarding")
+
+        return render(request, "core/onboarding.html", {
+            "form": form,
+            "step": "preferences",
+            "perfil": perfil_usuario,
+        })
+
+    experience_form = OnboardingExperienceForm()
+    if request.method == "POST" and request.POST.get("step") == "experience":
+        experience_form = OnboardingExperienceForm(request.POST)
+        if experience_form.is_valid():
+            experienced = experience_form.cleaned_data["experienced"] == "yes"
+            experience_level = "EXPERIENCED" if experienced else "BEGINNER"
+            with transaction.atomic():
+                perfil_usuario = PerfilUsuario.objects.select_for_update().get(owner=request.user)
+                if perfil_usuario.onboarding_completed:
+                    return redirect("home")
+                if not perfil_usuario.onboarding_preferences_completed:
+                    return redirect("onboarding")
+                perfil_usuario.affiliate_market_experience = experienced
+                perfil_usuario.onboarding_completed = True
+                perfil_usuario.save(update_fields=[
+                    "affiliate_market_experience", "onboarding_completed", "atualizado_em",
+                ])
+                tutorial = OnboardingTutorial.objects.filter(
+                    experience_level=experience_level, is_active=True,
+                ).first()
+
+            tutorial_url = (tutorial.video_url or "").strip() if tutorial else ""
+            if tutorial_url:
+                parsed = urlsplit(tutorial_url)
+                if parsed.scheme in {"http", "https"} and parsed.netloc:
+                    return redirect(tutorial_url)
+            messages.info(
+                request,
+                "Configuração inicial concluída. Ainda não há um tutorial em vídeo ativo para o seu perfil de experiência; você pode continuar no painel.",
+            )
+            return redirect("home")
+
+    return render(request, "core/onboarding.html", {
+        "step": "experience",
+        "experience_form": experience_form,
+        "perfil": perfil_usuario,
+    })
 
 
 @login_required
