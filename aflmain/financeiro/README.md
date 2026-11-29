@@ -92,3 +92,7 @@ A Home aplica período/plataforma/nicho ao serviço ROI. Para nicho, comissões 
 RF014/RF015 usam `financeiro.services.indicadores.dashboard_metrics`, não fórmulas paralelas nos templates. O motor considera comissões aprovadas e despesas no mês corrente e exige ambas as fontes presentes e cobertura de nicho completa. Resultado operacional = comissões aprovadas − despesas do ROI Manager; não é lucro líquido consolidado (`DEC-02`).
 
 O alerta RF014 exige transição observada de positivo para negativo dentro do mesmo mês; RF015 dispara somente quando o retorno cobre as despesas e atinge `PerfilUsuario.meta_retorno_mensal`, tal como a condição verde do termômetro. Dados ausentes/insuficientes não são convertidos em zero. A avaliação pode ocorrer ao abrir a Home e deve ser agendada pelo comando `python manage.py evaluate_financial_notifications` para independência de visitas.
+
+### Integração da ajuda contextual — Issue 09
+
+Os indicadores técnicos principais do dashboard usam o include compartilhado `core/templates/core/_metric_help.html`, com estilos em `core/static/core/metric-help.css`. A explicação não altera fórmulas ou fontes do módulo; as métricas permanecem limitadas aos registros e definições documentados. Consulte `docs/METRICAS_AVANCADAS_RF013.md` no projeto principal.

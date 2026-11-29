@@ -291,6 +291,22 @@ def build_metrics_snapshot(
             limitation="A planilha pede a métrica, mas não determina taxa por quantidade ou por valor; não escolher uma fórmula sem DEC-02.",
         ),
     }
+    # RF013 exige quantidade de unidades e lucro líquido. Os modelos atuais não
+    # sustentam esses totais: pedidos identificados não são unidades, e DEC-02
+    # ainda não aprovou a composição do lucro líquido global.
+    metrics["products_sold"] = unavailable_metric(
+        "products_sold", "Quantidade de produtos vendidos",
+        formula="não calculável com os campos atuais",
+        source="ausência de quantidade de itens por pedido/transação",
+        limitation="A base não registra quantidade homogênea de unidades por venda; vendas identificadas não serão tratadas como produtos vendidos.",
+    )
+    metrics["net_profit"] = unavailable_metric(
+        "net_profit", "Lucro líquido consolidado",
+        formula="pendente de definição DEC-02",
+        source="comissões, despesas, taxas, reembolsos e atribuição entre domínios",
+        limitation="A composição global de receitas, despesas, comissões, reembolsos e atribuição ainda não foi aprovada. O resultado operacional do ROI Manager fica separado.",
+    )
+
     gross_revenue, average_ticket, sales_count = _sales_metrics(
         user, start=roi_start, end=roi_end, marketplace=roi_marketplace_id,
         marketplace_name=roi_marketplace_name, campaign=roi_campaign_id, product=roi_product_id, niche=roi_niche,
@@ -329,3 +345,38 @@ def build_metrics_snapshot(
             "ltv": {"start": ltv_start, "end": ltv_end, "marketplace_id": ltv_marketplace_id, "marketplace_name": ltv_marketplace_name, "product_id": ltv_product_id, "campaign_id": ltv_campaign_id, "channel_id": ltv_channel_id, "niche": ltv_niche, "date_semantics": "coorte pela data de aquisição; comissões atribuídas no período"},
         },
     }
+
+
+def build_advanced_metrics_catalog(snapshot):
+    """Combina metadados da RF013 com valores/status da fachada central.
+
+    A função não recalcula métricas nem inventa valores: apenas projeta, em
+    ordem estável, os resultados já produzidos por build_metrics_snapshot.
+    """
+    from .metrics import ADVANCED_METRIC_CATALOG
+
+    results = (snapshot or {}).get("metrics", {})
+    status_labels = {
+        "available": "Disponível",
+        "no_data": "Sem dados no período",
+        "undefined": "Não calculável (denominador zero)",
+        "insufficient_data": "Dados insuficientes",
+    }
+    catalog = []
+    for definition in ADVANCED_METRIC_CATALOG:
+        result = results.get(definition["metric_key"], {})
+        status = result.get("status", "insufficient_data")
+        item = dict(definition)
+        item.update({
+            "value": result.get("value"),
+            "status": status,
+            "status_label": status_labels.get(status, "Dados insuficientes"),
+            "unit": result.get("unit", "number"),
+            "currency": result.get("currency"),
+            "source": result.get("source", ""),
+            "formula": result.get("formula", ""),
+            "explanation": result.get("explanation", ""),
+            "limitation": result.get("limitation", ""),
+        })
+        catalog.append(item)
+    return catalog

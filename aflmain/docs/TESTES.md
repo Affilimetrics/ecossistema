@@ -360,3 +360,27 @@ run_tests.cmd all
 **Migrations/ambiente:** a migration `notifications.0001_initial` é nova e aditiva. A conferência estática identificou dependências locais existentes e ausência de ciclo no grafo dos apps do projeto; os cinco modelos foram comparados aos campos da migration; `core.0013` também depende do app Django `contenttypes`. Como Django não está instalado nesta preparação (`ModuleNotFoundError`), `python manage.py check`, `makemigrations --check --dry-run`, `showmigrations`, `migrate --plan`, `migrate` e todos os testes Django estão **NÃO EXECUTADOS**. Não afirmar que migrate foi executado ou homologado.
 
 **E-mail e integrações:** SMTP real **NÃO TESTADO, EXIGE SMTP configurado**. Execuções OAuth, Magalu, Mercado Livre, Amazon, Shopee e API Meta reais **NÃO TESTADAS, EXIGEM API/credenciais**. Testes com mocks cobrem somente o contrato local. Para deploy, executar a matriz completa descrita em `AUDITORIA_DOCUMENTAL_COMMIT08.md`.
+
+## 16. Matriz de testes — Issue 09: Tela Avançado e ajuda contextual
+
+| Cenário | Teste adicionado | Estado nesta preparação |
+|---|---|---|
+| Catálogo projeta snapshot sem recalcular nem alterar o valor central | `AdvancedMetricCatalogPureTests.test_catalog_projects_the_central_snapshot_without_recalculating` | Adicionado; Django não executado |
+| Todas as 12 métricas possuem nome completo, explicação e regra/fórmula contextual | `AdvancedMetricCatalogPureTests.test_catalog_has_full_names_and_contextual_help_for_every_metric` | Adicionado; Django não executado |
+| Página Avançado exige autenticação | `AdvancedMetricsViewTests.test_advanced_page_requires_authentication` | Adicionado; Django não executado |
+| Tela renderiza os 12 indicadores, estados e ajuda | `AdvancedMetricsViewTests.test_advanced_page_displays_all_requested_indicators_and_help` | Adicionado; render real não executado |
+| Tela reutiliza filtro de período da Visão Panorâmica | `AdvancedMetricsViewTests.test_advanced_page_reuses_global_period_filter` | Adicionado; Django não executado |
+
+**Comandos:**
+
+```bat
+run_tests.cmd avancado
+run_tests.cmd metricas
+run_tests.cmd all
+```
+
+**Validação desta preparação:** fontes Python devem passar em AST/compilação sintática; templates são inspecionados estruturalmente. A execução dos testes acima, o carregamento de URLs/templates pelo Django e o acesso ao banco **NÃO EXECUTADOS** nesta preparação porque Django não está instalado (`ModuleNotFoundError: No module named 'django'`).
+
+**Migrations:** a Issue 09 não cria nem altera models; não há migration nova esperada. Ainda assim, executar `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan` e `python manage.py migrate` no ambiente atualizado para confirmar o estado completo do projeto após as Issues anteriores. Nesta sessão esses comandos **NÃO EXECUTADOS**.
+
+**Limites:** testes não provam a existência de eventos de checkout/visitante, quantidade de unidades, regra de reembolso, composição de lucro líquido, compatibilidade visual de todos os browsers nem atendimento do tempo RNF008. Não é necessário conectar APIs reais para renderizar a tela; coleta real de dados ausentes **não testada, exige fonte/API compatível**.

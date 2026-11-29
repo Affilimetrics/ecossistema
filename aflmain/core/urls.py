@@ -54,6 +54,7 @@ urlpatterns = [
     path("desenvolvimento/testes/", views.painel_testes, name="painel_testes"),
     path("desenvolvimento/testes/executar/", views.executar_testes_pela_interface, name="executar_testes"),
     path("home/", views.home, name="home"),
+    path("avancado/", views.advanced_metrics, name="advanced_metrics"),
     path("coleta/", views.coleta_geral, name="coleta_geral"),
     path("coleta/categoria-personalizada/", views.criar_categoria_personalizada_view, name="criar_categoria_personalizada"),
     path("logout/", views.logout_view, name="logout"),

@@ -474,24 +474,29 @@ conexão sem aprovação.
 **Requisitos:** RF013; regra de negócio sobre ajuda em termos técnicos;
 RNF002.
 
+**Status:** `[-]` Implementação da tela/catálogo adicionada; validação Django e revisão global de todos os termos da aplicação pendentes.
+
 ### Escopo
 
--   [ ] Exibir ROI, taxa de checkout, taxa de conversão, valor
-    investido, produtos vendidos, lucro líquido, faturamento bruto,
-    links ativos, CPC, CPA, cliques totais e taxa de reembolso.
--   [ ] Exibir nome completo das siglas.
--   [ ] Exibir explicação breve para cada indicador/termo técnico.
--   [ ] Criar componente reutilizável de ajuda contextual (ícone `?` ou
-    `i`).
--   [ ] Garantir linguagem simplificada em todas as telas.
--   [ ] Identificar métricas indisponíveis por ausência de
-    integração/dados.
+-   [x] Exibir os 12 indicadores RF013 em `/avancado/`, com estado explícito de disponibilidade.
+-   [x] Exibir nome completo das siglas e explicação curta para cada indicador.
+-   [x] Criar componente reutilizável de ajuda contextual (ícone `?`, acessível por teclado/toque).
+-   [-] Aplicar ajuda e linguagem simplificada nos painéis principais (Home, CPA, ROI, LTV e Insights Meta). A varredura completa de formulários, tabelas e demais telas permanece pendente.
+-   [x] Identificar métricas indisponíveis e explicar se a lacuna é fonte, cobertura ou decisão de negócio.
+-   [x] Reutilizar os filtros da Visão Panorâmica e a fachada central de métricas, sem agregação duplicada.
 
 ### Critérios de aceite
 
--   [ ] Todo termo técnico exposto possui explicação contextual.
--   [ ] Os valores vêm do serviço central de métricas.
--   [ ] Siglas e descrições são consistentes em todos os módulos.
+-   [x] As 12 métricas RF013 da tela possuem explicação contextual e nome completo.
+-   [x] Valores calculáveis vêm de `core.analytics.build_metrics_snapshot`; o catálogo apenas organiza nomes e ajuda.
+-   [-] Termos técnicos dos painéis mais visíveis possuem ajuda; a cobertura de toda a aplicação ainda requer auditoria visual completa.
+-   [x] Ausência, dados insuficientes, denominador zero e zero observado não são confundidos.
+
+**Limites mantidos:** checkout e visitantes individuais não existem como eventos; quantidade de unidades por pedido não está disponível; lucro líquido consolidado depende de `DEC-02`; reembolso não possui fórmula aprovada. Não tratar pedidos identificados como unidades vendidas, nem resultado operacional ROI como lucro líquido global.
+
+**Banco/migrations:** a Issue 09 não altera models nem migrations. `makemigrations --check --dry-run` e `migrate` ainda devem ser executados na homologação geral; nesta preparação Django não está instalado, então os comandos estão **NÃO EXECUTADOS**.
+
+Detalhamento: `docs/METRICAS_AVANCADAS_RF013.md` e `docs/AUDITORIA_DOCUMENTAL_COMMIT09.md`.
 
 ------------------------------------------------------------------------
 

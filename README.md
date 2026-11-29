@@ -8,6 +8,8 @@ O projeto Django principal está em [`aflmain/`](aflmain/).
 - Central de Integrações e capacidades por provedor: [`aflmain/integrations/README.md`](aflmain/integrations/README.md).
 - Central de Notificações — Issue 08: [`aflmain/notifications/README.md`](aflmain/notifications/README.md).
 - Auditoria documental e técnica do Commit 8: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md).
+- Catálogo de métricas avançadas RF013 — Issue 09: [`aflmain/docs/METRICAS_AVANCADAS_RF013.md`](aflmain/docs/METRICAS_AVANCADAS_RF013.md).
+- Auditoria documental e técnica do Commit 9: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT09.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT09.md).
 - Inventário da revisão documental Commit 6: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md).
 - Inventário da revisão documental Commit 5: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md).
 - Implementação do desktop: [`aflmain/docs/IMPLEMENTACAO_DESKTOP.md`](aflmain/docs/IMPLEMENTACAO_DESKTOP.md)
@@ -65,3 +67,7 @@ A Home do Scallora ganhou filtros por período, plataforma e nicho; comparativo 
 A aplicação `notifications` adiciona o histórico persistente de alertas financeiros e de integração em `/notificacoes/`, prévia na Home, estados de leitura/resolução e trilha de transições por usuário. RF014 só gera alerta quando o motor observa, no mesmo mês, a passagem de resultado operacional positivo para negativo; RF015 acompanha a condição verde real do termômetro (comissões aprovadas cobrindo despesas e alcançando `meta_retorno_mensal`); RF016 enfileira somente alertas de prejuízo. O envio ocorre por worker de outbox, com janela móvel conservadora de 7×24 horas por usuário, pendente da confirmação de DEC-06.
 
 A migration nova é aditiva (`notifications.0001_initial`), os campos dos cinco modelos conferem com a migration na revisão estática e depende de `core.0013`, `financeiro.0001`, `integrations.0002` e do usuário configurado. Antes de servir a aplicação, aplique `python manage.py migrate`. O ambiente de preparação não possuía Django, portanto `check`, `makemigrations --check`, `migrate --plan` e `migrate` **NÃO EXECUTADOS**; a documentação de validação local está em `aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md`. SMTP real também **NÃO TESTADO, EXIGE SMTP configurado**.
+
+## Issue 09 — Métricas avançadas e ajuda contextual (28/11/2026)
+
+A rota `/avancado/` apresenta os 12 indicadores RF013 com nomes completos, explicação contextual e estados de disponibilidade. A página reutiliza `core.analytics.build_metrics_snapshot` e os filtros da Visão Panorâmica; não cria fórmulas ou agregadores paralelos. Checkout, conversão por visitante, quantidade de unidades, lucro líquido consolidado e taxa de reembolso permanecem indisponíveis pelas lacunas da fonte e das decisões pendentes. Consulte [`aflmain/docs/METRICAS_AVANCADAS_RF013.md`](aflmain/docs/METRICAS_AVANCADAS_RF013.md) e a auditoria documental Commit 09.

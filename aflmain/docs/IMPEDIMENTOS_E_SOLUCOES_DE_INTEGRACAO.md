@@ -501,3 +501,18 @@ Os testes de fórmula e integração de snapshot foram adicionados, inclusive de
 | Exactly-once SMTP | Lease/retry evita corrida normal e duplicidade concorrente; não existe idempotência universal do SMTP | Resta janela rara de duplicidade se processo cair após aceite SMTP e antes de persistir estado; não prometer exactly-once |
 
 **Estado de homologação da Issue 08:** 15 testes Django adicionados, não executados; ver `docs/TESTES.md`. `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate`, SMTP real e APIs reais permanecem não testados.
+
+## 13. Atualização pós-Issue 09 — catálogo avançado e ajuda contextual
+
+| Impedimento | Tratamento nesta Issue | Estado / condição para encerramento |
+|---|---|---|
+| RF013 sem tela única | `/avancado/` reúne os 12 itens requeridos e utiliza a fachada central de métricas | Implementado; renderização Django ainda não executada |
+| Checkout e visitantes individuais | Fórmulas originais permanecem explicadas, mas valores ficam `insufficient_data` | **Não testado, exige fonte/API** com eventos individuais e identidade/consentimento definidos |
+| Quantidade de produtos vendidos | Não converte pedidos identificados em unidades | **Não implementado, exige quantidade de itens por pedido** na fonte externa/importador |
+| Lucro líquido global | Campo separado `net_profit` fica indisponível; resultado operacional ROI não é renomeado | **Bloqueado por DEC-02** |
+| Taxa de reembolso | Não calcula taxa por quantidade nem por valor | **Bloqueado por decisão de regra de negócio**; definir parcial, cancelado, estorno, janela e denominador |
+| Ajuda contextual | Include `core/_metric_help.html` aplicado aos 12 cards e painéis principais | Parcial; revisar formulários, tabelas e demais telas antes de fechar RNF002 |
+| Filtros globais | Usa `parse_dashboard_filters`, com dimensões compatíveis por domínio | Implementado nesta página; não significa que todas as telas independentes guardem filtros globais compartilhados |
+| Migrations | Sem alteração de modelos/migrations | Nenhuma migration nova esperada; comandos Django continuam **NÃO EXECUTADOS** nesta preparação |
+
+`DEC-02` não é resolvida pela apresentação de um card indisponível. A fonte original XLSX permanece preservada sem alteração.

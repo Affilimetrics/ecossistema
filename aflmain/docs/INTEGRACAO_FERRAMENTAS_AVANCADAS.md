@@ -140,3 +140,11 @@ A Central `notifications` é transversal ao Workspace e aos módulos avançados,
 - Migração: aplicar `python manage.py migrate` para criar as tabelas `notifications`; detalhes em `notifications/README.md`.
 
 A migration é aditiva e depende de `core.0013`, `financeiro.0001`, `integrations.0002` e `AUTH_USER_MODEL`. A preparação verificou o grafo estático sem ciclos; Django não estava instalado, então `check`, `makemigrations --check`, `migrate --plan`, `migrate` e testes Django não foram executados.
+
+## 13. Catálogo Avançado e componente de ajuda — Issue 09
+
+A rota `/avancado/` usa `core.analytics.build_metrics_snapshot` para exibir os 12 indicadores RF013. A view reutiliza `core.panorama.parse_dashboard_filters`; não replica agregadores CPA/ROI/LTV nem adiciona chamadas de API.
+
+O catálogo estático de apresentação encontra-se em `core.metrics.ADVANCED_METRIC_CATALOG`, e o componente comum em `core/templates/core/_metric_help.html`. O include foi aplicado aos indicadores RF013 e aos principais KPIs de Home, CPA, ROI, LTV e Insights Meta Ads. A revisão de termos técnicos em todos os formulários/tabelas da aplicação continua pendente.
+
+Os indicadores sem cobertura ficam indisponíveis: checkout e visitantes individuais sem eventos; produtos vendidos sem quantidade de unidades; lucro líquido global pendente de `DEC-02`; reembolso sem fórmula aprovada. Não unir domínios financeiros ou inferir conversão por visitante a partir de cliques. Não há migration nova. A execução Django aguarda dependências instaladas; ver `docs/AUDITORIA_DOCUMENTAL_COMMIT09.md`.

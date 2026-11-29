@@ -1434,3 +1434,12 @@ O projeto `aflmain/` inclui o contexto panorâmico `core.panorama`, filtros de p
 
 
 Auditoria documental e implementação do Commit 7: `docs/AUDITORIA_DOCUMENTAL_COMMIT07.md`.
+
+## Issue 09 — Tela Avançado e explicações contextuais (28/11/2026)
+
+- A nova tela autenticada `/avancado/` reúne os 12 indicadores RF013, nome completo das siglas, explicações, fórmulas/regras e razão para indisponibilidade.
+- Os valores vêm da fachada `core.analytics.build_metrics_snapshot`, com filtros equivalentes à Visão Panorâmica. O catálogo `core.metrics.ADVANCED_METRIC_CATALOG` não recalcula dados.
+- O include comum `core/templates/core/_metric_help.html` e `core/static/core/metric-help.css` foi aplicado aos 12 indicadores e aos principais painéis de Home, CPA, ROI, LTV e Insights Meta Ads.
+- Checkout, visitantes individuais, unidades por pedido, lucro líquido global e taxa de reembolso permanecem sem valor por falta de evento/campo/decisão. Não substituir por cliques, pedidos identificados ou resultado operacional local.
+- Nenhuma model/migration foi adicionada nesta issue. Django não estava instalado na preparação: testes Django, `check`, `makemigrations --check`, `migrate --plan` e `migrate` **NÃO EXECUTADOS**. Execute `run_tests.cmd avancado` e `run_tests.cmd all`; veja `docs/AUDITORIA_DOCUMENTAL_COMMIT09.md`.
+- Commit recomendado: `feat(advanced): padronizar métricas e explicações contextuais`. O ZIP não contém `.git`; nenhum commit Git real foi criado.

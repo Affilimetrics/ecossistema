@@ -12,6 +12,7 @@ if /I "%~1"=="cpa" goto run_cpa
 if /I "%~1"=="roi" goto run_roi
 if /I "%~1"=="ltv" goto run_ltv
 if /I "%~1"=="notificacoes" goto run_notificacoes
+if /I "%~1"=="avancado" goto run_advanced
 
 goto run_selected
 
@@ -43,8 +44,12 @@ goto finish
 python manage.py test notifications.tests --verbosity 2 --noinput
 goto finish
 
+:run_advanced
+python manage.py test core.test_advanced_metrics core.test_metrics core.test_dashboard --verbosity 2 --noinput
+goto finish
+
 :run_all
-python manage.py test core.test_authentication core.test_security core.test_profile core.test_onboarding core.test_data_provenance core.test_metrics core.test_dashboard integrations.tests core.tests core.test_advanced_tools core.test_desktop_api core.test_testing_portal core.test_test_runner magalu_bot.tests.test_afiliados ads_manager.tests ltv.tests.test_importer ltv.tests.test_metrics cpa.tests.test_analytics cpa.tests.test_importer financeiro.tests.test_frontend financeiro.tests.test_roi financeiro.tests.test_provenance notifications.tests desktop_app.tests.test_ml_output --verbosity 2 --noinput
+python manage.py test core.test_authentication core.test_security core.test_profile core.test_onboarding core.test_data_provenance core.test_metrics core.test_dashboard integrations.tests core.tests core.test_advanced_tools core.test_desktop_api core.test_testing_portal core.test_test_runner magalu_bot.tests.test_afiliados ads_manager.tests ltv.tests.test_importer ltv.tests.test_metrics cpa.tests.test_analytics cpa.tests.test_importer financeiro.tests.test_frontend financeiro.tests.test_roi financeiro.tests.test_provenance notifications.tests core.test_advanced_metrics desktop_app.tests.test_ml_output --verbosity 2 --noinput
 
 :finish
 set "TEST_EXIT_CODE=%ERRORLEVEL%"

@@ -161,6 +161,42 @@ def home(request):
     return render(request, "core/home.html", context)
 
 
+@login_required
+def advanced_metrics(request):
+    """Tela RF013 alimentada exclusivamente pela fachada central de métricas."""
+    perfil, _ = PerfilUsuario.objects.get_or_create(owner=request.user)
+    if not perfil.onboarding_completed:
+        return redirect("onboarding")
+
+    from .analytics import build_advanced_metrics_catalog, build_metrics_snapshot
+    from .panorama import parse_dashboard_filters
+
+    filters = parse_dashboard_filters(request.GET, request.user)
+    snapshot = build_metrics_snapshot(
+        request.user,
+        start_date=filters["start_date"],
+        end_date=filters["end_date"],
+        platform_label=filters["platform"],
+        niche=filters["niche"],
+        include_cpa_details=False,
+        cpa_default_last_30_days=False,
+    )
+    for error in filters["errors"]:
+        messages.warning(request, error)
+
+    period_label = (
+        "Todo o histórico" if filters["all_time"] else
+        f"{filters['start_date'].strftime('%d/%m/%Y') if filters['start_date'] else 'Início'} a {filters['end_date'].strftime('%d/%m/%Y') if filters['end_date'] else 'hoje'}"
+    )
+    context = {
+        "dashboard_filters": filters,
+        "dashboard_period_label": period_label,
+        "metrics_snapshot": snapshot,
+        "advanced_metrics": build_advanced_metrics_catalog(snapshot),
+    }
+    return render(request, "core/advanced_metrics.html", context)
+
+
 def login(request):
     if request.user.is_authenticated:
         return redirect("home")

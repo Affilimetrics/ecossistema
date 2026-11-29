@@ -162,3 +162,13 @@ O texto da planilha permanece imutável. O dashboard não converte registros CPA
 | RF016 — alerta de prejuízo por e-mail, no máximo um a cada sete dias corridos | Outbox persistente; somente `financial_loss`; reserva/lease e retry; falha SMTP mantém notificação | Implementado como limite global por usuário numa janela móvel de 7×24h, interpretação conservadora ainda pendente de confirmação em DEC-06; SMTP real não testado |
 
 O e-mail não é enviado para meta alcançada nem falha de conexão. A decisão sobre o limite (global, por usuário ou por tipo) permanece aberta em DEC-06; o pacote adotou temporariamente a interpretação mais restritiva: máximo um por usuário, somando ocorrências de prejuízo.
+
+### 2.3 Implementação da Issue 09 — RF013 e ajuda contextual
+
+A RF013 da planilha foi preservada na ordem original e mapeada para a página `/avancado/`. O catálogo exibe ROI, taxa de checkout, taxa de conversão, valor investido, quantidade de produtos vendidos, lucro líquido, faturamento bruto, links ativos, CPC, CPA, cliques e taxa de reembolso. A fonte contém nomes completos para ROI/CPC/CPA e a regra de negócio sem ID exige ajuda `?`/`i` para termos técnicos, incluindo LTV, Checkout, Conversion Rate e Ticket Médio.
+
+A implementação não preenche lacunas com aproximações: quantidade de pedidos identificados não é quantidade de unidades; conversões CPA agregadas não são visitantes; conversão por clique não substitui conversão por visitante; resultado operacional ROI não é lucro líquido global; e status de comissão sem regra aprovada não define taxa de reembolso. As fórmulas originais de checkout e conversão por visitante são mantidas no catálogo de ajuda, apesar de os valores estarem indisponíveis.
+
+O componente contextual comum foi adicionado à tela Avançado e aos painéis de métricas principais de Home, CPA, ROI, LTV e Insights Meta. A cobertura de todo texto técnico de formulários/tabelas e telas restantes permanece parcial, portanto RNF002 não está globalmente homologado.
+
+A tela usa `core.analytics.build_metrics_snapshot` e `core.panorama.parse_dashboard_filters`; não adiciona fonte de dados nem modelo. Consulte `docs/METRICAS_AVANCADAS_RF013.md`. Nenhuma alteração foi feita na planilha original.

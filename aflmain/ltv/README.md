@@ -101,3 +101,7 @@ O LTV observado permanece `comissões aprovadas atribuídas / aquisições cadas
 ## Visão Panorâmica — filtros da Home (Issue 07)
 
 A Home transmite período, plataforma e nicho ao agregador LTV. O intervalo temporal seleciona a coorte por `Acquisition.acquired_at` e limita também a data da comissão por `Commission.sale_date`; o nicho utiliza a categoria do `ltv.Product`. Aquisição ou comissão sem produto classificável torna o recorte de nicho `insufficient_data`, em vez de retornar subtotal parcial. As taxonomias LTV, ROI e Catálogo permanecem separadas. A tela independente LTV e lista de Produtos ainda não recebem estado global persistido da Home.
+
+### Integração da ajuda contextual — Issue 09
+
+Os indicadores técnicos principais do dashboard usam o include compartilhado `core/templates/core/_metric_help.html`, com estilos em `core/static/core/metric-help.css`. A explicação não altera fórmulas ou fontes do módulo; as métricas permanecem limitadas aos registros e definições documentados. Consulte `docs/METRICAS_AVANCADAS_RF013.md` no projeto principal.

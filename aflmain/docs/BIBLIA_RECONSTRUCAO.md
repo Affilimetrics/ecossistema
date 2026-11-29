@@ -684,3 +684,31 @@ A Issue 07 não adiciona migration. Testes em `core/test_dashboard.py` foram adi
 `notifications.0001_initial` cria apenas as cinco tabelas novas; não altera migrations anteriores nem adiciona chaves estrangeiras a módulos financeiros externos. Dependências: `core.0013_data_provenance_and_relationships`, `financeiro.0001_initial`, `integrations.0002_integration_tutorials` e `swappable_dependency(AUTH_USER_MODEL)`. O grafo local de migrations não tem ciclo; `contenttypes.0002` continua dependência da migration histórica `core.0013`.
 
 Antes de servir o código, fazer backup e executar `python manage.py migrate`. Configuração SMTP já é lida pelo settings (`EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`/`EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`). SMTP real não foi testado. Nesta preparação Django não estava instalado; `check`, `makemigrations --check`, `migrate --plan`, `migrate` e testes Django estão **NÃO EXECUTADOS**. Consultar `AUDITORIA_DOCUMENTAL_COMMIT08.md` e `TESTES.md`.
+
+## 27. Tela Avançado e ajuda contextual — Issue 09
+
+### 27.1 Componentes e rota
+
+- `/avancado/` é `core.views.advanced_metrics`, protegido por `login_required` e condicionado ao onboarding concluído.
+- A view valida GET usando `core.panorama.parse_dashboard_filters` e chama `core.analytics.build_metrics_snapshot` com o mesmo escopo geral da Home (`start_date`, `end_date`, `platform`, `niche`, histórico completo). Não chama API externa nem monta totais à parte.
+- `core.analytics.build_advanced_metrics_catalog(snapshot)` apenas projeta o `snapshot["metrics"]` sobre o catálogo estático `core.metrics.ADVANCED_METRIC_CATALOG`; valores, estado e fontes permanecem na fachada.
+- `core/templates/core/_metric_help.html` é um include de ajuda por `<details>/<summary>`, acessível por teclado e toque. Recebe `help_title`, `help_text` e `help_formula` opcional. Estilos em `core/static/core/metric-help.css`.
+- A sidebar global aponta para **Métricas avançadas**. O include foi aplicado às métricas RF013 e a rótulos principais da Home, CPA, ROI, LTV e Insights Meta Ads.
+
+### 27.2 Métricas e limites
+
+A tela apresenta 12 itens: ROI, checkout, conversão por visitante, investimento, unidades vendidas, lucro líquido consolidado, faturamento bruto informado, links ativos, CPC, CPA, cliques e taxa de reembolso.
+
+- Métricas disponíveis vêm de `build_metrics_snapshot`: ROI operacional do ROI Manager, investimento ROI, faturamento informado sob IDs/cobertura, links ativos, CPC/CPA e cliques CPA.
+- Checkout e conversão por visitante ficam `insufficient_data`, pois não há eventos de checkout/visitantes individuais.
+- Quantidade de produtos vendidos fica `insufficient_data`: não há quantidade homogênea de unidades por pedido. Vendas identificadas não são unidades.
+- Lucro líquido consolidado fica `insufficient_data` até a decisão `DEC-02`. O `net_profit_roi`/resultado operacional fica separado e restrito ao ROI Manager.
+- Taxa de reembolso fica `insufficient_data`: a fonte original não define taxa por quantidade ou valor.
+
+Cada indicador tem nome completo, explicação e fórmula/regra no componente `?`. A tela diferencia `available`, `no_data`, `undefined` e `insufficient_data`; apenas valor zero observado em fonte completa deve aparecer como zero.
+
+### 27.3 Documentação, banco e validação
+
+A matriz RF013 completa está em `docs/METRICAS_AVANCADAS_RF013.md`. Não foram alterados models, campos, constraints ou migrations nesta Issue; não se espera migration nova. Executar no ambiente de integração `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan`, `python manage.py migrate`, `run_tests.cmd avancado` e `run_tests.cmd all`.
+
+A preparação não tinha Django instalado. Portanto, testes Django, renderização real da página, `check`, `makemigrations --check`, `migrate --plan` e `migrate` estão **NÃO EXECUTADOS**. A auditoria global de ajuda contextual em toda a aplicação segue parcial: novos termos técnicos em formulários/tabelas devem usar o mesmo include; RNF002 não deve ser marcado como homologado apenas por esta tela.

@@ -21,6 +21,7 @@
             aria-controls="advancedSidebarItems" aria-expanded="{% if request.resolver_match.namespace == 'ads_manager' or request.resolver_match.namespace == 'ltv' or request.resolver_match.namespace == 'cpa' or request.resolver_match.namespace == 'roi' or request.resolver_match.namespace == 'integrations' %}true{% else %}false{% endif %}">
       <i class="bi bi-chevron-double-down"></i><span class="nav-label">Avançado</span><i class="bi bi-chevron-down disclosure-chevron"></i>
     </button>
+    <a class="nav-link {% if request.resolver_match.url_name == 'advanced_metrics' %}active{% endif %}" href="{% url 'advanced_metrics' %}"><i class="bi bi-info-square"></i><span class="nav-label">Métricas avançadas</span></a>
     <div class="sidebar-subnav" id="advancedSidebarItems" data-sidebar-section="advanced" {% if request.resolver_match.namespace != 'ads_manager' and request.resolver_match.namespace != 'ltv' and request.resolver_match.namespace != 'cpa' and request.resolver_match.namespace != 'roi' and request.resolver_match.namespace != 'integrations' %}hidden{% endif %}>
       <a class="nav-link nav-sub-link {% if request.resolver_match.namespace == 'ads_manager' %}active{% endif %}" href="{% url 'ads_manager:dashboard' %}">
         <i class="bi bi-megaphone"></i><span class="nav-label">Tráfego Pago</span>

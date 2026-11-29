@@ -20,3 +20,7 @@ Para configuração da Meta, callback OAuth, migrations, dependências, seguran�
 ## Alertas de sincronização Meta Ads — Issue 08
 
 `ads_manager.services.campaign_sync.synchronize_campaigns` registra uma falha de integração para o usuário quando a consulta remota falha por `MetaAPIError` ou erro de descriptografia (`TokenEncryptionError`); uma sincronização posterior bem-sucedida resolve o episódio. O aviso aparece em `/notificacoes/`. Isso só cobre tentativas executadas; não é monitoramento/heartbeat de disponibilidade. A API Meta real continua **NÃO TESTADA, EXIGE API e credenciais**.
+
+### Integração da ajuda contextual — Issue 09
+
+Os indicadores técnicos principais do dashboard usam o include compartilhado `core/templates/core/_metric_help.html`, com estilos em `core/static/core/metric-help.css`. A explicação não altera fórmulas ou fontes do módulo; as métricas permanecem limitadas aos registros e definições documentados. Consulte `docs/METRICAS_AVANCADAS_RF013.md` no projeto principal.

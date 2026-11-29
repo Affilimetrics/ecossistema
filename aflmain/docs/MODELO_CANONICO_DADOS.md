@@ -286,3 +286,18 @@ O dono do aviso é sempre `Notification.user`; lista, detalhe e mutações filtr
 - Meta: o termômetro fica verde somente quando `returned >= investment` e `returned >= meta_retorno_mensal > 0`; uma ocorrência mensal.
 - Falha de conexão: origem é uma execução observada (`IntegrationSyncRun` ou sincronização Meta instrumentada); repetição fica agregada no episódio até sucesso. Não representa heartbeat/monitoramento de disponibilidade.
 - E-mail: apenas `financial_loss`; cota atual global por usuário e janela móvel de 7×24h, conservadora e pendente de DEC-06. A outbox não remove a notificação quando o SMTP falha.
+
+## 15. Catálogo RF013 e consumo de métricas — Issue 09
+
+A página Avançado não introduz entidade, FK, tabela agregada ou nova fonte transacional. É uma projeção de apresentação sobre `core.analytics.build_metrics_snapshot`. A fachada continua sendo a dona dos valores e dos estados; `build_advanced_metrics_catalog` somente associa `metric_key` com rótulos, nomes completos, textos de ajuda e regra/fórmula transcrita.
+
+Novas chaves centrais não persistidas:
+
+| Chave | Estado e motivo |
+|---|---|
+| `products_sold` | `insufficient_data`: modelos atuais não fornecem quantidade homogênea de unidades por pedido/transação |
+| `net_profit` | `insufficient_data`: composição global pendente de `DEC-02`; `net_profit_roi` permanece resultado operacional local |
+
+A tela usa o mesmo parser de filtros da Home. A existência de um catálogo de apresentação não unifica as entidades CPA, ROI e LTV, nem converte cliques em visitantes, pedidos em produtos, comissão em faturamento integral ou status de comissão em reembolso.
+
+A Issue 09 não altera migrations nem modelos. Testes e validação Django ficam documentados em `docs/TESTES.md` seção 16; nesta preparação não foram executados porque Django não está instalado.
