@@ -27,8 +27,19 @@ def synchronize_campaigns(connection, account, *, force=False):
         return Campaign.objects.filter(ad_account=account)
 
     try:
-        token = decrypt_token(connection.encrypted_access_token)
-        provider = MetaAdsProvider(token)
+        namespace = f"META:{connection.external_user_id}:app:{connection.application_credential_id or 'env'}"
+        token = decrypt_token(
+            connection.encrypted_access_token,
+            user_id=connection.user_id if connection.encrypted_access_token.startswith("utok1::") else None,
+            namespace=namespace,
+        )
+        app_secret = None
+        api_version = None
+        if connection.application_credential_id:
+            app_credentials = connection.application_credential.get_credentials()
+            app_secret = app_credentials.get("app_secret")
+            api_version = app_credentials.get("api_version")
+        provider = MetaAdsProvider(token, app_secret=app_secret, api_version=api_version)
         remote_campaigns = provider.list_campaigns(account.normalized_id)
     except (MetaAPIError, TokenEncryptionError) as exc:
         try:

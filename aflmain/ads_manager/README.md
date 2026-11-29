@@ -24,3 +24,12 @@ Para configuração da Meta, callback OAuth, migrations, dependências, seguran�
 ### Integração da ajuda contextual — Issue 09
 
 Os indicadores técnicos principais do dashboard usam o include compartilhado `core/templates/core/_metric_help.html`, com estilos em `core/static/core/metric-help.css`. A explicação não altera fórmulas ou fontes do módulo; as métricas permanecem limitadas aos registros e definições documentados. Consulte `docs/METRICAS_AVANCADAS_RF013.md` no projeto principal.
+
+
+## Issue 12 — aplicações Meta por usuário
+
+`MetaApplicationCredential` armazena aplicações Meta individualizadas por usuário (nome, App ID/Secret, Graph API version, Redirect URI e escopos) na tela `/integracoes/configuracoes/`. O App Secret fica em `credentials_ciphertext`, cifrado por chave derivada de usuário/registro; nunca é renderizado de volta. Campo secreto vazio mantém o valor. É possível cadastrar mais de uma aplicação. Se uma aplicação já possui contas conectadas, seu App ID não pode ser trocado: cadastre outra aplicação e reconecte para não associar tokens antigos a um App Secret diferente.
+
+`ConnectedAccount` registra a aplicação usada e o token é cifrado com `TOKEN_ENCRYPTION_KEY` em namespace derivado de usuário/conta/aplicação. A dashboard escolhe a conexão Meta mais recente da pessoa; por enquanto, a mesma identidade externa do mesmo usuário é atualizada no registro único existente, portanto não há duas conexões simultâneas para a mesma identidade externa sob Apps diferentes.
+
+O `.env` mantém `META_APP_ID`/`META_APP_SECRET` como fallback legado e suporte a deploy, mas recomenda-se a tela para credenciais próprias do usuário. Não substituir nem perder `TOKEN_ENCRYPTION_KEY` sem plano de recriptografia. OAuth, escopos e leitura de dados reais **NÃO TESTADOS, EXIGEM APP/conta Meta autorizados**.

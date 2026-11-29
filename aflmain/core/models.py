@@ -293,6 +293,7 @@ class PerfilUsuario(models.Model):
     estado = models.CharField(max_length=100, blank=True, default="")
     cidade = models.CharField(max_length=120, blank=True, default="")
     timezone = models.CharField(max_length=80, default="America/Sao_Paulo")
+    theme_preference = models.CharField(max_length=8, choices=(("light", "Claro"), ("dark", "Escuro")), default="light")
     meta_investimento_mensal = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     meta_retorno_mensal = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     plataformas_divulgacao = models.JSONField(default=list, blank=True)

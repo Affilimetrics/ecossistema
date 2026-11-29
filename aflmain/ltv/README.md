@@ -84,7 +84,8 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 - `ltv/services/importer.py`: prévia e gravação de CSV/XLSX.
 - `ltv/automation/tasks.py`: snapshots e manutenção analítica.
 - `ltv/management/commands/run_automations.py`: comando de execução.
-- `ltv/migrations/`: esquema e provisionamento de defaults.
+- `ltv/migrations/`: esquema, provisionamento de defaults e correção do accessor reverso do marketplace (migration `0003`).
+- `Marketplace.user` usa `user.ltv_marketplace_records`; `integrations.MarketplaceRecord.user` mantém `user.marketplace_records`. Não reutilizar esses nomes nem remover a migration `0003`.
 - `ltv/templates/ltv/`: telas do módulo.
 - `ltv/static/ltv/`: CSS e JavaScript isolados no namespace estático `ltv/`.
 - `docs/modelo_importacao_comissoes.csv`: modelo de cabeçalho de importação.

@@ -30,3 +30,15 @@ Somente a rota oficial Amazon Creators API já existente gera link automaticamen
 ## Migration e testes
 
 `migrations/0014_issue11_product_catalog_personalization.py` é aditiva e depende de `0013_data_provenance_and_relationships`. Faça backup; execute `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan` e `python manage.py migrate`. Suíte específica: `run_tests.cmd produtos`. Nesta preparação, Django não estava instalado e testes/migration reais estão **NÃO EXECUTADOS**.
+
+
+## Issue 12 — requisitos transversais de produção
+
+- `core.credential_crypto` cifra payloads como Fernet com chave derivada por HMAC de `CREDENTIAL_ENCRYPTION_KEY`, `user_id` e namespace do registro. A chave mestra fica somente no ambiente do servidor.
+- `PerfilUsuario.theme_preference` persiste tema claro/escuro; `POST /perfil/tema/` exige login e CSRF.
+- `core.consumers.MetricsConsumer` autoriza somente usuários autenticados e associa cada socket a `scallora_metrics_user_<id>`. Os eventos são invalidações após gravação no banco, não leitura em tempo real da API externa.
+- `core.middleware.RequestIdMiddleware` adiciona `X-Request-ID`; `SecretScrubbingJsonFormatter` redige segredos conhecidos. `GET /healthz/` verifica conexão básica com o banco e não deve substituir monitoramento completo.
+- Migrations adicionais Issue 12: `0015_issue12_theme_preference`; ver também `integrations.0003`, `integrations.0004` e `ads_manager.0003`.
+- Bootstrap local único: executar `INICIAR_SCALLORA.bat` na raiz do ZIP. O script cria `.venv`, instala `requirements.txt`, gera chaves locais ausentes sem sobrescrever segredos já existentes, força SQLite local isolado, executa `check`, `makemigrations --check`, `migrate --plan`, `migrate`, cria superuser interativamente se não existir e inicia `runserver`.
+
+Não homologado nesta preparação: teste Django/migrations reais, navegação nos cinco browsers, carga 1.000 usuários, disponibilidade mensal, TLS/proxy em host real, backup/restore, Redis distribuído e APIs externas. Consulte `docs/PRODUCAO_CREDENCIAIS_MULTI_CONTA_ISSUE12.md`.

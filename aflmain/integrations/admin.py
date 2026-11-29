@@ -7,7 +7,7 @@ class MarketplaceConnectionAdmin(admin.ModelAdmin):
     list_display = ("user", "provider", "status", "account_label", "last_validated_at", "last_sync_at")
     list_filter = ("provider", "status")
     search_fields = ("user__username", "user__email", "account_label", "external_account_id")
-    exclude = ("access_token", "refresh_token", "credential_payload")
+    exclude = ("access_token", "refresh_token", "credential_payload", "credentials_ciphertext", "access_token_ciphertext", "refresh_token_ciphertext")
     readonly_fields = ("created_at", "updated_at", "last_validated_at", "last_sync_at")
 
 

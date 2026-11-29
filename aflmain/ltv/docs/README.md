@@ -82,7 +82,8 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 - `ltv/services/importer.py`: prévia e gravação de CSV/XLSX.
 - `ltv/automation/tasks.py`: snapshots e manutenção analítica.
 - `ltv/management/commands/run_automations.py`: comando de execução.
-- `ltv/migrations/`: esquema e provisionamento de defaults.
+- `ltv/migrations/`: esquema, provisionamento de defaults e correção do accessor reverso do marketplace (`0003_marketplace_user_related_name`).
+- `ltv.Marketplace.user` usa `user.ltv_marketplace_records`; `integrations.MarketplaceRecord.user` mantém `user.marketplace_records`.
 - `ltv/templates/ltv/`: telas do módulo.
 - `ltv/static/ltv/`: CSS e JavaScript isolados no namespace estático `ltv/`.
 - `docs/modelo_importacao_comissoes.csv`: modelo de cabeçalho de importação.
@@ -91,3 +92,8 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 ## Consistência de exibição — Issue 06
 
 **Regra de exibição:** o dashboard, relatórios e análises mostram LTV médio somente quando há pelo menos uma aquisição e uma comissão aprovada atribuída. Sem comissão atribuída, o valor é `—` (não R$ 0,00 presumido); com uma comissão atribuída cujo valor efetivo seja zero, o zero observado é mantido. Totais de comissões aprovadas/pendentes também mostram `—` quando não existe registro naquele status.
+
+
+### Correção de relacionamento reverso — 29/11/2026
+
+A classe `ltv.Marketplace` não herda mais o nome ORM `marketplace_records` do campo abstrato `OwnedModel.user`; seu accessor é `ltv_marketplace_records`. A migration `0003_marketplace_user_related_name` registra a mudança sem recriar a FK nem modificar os dados. O teste de regressão fica em `ltv.tests.test_model_relationships`.

@@ -14,7 +14,7 @@ Esta versão aplica a linguagem visual do frontend React anexado às telas Djang
 ## Interações visuais incluídas
 
 - Sidebar recolhível, com preferência salva no navegador.
-- Alternância entre tema claro e escuro, com preferência salva no navegador.
+- Alternância entre tema claro e escuro, com preferência persistida no perfil Django por `POST /perfil/tema/`; `localStorage` é fallback para páginas sem sessão autenticada.
 - Estados de hover, foco, seleção, cards e botões.
 - Layout responsivo para telas menores.
 - Transições suaves respeitando a preferência do sistema por movimento reduzido.
@@ -64,3 +64,8 @@ A tela `/avancado/` inclui um catálogo RF013 responsivo. O componente `core/_me
 A rota `/produtos-quentes/` mantém compatibilidade, mas o menu e a tela usam o nome **Produtos**. A interface possui contexto do perfil, filtros de categoria/marketplace, recomendações com score e justificativa, e catálogo paginado. As cards exibem valores reais do objeto `Produto`; descrição, preço, imagem, comissão e vendas são condicionais à fonte. `vendas_count=NULL` aparece como “Sem dado de vendas”; zero explícito aparece como 0. Comissão potencial não é lucro.
 
 A lista de recomendações usa somente produtos próprios sem link afiliado preenchido. Link `REVISAR` continua visível no catálogo, mas excluído da recomendação. A ação Amazon usa POST com CSRF para a view oficial existente; para outros marketplaces, a mensagem direciona para o portal/manual. A página não cria links nem vendas simuladas.
+
+
+### Preferência de tema — Issue 12
+
+Para usuários autenticados, `PerfilUsuario.theme_preference` é a fonte persistente do tema. O frontend aplica o valor inicial vindo do servidor sem enviar um POST na carga; uma ação explícita de alternância atualiza o perfil via `POST /perfil/tema/`, com CSRF. Páginas sem contexto autenticado podem usar `localStorage` como fallback.

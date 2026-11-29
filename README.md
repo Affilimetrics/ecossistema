@@ -89,8 +89,15 @@ A tela `/produtos-quentes/` mantém compatibilidade, mas passa a ser apresentada
 
 A validação Django/migration e a suíte `run_tests.cmd produtos` **NÃO EXECUTADAS** nesta preparação por ausência do Django. Amazon Creators API real **NÃO TESTADA, EXIGE API/credenciais**.
 
-## Issue 11 — Produtos e recomendações personalizadas (29/11/2026)
 
-A tela `/produtos-quentes/` mantém compatibilidade, mas passa a ser apresentada como **Produtos**, com catálogo paginado e recomendações de produtos da própria conta. O ranking leva em conta nicho, plataformas preferidas, metas, produtos com afiliação ativa, comissão potencial por venda, desconto, histórico e atualização. Não usa popularidade pública do marketplace nem representa previsão ou lucro. A afiliação automática permanece no fluxo oficial Amazon já existente; demais plataformas não recebem geração automática não comprovada. A migration `core.0014_issue11_product_catalog_personalization` normaliza `vendas_count` desconhecido para `NULL`, preservando zero quando informado explicitamente. Consulte `aflmain/docs/PRODUTOS_RF017_RF019.md`; a auditoria de todos os documentos está em `aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT11.md`.
 
-A validação Django/migration e a suíte `run_tests.cmd produtos` **NÃO EXECUTADAS** nesta preparação por ausência do Django. Amazon Creators API real **NÃO TESTADA, EXIGE API/credenciais**.
+## Issue 12 — qualidade de produção e configuração de APIs (29/11/2026)
+
+O pacote Scallora passou a incluir a tela autenticada Configurações > APIs externas em `/integracoes/configuracoes/`, com múltiplas contas por usuário/provedor, edição sem revelar segredos, estado ativo/inativo e armazenamento cifrado por usuário/registro. Amazon escolhe aleatoriamente uma conta ativa/conectada por operação, mantendo token, Partner Tag, ação e proveniência no mesmo registro. Mercado Livre e Magalu usam credenciais individuais por OAuth. Meta aceita múltiplas aplicações. Shopee tem campos preparados para App ID/Secret/ID afiliado, mas o conector de afiliados está **NÃO IMPLEMENTADO / NÃO TESTADO, EXIGE API**. O `.env` permanece para chave mestra, configuração do servidor e fallback legado.
+
+Na raiz, execute `INICIAR_SCALLORA.bat` no Windows: cria `.venv`, instala requirements, gera chaves locais ausentes, força SQLite local de desenvolvimento, executa verificações e migrations, pergunta as credenciais do superuser e inicia o servidor. Leia a Bíblia seção 30, `aflmain/docs/PRODUCAO_CREDENCIAIS_MULTI_CONTA_ISSUE12.md`, `aflmain/docs/DEPLOY_NGINX_WEBSOCKET.md` e a auditoria `aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT12.md`. O `.env` real é local/ignorado e não é distribuído no ZIP; o BAT cria a partir de `.env.example` somente quando necessário e preserva segredos existentes.
+
+Migrations novas: `integrations.0003`, `integrations.0004`, `ads_manager.0003`, `core.0015`. Grafo e histórico foram revisados estaticamente, mas Django não pôde ser instalado na preparação; `check`, `makemigrations --check`, `migrate --plan`, `migrate` e testes Django estão **NÃO EXECUTADOS**. Não tratar essa revisão como homologação de banco. Teste no Windows com o BAT e confira sua saída antes de iniciar integração real. TLS 1.3, Redis, APIs externas, navegadores, carga 1.000 usuários, uptime, backup/restore e benchmarks seguem pendentes.
+
+
+Auditoria da correção pós-bootstrap E304/E305: [`aflmain/docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md`](aflmain/docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md).

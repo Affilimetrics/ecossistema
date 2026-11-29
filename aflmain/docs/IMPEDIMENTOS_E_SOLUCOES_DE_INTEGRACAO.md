@@ -384,7 +384,7 @@ Os estados `eligible` e `request_sent` estão modelados, mas só devem ser usado
 
 ### 9.7 Webhooks e atualização automática/tempo real
 
-**Status:** não implementados. A sincronização Magalu é execução manual por polling, com paginação e checkpoint; não existe worker agendado nem webhook nesta entrega. `RNF010` (atualização em tempo real via WebSocket) não está satisfeito. Para liberar, é necessário contrato de webhook/polling incremental da fonte, worker persistente, autenticação, retry, ordenação e deduplicação.
+**Status histórico da Issue 05:** naquela entrega não havia worker agendado nem WebSocket. A Issue 12 adicionou WebSocket autenticado e eventos de invalidação após persistência local; isso atende uma parte de infraestrutura, mas não substitui webhook/stream externo nem comprova atualização de vendas/cliques em tempo real. O requisito `RNF010` continua parcial e exige fonte de eventos e homologação. Para liberar, é necessário contrato de webhook/polling incremental da fonte, worker persistente, autenticação, retry, ordenação e deduplicação.
 
 ### 9.8 Fronteira Selenium Magalu e execução remota
 
@@ -550,3 +550,28 @@ Os testes de fórmula e integração de snapshot foram adicionados, inclusive de
 **Migration:** `core.0014_issue11_product_catalog_personalization` adiciona descrição e campos do ranking, altera `vendas_count` para nullable e faz backfill reversível de zero legado para `NULL`. A revisão do grafo/modelo foi estática. Django não está instalado nesta preparação: `check`, `makemigrations --check`, `migrate --plan`, `migrate` e testes estão **NÃO EXECUTADOS**. Antes do deploy, fazer backup e homologar em cópia do banco.
 
 **Decisões que seguem abertas:** `DEC-01` (ID RFXXX e referência RF017), `DEC-02` (lucro líquido), `DEC-04` (capacidade oficial de afiliado por provedor) e `DEC-06` (pesos e significado/fonte de produto “em alta”). A planilha fonte não foi alterada.
+
+
+## Atualização Issue 12 — situação dos impedimentos após configuração multi-conta
+
+| Tema | Situação atual | Próxima evidência necessária |
+|---|---|---|
+| Credenciais marketplace antes só no `.env` | RESOLVIDO no fluxo web para Amazon, ML, Magalu e Shopee: campos por usuário/conta, cifragem e persistência. `.env` continua como fallback/chave mestra | Testes Django e validação com contas reais |
+| Múltiplas contas e mistura de segredos | RESOLVIDO para conexão Amazon por operação: seleção aleatória entre contas conectadas/ativas; mesma conta para token, Partner Tag, chamada, ação e proveniência. OAuth ML/Magalu usa `connection_id` exato | Duas contas Amazon reais e chamadas de API; distribuição/eligibilidade dependem do programa |
+| Shopee Affiliate API | NÃO RESOLVIDO: formulário guarda os dados fornecidos, sem conector técnico | Contrato oficial da API/escopos e credenciais/app habilitados do usuário; implementação e testes de assinatura/payload após obter documentação |
+| Meta múltiplos aplicativos | Parcial: múltiplos registros por usuário e token vinculado à aplicação; mesma identidade Meta do mesmo usuário continua atualizada sob constraint existente | Se precisar manter a mesma identidade simultaneamente em apps diferentes, decidir chave de unicidade e fluxo UI |
+| OAuth/marketplace real | NÃO TESTADO, EXIGE API/credenciais e redirect URIs aprovadas | OAuth com contas de homologação de ML/Magalu/Meta e Creators API Amazon |
+| Inicialização limpa Windows | `.bat` de bootstrap criado; força SQLite local para não migrar banco remoto por acidente | Executar em Windows limpo com Python e acesso a pacotes |
+| Migrations | Grafo estático sem dependências ausentes/ciclos; migrations antigas preservadas | `manage.py check`, `makemigrations --check`, `migrate --plan` e `migrate` em ambiente Django real |
+| Carga, browser, TLS, uptime e restore | Não homologados | `DEC-05`, ambiente de referência, Nginx/Redis, matriz de browsers, teste de carga e restore de backup |
+
+O inicializador `INICIAR_SCALLORA.bat` não substitui validação externa ou homologação de produção. As chaves geradas no `.env` precisam ser mantidas e incluídas em backup seguro; não as regenerar depois de cadastrar credenciais.
+
+
+## 16. Colisão de accessor reverso LTV × Integrações — 29/11/2026
+
+| Impedimento | Correção de código | Estado / pendência |
+|---|---|---|
+| `manage.py check` no Windows reportou `fields.E304` e `fields.E305`: `ltv.Marketplace.user` e `integrations.MarketplaceRecord.user` tentavam registrar `User.marketplace_records` | `ltv.Marketplace.user` agora usa `related_name="ltv_marketplace_records"`; migration `ltv.0003_marketplace_user_related_name`; teste `ltv.tests.test_model_relationships` | **Corrigido no código do pacote; NÃO VALIDADO no Django após a correção**. Reexecutar check, makemigrations check, migrate e `run_tests.cmd issue12` no ambiente Windows |
+
+A alteração muda apenas o accessor ORM, não a coluna FK nem os dados. Não apagar banco/migrations nem usar `--fake` para essa correção. A migração nova deve ser aplicada normalmente após backup.

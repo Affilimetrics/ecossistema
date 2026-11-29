@@ -21,16 +21,23 @@ Centralizar o ciclo de vida das conexões, tutoriais por marketplace, importaç�
 
 **Estado de teste externo:** chamadas reais de cada provedor **NÃO TESTADAS, EXIGEM API** e credenciais autorizadas do usuário. Os testes automatizados usam respostas simuladas e verificam contratos locais; eles não comprovam acesso na conta real, permissão, elegibilidade de afiliado, aprovação de programa ou estabilidade do endpoint.
 
-## Configuração
+## Configuração de credenciais — Issue 12
 
-Configure no `.env`/ambiente e nunca versione valores reais:
+A tela autenticada `/integracoes/configuracoes/` (Configurações > APIs externas) permite cadastrar, atualizar, ativar/desativar e remover múltiplas contas por usuário/provedor. Os formulários nunca repopulam segredos: campo secreto vazio durante edição preserva o valor persistido. Todas as consultas e ações são limitadas a `request.user`.
 
-- `CREDENTIAL_ENCRYPTION_KEY`: chave própria, durável e estável usada para cifrar tokens e credenciais por usuário.
-- `MERCADOLIVRE_CLIENT_ID`, `MERCADOLIVRE_CLIENT_SECRET`, `MERCADOLIVRE_REDIRECT_URI`.
-- `MAGALU_CLIENT_ID`, `MAGALU_CLIENT_SECRET`, `MAGALU_REDIRECT_URI`, `MAGALU_SCOPES`.
-- Amazon Credential ID, Credential Secret, Partner Tag e marketplace são informados na Central e armazenados criptografados.
+- **Amazon:** Credential ID, Credential Secret, Partner Tag e marketplace. O salvamento tenta validar LwA; sucesso do token não equivale a teste real de `GetItems` ou elegibilidade de comissão.
+- **Mercado Livre:** Client ID/App ID, Client Secret e Redirect URI próprios de cada conexão; OAuth callback e refresh token ficam vinculados ao mesmo registro.
+- **Magalu:** Client ID, Client Secret, Redirect URI e escopos por conexão; OAuth e leitura de pedidos seller usam as credenciais dessa conta.
+- **Shopee:** campos App ID, App Secret e ID de afiliado são persistidos cifrados como preparação da tela. O conector de afiliados não está implementado nesta versão: **NÃO TESTADO, EXIGE API/contrato oficial e credenciais da conta**. Não informar senha pessoal, cookies ou sessão.
+- **Meta Ads:** App ID, App Secret, versão Graph, Redirect URI e escopos por aplicação, em Configurações > APIs externas. Tokens de cada conta Meta ficam cifrados no contexto da aplicação utilizada.
 
-Não troque `CREDENTIAL_ENCRYPTION_KEY` após persistir credenciais sem plano de recriptografia. A remoção local de uma conexão não revoga necessariamente autorização no provedor; use também o painel oficial quando a plataforma oferecer revogação.
+`CREDENTIAL_ENCRYPTION_KEY` é uma chave mestra do servidor, nunca digitada no formulário nem enviada ao navegador. `TOKEN_ENCRYPTION_KEY` protege tokens Meta. Ambas são geradas no primeiro bootstrap local e precisam ser mantidas em backup seguro e estável. Os payloads de credenciais e access/refresh tokens Marketplace novos são cifrados com chaves Fernet derivadas por HMAC a partir da chave mestra, `user_id` e namespace do registro/conta. Registros legados continuam legíveis pelo campo compatível até serem renovados/atualizados; novos valores são armazenados nos campos `*_ciphertext`.
+
+O `.env` permanece no projeto como configuração de servidor e fallback legado. Para contas cadastradas na interface, o conjunto de credenciais salvo naquela conta é usado integralmente; não há combinação campo-a-campo com outra conta ou com `.env`. Não troque/perca as chaves mestras após persistir tokens sem plano de recriptografia: sem a chave original os dados não podem ser abertos.
+
+Na rotação de links, apenas contas Amazon `connected` e `is_active=True` com credenciais completas e descriptografáveis participam. Uma conta é escolhida aleatoriamente por operação (`secrets.choice`); API, Partner Tag, token, ação e proveniência permanecem amarrados ao mesmo `MarketplaceConnection`. Não há mistura de valores entre contas. A escolha aleatória não é round-robin nem garante distribuição uniforme ao longo de poucas operações.
+
+A remoção local não revoga necessariamente a autorização no provedor; revogue também pelo painel oficial quando a plataforma oferecer essa opção.
 
 ## Fluxo de importação histórica
 
@@ -44,7 +51,7 @@ O hash do arquivo e o provedor geram uma chave idempotente. Reenviar exatamente 
 
 ## Modelos
 
-- `MarketplaceConnection`: uma conexão por usuário/provedor; tokens e payload de credenciais são `EncryptedTextField`.
+- `MarketplaceConnection`: múltiplas conexões por usuário/provedor; credenciais e novos tokens OAuth usam campos ciphertext derivados por usuário/conta; campos `EncryptedTextField` antigos ficam para compatibilidade de leitura.
 - `IntegrationSyncRun`: operação, estado, duração, contadores, erro sanitizado, resumo e checkpoint.
 - `MarketplaceRecord`: snapshot mínimo de objeto externo com ID estável e restrição única por conexão/tipo/ID.
 - `AffiliateLinkAction`: estados explícitos de descoberta, elegibilidade, solicitação, geração, validação, rejeição ou ação manual.
@@ -92,3 +99,17 @@ O alerta não substitui o histórico `IntegrationSyncRun`, não envia e-mail e n
 A tela Produtos chama o fluxo de geração de link Amazon já implementado nesta Central. O botão só aparece para produto do marketplace Amazon cuja URL HTTP(S) pertença à loja brasileira `amazon.com.br` (ou subdomínio) e contenha ASIN nos caminhos `/dp/` ou `/gp/product/`. URLs de busca, encurtadores e domínios não reconhecidos exigem ação manual no portal oficial. A operação ainda exige conexão válida e resposta oficial da Creators API contendo a URL de detalhe elegível e Partner Tag. O sistema não constrói links por concatenação nem afirma afiliação antes da resposta da plataforma.
 
 Para Mercado Livre, Magalu e Shopee, a Issue 11 não adiciona API nem automatiza portal por Selenium. A tela orienta geração manual onde a capacidade oficial não foi homologada. API Amazon real **NÃO TESTADA, EXIGE API/credenciais**; ver `docs/PRODUTOS_RF017_RF019.md` e `docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md` seção 15.
+
+
+## Issue 12 — credenciais multi-conta e tokens isolados
+
+Migrations adicionadas: `integrations.0003_issue12_per_user_multi_accounts` remove a unicidade antiga de usuário/provedor e cria estado/índice de rotação; `integrations.0004_issue12_per_account_oauth_tokens` adiciona armazenamento cifrado por conta para access/refresh tokens. A migration não remove registros antigos. Tokens legados podem ser lidos pelo `EncryptedTextField`; no próximo refresh/OAuth passam para o ciphertext por conta.
+
+Ações de ativar/desativar/remover, salvar credenciais, validar, conectar OAuth, callback e sincronizar recebem o ID da conta e filtram também pelo proprietário. O `state` OAuth é associado ao registro exato e suporta várias abas do mesmo provedor sem cruzar contas. `run_tests.cmd issue12` inclui testes para criptografia por usuário/conta, edição com campos secretos vazios, múltiplas contas, isolamento na rotação Amazon, Shopee sem falsa validação e OAuth sem fallback campo-a-campo.
+
+Django e APIs externas não foram executados nesta preparação. Execute `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan`, `python manage.py migrate`, `run_tests.cmd issue12` e `run_tests.cmd all` após instalar `requirements.txt`. Shopee: **NÃO TESTADA, EXIGE API**.
+
+
+## Compatibilidade do accessor reverso de MarketplaceRecord (29/11/2026)
+
+`MarketplaceRecord.user` mantém `related_name="marketplace_records"`, acessível como `user.marketplace_records`. O modelo `ltv.Marketplace` não usa mais esse nome; sua relação tem accessor próprio `user.ltv_marketplace_records` desde `ltv.0003_marketplace_user_related_name`. A migration resolve a colisão Django E304/E305 sem modificar os registros ou a FK física.

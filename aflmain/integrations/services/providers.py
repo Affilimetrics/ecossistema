@@ -93,34 +93,49 @@ def _now_expiry(payload, default_seconds=3600):
     return timezone.now() + timedelta(seconds=seconds)
 
 
-def _ml_settings():
-    client_id = getattr(settings, "MERCADOLIVRE_CLIENT_ID", "")
-    secret = getattr(settings, "MERCADOLIVRE_CLIENT_SECRET", "")
-    redirect_uri = getattr(settings, "MERCADOLIVRE_REDIRECT_URI", "")
+def _ml_settings(credentials=None):
+    # Sem payload explícito, aceita somente o fallback legado do .env.
+    # Com payload de conta, todos os campos vêm daquela conta (sem mistura).
+    if credentials is None:
+        credentials = {
+            "client_id": getattr(settings, "MERCADOLIVRE_CLIENT_ID", ""),
+            "client_secret": getattr(settings, "MERCADOLIVRE_CLIENT_SECRET", ""),
+            "redirect_uri": getattr(settings, "MERCADOLIVRE_REDIRECT_URI", ""),
+        }
+    client_id = credentials.get("client_id", "")
+    secret = credentials.get("client_secret", "")
+    redirect_uri = credentials.get("redirect_uri", "")
     if not all([client_id, secret, redirect_uri]):
-        raise IntegrationError("Configure MERCADOLIVRE_CLIENT_ID, MERCADOLIVRE_CLIENT_SECRET e MERCADOLIVRE_REDIRECT_URI no ambiente.")
+        raise IntegrationError("Preencha Client ID, Client Secret e Redirect URI na aba Configurações > APIs externas.")
     return client_id, secret, redirect_uri
 
 
-def _magalu_settings():
-    client_id = getattr(settings, "MAGALU_CLIENT_ID", "")
-    secret = getattr(settings, "MAGALU_CLIENT_SECRET", "")
-    redirect_uri = getattr(settings, "MAGALU_REDIRECT_URI", "")
-    scopes = getattr(settings, "MAGALU_SCOPES", "open:order-order-seller:read")
+def _magalu_settings(credentials=None):
+    if credentials is None:
+        credentials = {
+            "client_id": getattr(settings, "MAGALU_CLIENT_ID", ""),
+            "client_secret": getattr(settings, "MAGALU_CLIENT_SECRET", ""),
+            "redirect_uri": getattr(settings, "MAGALU_REDIRECT_URI", ""),
+            "scopes": getattr(settings, "MAGALU_SCOPES", "open:order-order-seller:read"),
+        }
+    client_id = credentials.get("client_id", "")
+    secret = credentials.get("client_secret", "")
+    redirect_uri = credentials.get("redirect_uri", "")
+    scopes = credentials.get("scopes", "open:order-order-seller:read")
     if not all([client_id, secret, redirect_uri]):
-        raise IntegrationError("Configure MAGALU_CLIENT_ID, MAGALU_CLIENT_SECRET e MAGALU_REDIRECT_URI no ambiente.")
+        raise IntegrationError("Preencha Client ID, Client Secret e Redirect URI na aba Configurações > APIs externas.")
     return client_id, secret, redirect_uri, scopes
 
 
-def oauth_authorization_url(provider: str, state: str) -> str:
+def oauth_authorization_url(provider: str, state: str, credentials=None) -> str:
     if provider == "mercado_livre":
-        client_id, _, redirect_uri = _ml_settings()
+        client_id, _, redirect_uri = _ml_settings(credentials)
         return "https://auth.mercadolivre.com.br/authorization?" + urlencode({
             "response_type": "code", "client_id": client_id,
             "redirect_uri": redirect_uri, "state": state,
         })
     if provider == "magalu":
-        client_id, _, redirect_uri, scopes = _magalu_settings()
+        client_id, _, redirect_uri, scopes = _magalu_settings(credentials)
         return "https://id.magalu.com/login?" + urlencode({
             "client_id": client_id, "redirect_uri": redirect_uri,
             "scope": scopes, "response_type": "code",
@@ -129,9 +144,9 @@ def oauth_authorization_url(provider: str, state: str) -> str:
     raise IntegrationError("Este provedor não usa o fluxo OAuth integrado.")
 
 
-def exchange_oauth_code(provider: str, code: str) -> tuple[dict, dict]:
+def exchange_oauth_code(provider: str, code: str, credentials=None) -> tuple[dict, dict]:
     if provider == "mercado_livre":
-        client_id, secret, redirect_uri = _ml_settings()
+        client_id, secret, redirect_uri = _ml_settings(credentials)
         tokens = request_json(
             "POST", "https://api.mercadolibre.com/oauth/token",
             headers={"Accept": "application/json"},
@@ -151,7 +166,7 @@ def exchange_oauth_code(provider: str, code: str) -> tuple[dict, dict]:
         }
         return tokens, metadata
     if provider == "magalu":
-        client_id, secret, redirect_uri, _ = _magalu_settings()
+        client_id, secret, redirect_uri, _ = _magalu_settings(credentials)
         tokens = request_json(
             "POST", "https://id.magalu.com/oauth/token",
             headers={"Content-Type": "application/json", "Accept": "application/json"},
@@ -169,35 +184,40 @@ def exchange_oauth_code(provider: str, code: str) -> tuple[dict, dict]:
 
 
 def refresh_oauth_tokens(connection: MarketplaceConnection) -> None:
+    credentials = connection.get_credentials()
     if connection.provider == "mercado_livre":
-        client_id, secret, _ = _ml_settings()
+        client_id, secret, _ = _ml_settings(credentials)
         url = "https://api.mercadolibre.com/oauth/token"
         data = {
             "grant_type": "refresh_token", "client_id": client_id,
-            "client_secret": secret, "refresh_token": connection.refresh_token,
+            "client_secret": secret, "refresh_token": connection.get_refresh_token(),
         }
         payload = request_json("POST", url, headers={"Accept": "application/json"}, data=data)
         # Mercado Livre rotaciona refresh token: sempre persistir o token novo.
         if not payload.get("refresh_token"):
             raise IntegrationError("O Mercado Livre não retornou o refresh token rotacionado; reconecte a conta.")
     elif connection.provider == "magalu":
-        client_id, secret, _, _ = _magalu_settings()
+        client_id, secret, _, _ = _magalu_settings(credentials)
         payload = request_json(
             "POST", "https://id.magalu.com/oauth/token",
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             data={
                 "grant_type": "refresh_token", "client_id": client_id,
-                "client_secret": secret, "refresh_token": connection.refresh_token,
+                "client_secret": secret, "refresh_token": connection.get_refresh_token(),
             },
         )
     else:
         raise IntegrationError("Este provedor não oferece renovação OAuth por este fluxo.")
-    connection.access_token = payload.get("access_token", "")
-    connection.refresh_token = payload.get("refresh_token", connection.refresh_token)
+    old_refresh_token = connection.get_refresh_token()
+    connection.set_access_token(payload.get("access_token", ""))
+    connection.set_refresh_token(payload.get("refresh_token", old_refresh_token))
     connection.scopes = str(payload.get("scope", connection.scopes or ""))[:2000]
     connection.token_expires_at = _now_expiry(payload)
     connection.status = "connected"
-    connection.save(update_fields=["access_token", "refresh_token", "scopes", "token_expires_at", "status", "updated_at"])
+    connection.save(update_fields=[
+        "access_token", "refresh_token", "access_token_ciphertext", "refresh_token_ciphertext",
+        "scopes", "token_expires_at", "status", "updated_at",
+    ])
 
 
 def issue_amazon_access_token(credentials: dict) -> dict:
@@ -225,28 +245,29 @@ def issue_amazon_access_token(credentials: dict) -> dict:
 
 def ensure_access_token(connection: MarketplaceConnection) -> str:
     if connection.provider == "amazon":
-        payload = json.loads(connection.credential_payload or "{}")
+        payload = connection.get_credentials()
         if not payload.get("client_id") or not payload.get("client_secret") or not payload.get("partner_tag"):
             raise IntegrationError("Credenciais Creators API incompletas.")
-        if connection.access_token and connection.token_expires_at and connection.token_expires_at > timezone.now() + timedelta(minutes=2):
-            return connection.access_token
+        current_access_token = connection.get_access_token()
+        if current_access_token and connection.token_expires_at and connection.token_expires_at > timezone.now() + timedelta(minutes=2):
+            return current_access_token
         token = issue_amazon_access_token(payload)
-        connection.access_token = token["access_token"]
+        connection.set_access_token(token["access_token"])
         connection.token_expires_at = _now_expiry(token, 3600)
         connection.status = "connected"
         connection.scopes = str(token.get("scope", "creatorsapi::default"))
-        connection.save(update_fields=["access_token", "token_expires_at", "status", "scopes", "updated_at"])
-        return connection.access_token
+        connection.save(update_fields=["access_token", "access_token_ciphertext", "token_expires_at", "status", "scopes", "updated_at"])
+        return connection.get_access_token()
 
-    if not connection.access_token:
+    if not connection.get_access_token():
         raise IntegrationError("A conexão não possui token de acesso.")
     if connection.token_expires_at and connection.token_expires_at <= timezone.now() + timedelta(minutes=3):
         refresh_oauth_tokens(connection)
-    return connection.access_token
+    return connection.get_access_token()
 
 
 def amazon_get_items(connection: MarketplaceConnection, asin: str) -> dict:
-    credentials = json.loads(connection.credential_payload or "{}")
+    credentials = connection.get_credentials()
     token = ensure_access_token(connection)
     marketplace = str(credentials.get("marketplace") or "www.amazon.com.br")
     return request_json(
@@ -355,7 +376,7 @@ def validate_connection(connection: MarketplaceConnection) -> dict:
         connection.metadata = {**(connection.metadata or {}), "last_validation": "seller_orders_read"}
         connection.metadata["validation_response_type"] = type(result).__name__
     elif connection.provider == "amazon":
-        credentials = json.loads(connection.credential_payload or "{}")
+        credentials = connection.get_credentials()
         if not credentials.get("partner_tag"):
             raise IntegrationError("partnerTag ausente.")
         # Token emitido para scope creatorsapi::default; não há operação de identidade.

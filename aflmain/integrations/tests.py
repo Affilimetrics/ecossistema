@@ -10,6 +10,8 @@ from django.db import connection as db_connection
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from ads_manager.models import MetaApplicationCredential
+from core.credential_crypto import CredentialCipherError, decrypt_user_payload
 from integrations.models import (
     AffiliateLinkAction,
     IntegrationSyncRun,
@@ -179,11 +181,17 @@ class IntegrationHubTests(TestCase):
     @override_settings(CREDENTIAL_ENCRYPTION_KEY="integration-test-key")
     @patch("integrations.views.amazon_get_items")
     def test_amazon_products_screen_persists_only_api_returned_validated_affiliate_link(self, api_mock):
+        self.client.force_login(self.user)
         connection = MarketplaceConnection.objects.create(
             user=self.user,
             provider="amazon",
             status="connected",
-            credential_payload=json.dumps({"partner_tag": "scallora-20"}),
+            credential_payload=json.dumps({
+                "client_id": "amazon-client-id",
+                "client_secret": "amazon-client-secret",
+                "partner_tag": "scallora-20",
+                "marketplace": "www.amazon.com.br",
+            }),
         )
         product = Produto.objects.create(
             owner=self.user,
@@ -229,8 +237,8 @@ class IntegrationHubTests(TestCase):
         self.assertNotIn("access-secret-token", stored_access)
         self.assertNotIn("refresh-secret-token", stored_refresh)
         connection.refresh_from_db()
-        self.assertEqual(connection.access_token, "access-secret-token")
-        self.assertEqual(connection.refresh_token, "refresh-secret-token")
+        self.assertEqual(connection.get_access_token(), "access-secret-token")
+        self.assertEqual(connection.get_refresh_token(), "refresh-secret-token")
 
 
 class MagaluSellerSyncTests(TestCase):
@@ -321,7 +329,7 @@ class MagaluResumeViewTests(TestCase):
             "partial": False, "errors": 0, "total": 0, "created": 0,
             "updated": 0, "skipped": 0,
         }
-        response = self.client.post("/integracoes/magalu/sincronizar-pedidos/")
+        response = self.client.post(f"/integracoes/magalu/{self.connection.pk}/sincronizar-pedidos/")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(sync_mock.call_args.kwargs["offset_start"], 0)
         self.assertNotEqual(older.pk, sync_mock.call_args.kwargs["run"].pk)
@@ -338,7 +346,224 @@ class MagaluResumeViewTests(TestCase):
             "partial": False, "errors": 0, "total": 0, "created": 0,
             "updated": 0, "skipped": 0,
         }
-        response = self.client.post("/integracoes/magalu/sincronizar-pedidos/")
+        response = self.client.post(f"/integracoes/magalu/{self.connection.pk}/sincronizar-pedidos/")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(sync_mock.call_args.kwargs["offset_start"], 120)
         self.assertNotEqual(failed.pk, sync_mock.call_args.kwargs["run"].pk)
+
+
+class Issue12CredentialConfigurationTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="issue12-owner", password="SenhaSegura123!")
+        self.other = User.objects.create_user(username="issue12-other", password="SenhaSegura123!")
+        self.client.force_login(self.user)
+
+    @override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key")
+    def test_marketplace_credentials_are_encrypted_per_user_and_per_account(self):
+        first = MarketplaceConnection.objects.create(user=self.user, provider="amazon", account_label="Amazon A")
+        first.set_credentials({"client_id": "id-a", "client_secret": "secret-a", "partner_tag": "tag-a"})
+        first.save(update_fields=["credentials_ciphertext", "credential_payload"])
+        second = MarketplaceConnection.objects.create(user=self.user, provider="amazon", account_label="Amazon B")
+        second.set_credentials({"client_id": "id-b", "client_secret": "secret-b", "partner_tag": "tag-b"})
+        second.save(update_fields=["credentials_ciphertext", "credential_payload"])
+        other = MarketplaceConnection.objects.create(user=self.other, provider="amazon", account_label="Amazon outro")
+        other.set_credentials({"client_id": "id-a", "client_secret": "secret-a", "partner_tag": "tag-a"})
+        other.save(update_fields=["credentials_ciphertext", "credential_payload"])
+
+        self.assertNotEqual(first.credentials_ciphertext, second.credentials_ciphertext)
+        self.assertNotEqual(first.credentials_ciphertext, other.credentials_ciphertext)
+        self.assertEqual(first.get_credentials()["partner_tag"], "tag-a")
+        self.assertEqual(second.get_credentials()["partner_tag"], "tag-b")
+        with self.assertRaises(CredentialCipherError):
+            decrypt_user_payload(self.other.pk, first._credential_namespace(), first.credentials_ciphertext)
+
+        with db_connection.cursor() as cursor:
+            cursor.execute(
+                f"SELECT credentials_ciphertext FROM {MarketplaceConnection._meta.db_table} WHERE id = %s",
+                [first.pk],
+            )
+            stored = cursor.fetchone()[0]
+        self.assertNotIn("secret-a", stored)
+        self.assertNotIn("id-a", stored)
+
+    @override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key")
+    def test_oauth_tokens_are_encrypted_per_user_and_account(self):
+        first = MarketplaceConnection.objects.create(user=self.user, provider="mercado_livre")
+        second = MarketplaceConnection.objects.create(user=self.user, provider="mercado_livre")
+        first.set_access_token("access-A")
+        first.set_refresh_token("refresh-A")
+        first.save(update_fields=["access_token", "refresh_token", "access_token_ciphertext", "refresh_token_ciphertext"])
+        second.set_access_token("access-B")
+        second.set_refresh_token("refresh-B")
+        second.save(update_fields=["access_token", "refresh_token", "access_token_ciphertext", "refresh_token_ciphertext"])
+
+        self.assertNotEqual(first.access_token_ciphertext, second.access_token_ciphertext)
+        self.assertNotEqual(first.refresh_token_ciphertext, second.refresh_token_ciphertext)
+        self.assertNotIn("access-A", first.access_token_ciphertext)
+        self.assertNotIn("refresh-A", first.refresh_token_ciphertext)
+        self.assertEqual(first.get_access_token(), "access-A")
+        self.assertEqual(second.get_refresh_token(), "refresh-B")
+        first.refresh_from_db()
+        self.assertEqual(first.access_token, "")
+        self.assertEqual(first.refresh_token, "")
+
+    @override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key")
+    def test_user_can_keep_multiple_accounts_for_same_marketplace(self):
+        a = MarketplaceConnection.objects.create(user=self.user, provider="amazon", account_label="Conta A")
+        b = MarketplaceConnection.objects.create(user=self.user, provider="amazon", account_label="Conta B")
+        self.assertEqual(
+            MarketplaceConnection.objects.filter(user=self.user, provider="amazon").count(), 2
+        )
+        self.assertNotEqual(a.pk, b.pk)
+
+    @override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key")
+    @patch("integrations.views.issue_amazon_access_token")
+    def test_blank_secret_fields_on_edit_preserve_saved_amazon_credentials(self, token_mock):
+        connection = MarketplaceConnection.objects.create(
+            user=self.user, provider="amazon", account_label="Conta principal", status="connected",
+        )
+        connection.set_credentials({
+            "client_id": "existing-id", "client_secret": "existing-secret",
+            "partner_tag": "existing-tag", "marketplace": "www.amazon.com.br",
+        })
+        connection.save(update_fields=["credentials_ciphertext", "credential_payload"])
+        token_mock.return_value = {"access_token": "mock-access-token", "expires_in": 3600}
+
+        self.client.force_login(self.user)
+        response = self.client.post("/integracoes/configuracoes/amazon/salvar/", {
+            "connection_id": connection.pk,
+            "account_label": "Conta principal",
+            "client_id": "",
+            "client_secret": "",
+            "partner_tag": "",
+            "marketplace": "www.amazon.com.br",
+        })
+        self.assertEqual(response.status_code, 302)
+        connection.refresh_from_db()
+        self.assertEqual(connection.get_credentials()["client_id"], "existing-id")
+        self.assertEqual(connection.get_credentials()["client_secret"], "existing-secret")
+        self.assertEqual(connection.get_credentials()["partner_tag"], "existing-tag")
+
+    @override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key")
+    def test_shopee_credentials_are_saved_without_claiming_api_validation(self):
+        self.client.force_login(self.user)
+        response = self.client.post("/integracoes/configuracoes/shopee/salvar/", {
+            "account_label": "Shopee afiliados",
+            "app_id": "shopee-app-id",
+            "app_secret": "shopee-app-secret",
+            "affiliate_id": "affiliate-123",
+        })
+        self.assertEqual(response.status_code, 302)
+        account = MarketplaceConnection.objects.get(user=self.user, provider="shopee")
+        self.assertEqual(account.get_credentials()["app_id"], "shopee-app-id")
+        self.assertNotIn("shopee-app-secret", account.credentials_ciphertext)
+        self.assertEqual(account.metadata["affiliate_api_connector"], "not_implemented")
+        self.assertEqual(account.status, "not_connected")
+
+    @override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key")
+    @patch("integrations.views.amazon_get_items")
+    @patch("integrations.views.secrets.choice")
+    def test_amazon_affiliate_rotation_uses_each_selected_account_without_mixing(self, choice_mock, api_mock):
+        first = MarketplaceConnection.objects.create(
+            user=self.user, provider="amazon", status="connected", account_label="Amazon A",
+        )
+        first.set_credentials({
+            "client_id": "client-A", "client_secret": "secret-A", "partner_tag": "tag-a-20",
+            "marketplace": "www.amazon.com.br",
+        })
+        first.save(update_fields=["credentials_ciphertext", "credential_payload"])
+        second = MarketplaceConnection.objects.create(
+            user=self.user, provider="amazon", status="connected", account_label="Amazon B",
+        )
+        second.set_credentials({
+            "client_id": "client-B", "client_secret": "secret-B", "partner_tag": "tag-b-20",
+            "marketplace": "www.amazon.com.br",
+        })
+        second.save(update_fields=["credentials_ciphertext", "credential_payload"])
+        product = Produto.objects.create(
+            owner=self.user, marketplace="AMAZON", categoria="Teste", nome="Produto rotativo",
+            url_produto="https://www.amazon.com.br/dp/B012345678",
+        )
+        self.client.force_login(self.user)
+        selected_ids = [first.pk, second.pk]
+        def select_account(options):
+            desired_id = selected_ids.pop(0)
+            return next(item for item in options if item[0].pk == desired_id)
+        choice_mock.side_effect = select_account
+
+        def api_response(connection, asin):
+            credentials = connection.get_credentials()
+            tag = credentials["partner_tag"]
+            return {"itemsResult": {"items": [{
+                "asin": asin,
+                "detailPageURL": f"https://www.amazon.com.br/dp/{asin}?tag={tag}",
+            }]}}
+        api_mock.side_effect = api_response
+
+        self.client.post(f"/integracoes/produtos/{product.pk}/gerar-link-amazon/")
+        self.client.post(f"/integracoes/produtos/{product.pk}/gerar-link-amazon/")
+        actions = list(AffiliateLinkAction.objects.filter(product=product).order_by("pk"))
+        self.assertEqual([action.connection_id for action in actions], [first.pk, second.pk])
+        self.assertTrue(all(action.state == "link_validated" for action in actions))
+        self.assertEqual(api_mock.call_args_list[0].args[0].get_credentials()["partner_tag"], "tag-a-20")
+        self.assertEqual(api_mock.call_args_list[1].args[0].get_credentials()["partner_tag"], "tag-b-20")
+        self.assertIn("tag-b-20", Afiliado.objects.get(produto=product).link_afiliado)
+
+    @override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key")
+    def test_meta_application_secret_is_encrypted_and_multiple_apps_are_supported(self):
+        first = MetaApplicationCredential.objects.create(user=self.user, label="Meta A", credentials_ciphertext="")
+        first.set_credentials({"app_id": "app-a", "app_secret": "secret-a", "redirect_uri": "https://a.example/callback"})
+        first.save(update_fields=["credentials_ciphertext", "updated_at"])
+        second = MetaApplicationCredential.objects.create(user=self.user, label="Meta B", credentials_ciphertext="")
+        second.set_credentials({"app_id": "app-b", "app_secret": "secret-b", "redirect_uri": "https://b.example/callback"})
+        second.save(update_fields=["credentials_ciphertext", "updated_at"])
+        self.assertEqual(MetaApplicationCredential.objects.filter(user=self.user).count(), 2)
+        self.assertEqual(first.get_credentials()["app_secret"], "secret-a")
+        self.assertNotIn("secret-a", first.credentials_ciphertext)
+
+    def test_configuration_page_is_owner_scoped_and_never_renders_saved_secret(self):
+        with override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key"):
+            account = MarketplaceConnection.objects.create(user=self.user, provider="shopee", account_label="Shopee A")
+            account.set_credentials({"app_id": "visible-id", "app_secret": "never-render-this"})
+            account.save(update_fields=["credentials_ciphertext", "credential_payload"])
+        self.client.force_login(self.user)
+        response = self.client.get("/integracoes/configuracoes/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Configurar Shopee")
+        self.assertContains(response, "App Secret")
+        self.assertNotContains(response, "never-render-this")
+        self.assertNotContains(response, "outra-conta-secret")
+
+    @override_settings(MERCADOLIVRE_CLIENT_ID="env-id", MERCADOLIVRE_CLIENT_SECRET="env-secret", MERCADOLIVRE_REDIRECT_URI="http://localhost/callback")
+    def test_explicit_account_oauth_credentials_never_fall_back_field_by_field_to_env(self):
+        from integrations.services.providers import oauth_authorization_url
+        with self.assertRaises(IntegrationError):
+            oauth_authorization_url("mercado_livre", "state-a", credentials={"client_id": "account-id"})
+        url = oauth_authorization_url("mercado_livre", "state-env", credentials=None)
+        self.assertIn("client_id=env-id", url)
+
+    @override_settings(
+        CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key",
+        MERCADOLIVRE_CLIENT_ID="global-env-id",
+        MERCADOLIVRE_CLIENT_SECRET="global-env-secret",
+        MERCADOLIVRE_REDIRECT_URI="http://env.example/callback",
+    )
+    def test_editing_partial_account_does_not_complete_missing_fields_from_env(self):
+        connection = MarketplaceConnection.objects.create(
+            user=self.user, provider="mercado_livre", account_label="Conta parcial",
+        )
+        connection.set_credentials({"client_id": "account-only-id"})
+        connection.save(update_fields=["credentials_ciphertext", "credential_payload"])
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            f"/integracoes/configuracoes/mercado_livre/salvar/",
+            {"connection_id": connection.pk, "account_label": "Conta parcial"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        connection.refresh_from_db()
+        saved = connection.get_credentials()
+        self.assertEqual(saved, {"client_id": "account-only-id"})
+        self.assertNotIn("global-env-secret", connection.credentials_ciphertext)
+        self.assertNotIn("global-env-id", connection.credentials_ciphertext)

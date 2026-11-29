@@ -206,3 +206,22 @@ A planilha original foi relida nesta entrega; as cinco abas permanecem preservad
 ### 10.2 Testes e homologação
 
 Doze testes específicos foram adicionados em `core/test_issue11_products.py`; `run_tests.cmd produtos` executa a nova suíte e regressão local de integração/API Desktop. Django não está instalado nesta preparação; a suíte, renderização da view, `check`, `makemigrations --check`, `migrate --plan` e `migrate` estão **NÃO EXECUTADOS**. A Amazon Creators API real está **NÃO TESTADA, EXIGE API/credenciais**.
+
+
+## Issue 12 — rastreabilidade dos requisitos não funcionais e configurações de API
+
+| Grupo da fonte | Implementação nesta base | Estado de homologação / limite |
+|---|---|---|
+| RNF001–RNF009 (segurança, usabilidade, layout e desempenho) | Cookies/CSRF, tema persistido, logs sanitizados, IDs de requisição, layouts responsivos e alguns índices/revisões | Parcial; matriz dos navegadores, tempos e auditoria visual completa exigem ambiente e benchmark |
+| RNF010 (WebSocket) | ASGI/Channels, socket autenticado, grupo por usuário, eventos de invalidação após persistência e reconexão no frontend | Parcial: evento local de mudança/invalidação; não é webhook/stream de marketplace, nem garante vendas/cliques em tempo real sem fonte externa |
+| RNF014 (1.000 usuários concorrentes) | Infraestrutura e documentação de produção preparadas | NÃO TESTADO, EXIGE TESTE DE CARGA e cenário `DEC-05` |
+| RNF017 (PDF até 30 s) | Issue 10 gerou o documento de teste visual | NÃO TESTADO, EXIGE BENCHMARK conforme `DEC-05` |
+| Linha “Resposta do sistema” sem ID (até 3 s) | Sem ID inventado; medição fica pendente | NÃO TESTADO, EXIGE BENCHMARK; `DEC-01` permanece |
+| Credenciais externas e contas múltiplas | Tela Configurações > APIs externas, payloads e tokens cifrados por usuário/conta, atualização sem repor segredo, múltiplos registros | Amazon rotação aleatória; OAuth ML/Magalu por registro; Meta por aplicação; Shopee somente campos preparados, conector ausente |
+
+A tela de credenciais da Issue 12 é uma implementação operacional que reduz edição manual do `.env`; ela não altera a fonte original nem cria requisitos funcionais ou IDs novos. `.env` continua sendo fonte da chave mestra, `SECRET_KEY` e configuração global do servidor. Shopee: **NÃO TESTADA, EXIGE API/contrato e credenciais oficiais**.
+
+
+## Adendo técnico — correção de bootstrap e migrations (29/11/2026)
+
+A primeira execução do inicializador no Windows instalou as dependências e preparou o `.env`, mas o `manage.py check` apontou `fields.E304/E305` entre os modelos `ltv.Marketplace` e `integrations.MarketplaceRecord`. Isso é um defeito de modelagem interna, não uma lacuna da planilha de requisitos. A migration `ltv.0003_marketplace_user_related_name` corrige o nome reverso sem alterar a especificação original. A planilha `docs/fontes/Analise_de_Requisitos_AffiliMetrics_original.xlsx` permanece inalterada e continua sendo a fonte dos IDs e textos de RF/RNF.

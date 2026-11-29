@@ -5,12 +5,21 @@
     advanced: 'scallora-advanced-nav',
   };
 
-  function setTheme(theme) {
+  function setTheme(theme, persist = true) {
     const chosen = theme === 'dark' ? 'dark' : 'light';
     const root = document.documentElement;
     root.dataset.appTheme = chosen;
     root.dataset.bsTheme = chosen;
     try { localStorage.setItem(storage.theme, chosen); } catch (_) {}
+    const csrf = document.cookie.split('; ').find((row) => row.startsWith('csrftoken='));
+    const csrfToken = csrf ? decodeURIComponent(csrf.split('=')[1]) : '';
+    if (persist && csrfToken && document.querySelector('.app-sidebar[data-user-theme]')) {
+      fetch('/perfil/tema/', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest'},
+        body: 'theme=' + encodeURIComponent(chosen),
+      }).catch(() => {});
+    }
 
     document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
       const icon = button.querySelector('.bi');
@@ -50,14 +59,16 @@
     try { localStorage.setItem(storage.sidebar, collapsed ? 'collapsed' : 'expanded'); } catch (_) {}
   }
 
-  let theme = 'light';
+  let theme = document.querySelector('.app-sidebar[data-user-theme]')?.dataset.userTheme || 'light';
   let collapsed = false;
   try {
-    const savedTheme = localStorage.getItem(storage.theme);
-    if (savedTheme === 'dark' || savedTheme === 'light') theme = savedTheme;
+    if (!document.querySelector('.app-sidebar[data-user-theme]')) {
+      const savedTheme = localStorage.getItem(storage.theme);
+      if (savedTheme === 'dark' || savedTheme === 'light') theme = savedTheme;
+    }
     collapsed = localStorage.getItem(storage.sidebar) === 'collapsed';
   } catch (_) {}
-  setTheme(theme);
+  setTheme(theme, false);
 
   document.addEventListener('DOMContentLoaded', function () {
     setSidebarCollapsed(collapsed);

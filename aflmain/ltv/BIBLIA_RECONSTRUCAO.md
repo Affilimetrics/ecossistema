@@ -378,7 +378,7 @@ Ordem segura de evolução:
 1. Criar/ativar o ambiente Python do ecossistema principal na pasta `aflmain/`.
 2. Instalar apenas `aflmain/requirements.txt`.
 3. Configurar apenas `aflmain/.env`; opcionalmente definir `AUTOMATION_INTERVAL_SECONDS` (padrão `900`) para a frequência de verificação do processo de automação.
-4. Executar `python manage.py migrate`, aplicando `ltv/0001_initial` e `ltv/0002_seed_existing_users`.
+4. Executar `python manage.py migrate`, aplicando `ltv/0001_initial`, `ltv/0002_seed_existing_users` e `ltv/0003_marketplace_user_related_name`.
 5. Usar o login já existente no Scallora; não criar usuário/cadastro em separado para LTV.
 6. Validar `python manage.py check`, `python manage.py makemigrations --check --dry-run` e `python manage.py test core ads_manager ltv cpa financeiro`.
 7. Conferir os CSS/JS em `/static/ltv/`.
@@ -464,3 +464,8 @@ O LTV mantém seu agregador em `ltv.analytics.metrics.dashboard_metrics`, mas ra
 A Home chama `ltv.analytics.metrics.dashboard_metrics` com período, marketplace por nome e nicho. A data de aquisição seleciona a coorte (`Acquisition.acquired_at`); as comissões são restritas às aquisições selecionadas e à `sale_date` no intervalo. Com nicho selecionado, aquisição sem produto ou comissão sem produto resolvível pela aquisição torna o escopo incompleto, retornando `niche_scope_incomplete`; a fachada não mostra totais parciais como completos.
 
 A categoria LTV é a de `ltv.Product`; não há igualdade semântica garantida com `financeiro.Product.category` ou `core.Produto.categoria`. O dashboard LTV independente mantém seus próprios filtros; a Home não persiste estado global entre páginas. Teste de cobertura por nicho está em `core.test_dashboard`; a execução Django ainda está pendente.
+
+
+## Correção de relacionamento reverso — 29/11/2026
+
+`ltv.Marketplace.user` declara `related_name="ltv_marketplace_records"`. O nome anterior era herdado de `OwnedModel` como `marketplace_records`, o mesmo nome de `integrations.MarketplaceRecord.user`. Isso fazia o Django interromper `manage.py check` com `fields.E304` e `fields.E305`. A migration `0003_marketplace_user_related_name` altera somente metadados do campo FK; não altera a coluna, a tabela nem os registros. Use `user.ltv_marketplace_records` para marketplaces do LTV e `user.marketplace_records` para snapshots de integrações. Teste de regressão: `ltv.tests.test_model_relationships`.

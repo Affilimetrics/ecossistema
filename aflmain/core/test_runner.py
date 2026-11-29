@@ -23,6 +23,7 @@ ALL_TEST_LABELS = [
     "core.test_testing_portal",
     "core.test_test_runner",
     "core.test_issue11_products",
+    "core.test_issue12_production",
     "integrations.tests",
     "notifications.tests",
     "reports.tests",
@@ -132,6 +133,11 @@ TEST_SUITES = {
         "title": "Catálogo, afiliação e recomendações",
         "description": "Catálogo por usuário, dados ausentes, personalização por nicho/plataformas/metas, exclusão de produtos já afiliados e fluxo Amazon controlado.",
         "labels": ["core.test_issue11_products", "integrations.tests", "core.test_desktop_api"],
+    },
+    "issue12": {
+        "title": "Produção, credenciais e preferências",
+        "description": "Criptografia multiusuário/conta, múltiplas credenciais, isolamento de integrações, preferências de tema, health check e correlação de requisições.",
+        "labels": ["core.test_issue12_production", "integrations.tests", "ads_manager.tests"],
     },
     "all": {
         "title": "Suíte completa do projeto",

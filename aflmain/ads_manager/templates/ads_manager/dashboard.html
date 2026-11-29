@@ -8,7 +8,7 @@
 {% if not connection %}
 <section class="connect-panel">
   <div class="connect-symbol">M</div><div class="connect-copy"><h2>Conecte sua conta Meta</h2><p>Autorize o acesso para consultar suas contas de anúncios, páginas, campanhas e métricas. Você continuará controlando as permissões na própria Meta.</p><p class="subtle">Esta primeira versão trabalha em modo de leitura. Nenhum anúncio será criado ou publicado.</p></div>
-  <a class="button" href="{% url 'ads_manager:connect_meta' %}">Conectar Facebook / Instagram</a>
+  {% if meta_applications %}<div class="d-flex flex-wrap gap-2">{% for app in meta_applications %}<a class="button" href="{% url 'ads_manager:connect_meta' %}?application={{ app.pk }}">Conectar usando {{ app.label }}</a>{% endfor %}</div>{% else %}<a class="button" href="{% url 'integrations:credentials_settings' %}">Configurar aplicativo Meta</a>{% endif %}
 </section>
 {% else %}
 <section class="stats-grid">

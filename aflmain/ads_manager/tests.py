@@ -117,6 +117,19 @@ class DashboardTests(TestCase):
             source_object_id=account.pk, target_object_id=campaign.pk,
         ).exists())
 
+    @override_settings(META_API_VERSION="v99.0", META_SCOPES=["global-env-scope"])
+    def test_explicit_meta_app_does_not_inherit_optional_values_from_env(self):
+        from ads_manager.services.meta import _oauth_config
+
+        cfg = _oauth_config({
+            "app_id": "app-local", "app_secret": "secret-local",
+            "redirect_uri": "https://app.example/callback",
+            "api_version": "", "scopes": [],
+        })
+        self.assertEqual(cfg["api_version"], "v25.0")
+        self.assertIn("ads_read", cfg["scopes"])
+        self.assertNotIn("global-env-scope", cfg["scopes"])
+
 
 class TokenEncryptionTests(TestCase):
     @override_settings(TOKEN_ENCRYPTION_KEY=Fernet.generate_key().decode())

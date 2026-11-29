@@ -20,11 +20,11 @@
         <h1 class="page-title h2 mb-2">Central de Integrações</h1>
         <p class="text-secondary mb-0">Conexões, permissões, importações históricas e histórico de sincronização. Cada operação informa o que a API realmente permite.</p>
       </div>
-      <span class="badge text-bg-success">Issue 05</span>
+      <a class="btn btn-primary" href="{% url 'integrations:credentials_settings' %}"><i class="bi bi-key me-2"></i>Configurar APIs externas</a>
     </header>
 
     <section class="alert alert-info mt-3" role="note">
-      <strong>Privacidade e segurança:</strong> tokens e credenciais são criptografados no banco. Configure <code>CREDENTIAL_ENCRYPTION_KEY</code> antes de conectar qualquer marketplace. O Scallora não solicita senha da sua loja.
+      <strong>Privacidade e segurança:</strong> credenciais e tokens são criptografados no banco com isolamento por usuário/conta. Cadastre ou atualize cada conta em <a href="{% url 'integrations:credentials_settings' %}">Configurações de APIs externas</a>. O Scallora não solicita a senha da sua loja.
     </section>
 
     <section class="row g-3 mt-1" aria-label="Conexões disponíveis">
@@ -62,41 +62,25 @@
               <span class="{% if info.history_api %}text-success{% else %}text-secondary{% endif %}"><i class="bi bi-{% if info.history_api %}check-circle{% else %}dash-circle{% endif %}"></i> {{ info.history_label|default:'Histórico API' }}</span>
             </div>
             <p class="small text-warning-emphasis mb-3">{{ info.test_status }}</p>
-            {% if connection.account_label %}<div class="small text-secondary mb-2">Conta/loja: <strong>{{ connection.account_label }}</strong></div>{% endif %}
-            {% if provider == 'amazon' %}
-              <form method="post" action="{% url 'integrations:amazon_connect' %}" class="integration-form">
-                {% csrf_token %}
-                <div class="row g-2">
-                  <div class="col-md-6">{{ amazon_form.client_id.label_tag }}{{ amazon_form.client_id }}</div>
-                  <div class="col-md-6">{{ amazon_form.client_secret.label_tag }}{{ amazon_form.client_secret }}</div>
-                  <div class="col-md-7">{{ amazon_form.partner_tag.label_tag }}{{ amazon_form.partner_tag }}</div>
-                  <div class="col-md-5">{{ amazon_form.marketplace.label_tag }}{{ amazon_form.marketplace }}</div>
-                </div>
-                <button class="btn btn-primary btn-sm mt-3" type="submit" {% if not capabilities.encryption_configured %}disabled{% endif %}>Salvar e obter token</button>
-              </form>
-            {% elif provider == 'mercado_livre' %}
-              {% if capabilities.mercado_livre_configured %}
-                <a class="btn btn-primary btn-sm" href="{% url 'integrations:oauth_start' provider %}">Conectar com Mercado Livre</a>
-              {% else %}<p class="small text-warning mb-2">Configure as variáveis MERCADOLIVRE_CLIENT_ID, MERCADOLIVRE_CLIENT_SECRET e MERCADOLIVRE_REDIRECT_URI.</p>{% endif %}
-            {% elif provider == 'magalu' %}
-              {% if capabilities.magalu_configured %}
-                <a class="btn btn-primary btn-sm" href="{% url 'integrations:oauth_start' provider %}">Autorizar com ID Magalu</a>
-              {% else %}<p class="small text-warning mb-2">Configure MAGALU_CLIENT_ID, MAGALU_CLIENT_SECRET e MAGALU_REDIRECT_URI.</p>{% endif %}
-            {% else %}
-              <p class="small text-warning mb-2">Não há conector oficial ativo nesta versão. A importação por arquivo no modelo Scallora permanece disponível.</p>
-            {% endif %}
-            {% if connection.status == 'connected' %}
-              <div class="d-flex flex-wrap gap-2 mt-3">
-                <form method="post" action="{% url 'integrations:validate' provider %}">{% csrf_token %}<button class="btn btn-outline-primary btn-sm" type="submit">Testar conexão</button></form>
-                {% if provider == 'magalu' %}<form method="post" action="{% url 'integrations:magalu_sync' %}">{% csrf_token %}<button class="btn btn-outline-success btn-sm" type="submit">Sincronizar pedidos seller</button></form>{% endif %}
-                <form method="post" action="{% url 'integrations:disconnect' provider %}">{% csrf_token %}<button class="btn btn-outline-danger btn-sm" type="submit">Remover credenciais locais</button></form>
-              </div>
-            {% endif %}
+            <p class="small text-secondary mb-2">Gerencie credenciais, múltiplas contas, ativação e OAuth na área de Configurações de APIs externas.</p>
+            <a class="btn btn-outline-primary btn-sm" href="{% url 'integrations:credentials_settings' %}">Gerenciar contas e credenciais</a>
             {% if info.docs %}<div class="small mt-3"><a href="{{ info.docs }}" target="_blank" rel="noopener noreferrer">Referência oficial / instruções do provedor</a></div>{% endif %}
           </article>
         </div>
         {% endwith %}
       {% endfor %}
+    </section>
+
+    <section class="integration-card mt-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2"><h2 class="h5 mb-0">Contas conectadas e cadastradas</h2><a href="{% url 'integrations:credentials_settings' %}">Gerenciar contas</a></div>
+      <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Provedor</th><th>Conta</th><th>Status</th><th>Ativa</th><th>Último uso</th><th>Ações</th></tr></thead><tbody>
+      {% for item in connection_rows %}<tr><td>{{ item.get_provider_display }}</td><td>{{ item.account_label|default:item.external_account_id|default:item.pk }}</td><td>{{ item.get_status_display }}</td><td>{% if item.is_active %}Sim{% else %}Não{% endif %}</td><td>{{ item.last_used_at|date:"d/m/Y H:i"|default:"—" }}</td><td class="text-nowrap">
+        {% if item.provider == 'mercado_livre' or item.provider == 'magalu' %}<a class="btn btn-outline-success btn-sm" href="{% url 'integrations:oauth_start' item.provider item.pk %}">OAuth</a>{% endif %}
+        {% if item.status == 'connected' %}<form method="post" action="{% url 'integrations:validate' item.provider item.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-primary btn-sm" type="submit">Validar</button></form>{% endif %}
+        {% if item.provider == 'magalu' and item.status == 'connected' %}<form method="post" action="{% url 'integrations:magalu_sync' item.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm" type="submit">Sincronizar</button></form>{% endif %}
+        {% if item.status == 'connected' %}<form method="post" action="{% url 'integrations:disconnect' item.provider item.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-danger btn-sm" type="submit">Desconectar</button></form>{% endif %}
+      </td></tr>{% empty %}<tr><td colspan="6" class="text-secondary">Nenhuma conta cadastrada. Use Configurar APIs externas.</td></tr>{% endfor %}
+      </tbody></table></div>
     </section>
 
     <section class="integration-card mt-4">

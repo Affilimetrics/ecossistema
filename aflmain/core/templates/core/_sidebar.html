@@ -1,5 +1,5 @@
 {% load static %}
-<aside class="app-sidebar d-flex flex-column" aria-label="Navegação principal">
+<aside class="app-sidebar d-flex flex-column" aria-label="Navegação principal" data-user-theme="{{ scallora_user_theme|default:'light' }}">
   <a href="{% url 'home' %}" class="app-sidebar-brand" title="Scallora — painel">
     <span class="app-sidebar-logo"><i class="bi bi-graph-up-arrow"></i></span>
     <span class="brand-text">Scallora</span>

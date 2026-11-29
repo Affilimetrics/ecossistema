@@ -16,6 +16,13 @@ class OwnedModel(models.Model):
 
 
 class Marketplace(OwnedModel):
+    # O app integrations já expõe User.marketplace_records para MarketplaceRecord.
+    # Um nome explícito evita colisão no accessor reverso do mesmo User.
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ltv_marketplace_records",
+    )
     name = models.CharField(max_length=100)
     code = models.SlugField(max_length=80)
     active = models.BooleanField(default=True)

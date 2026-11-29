@@ -168,23 +168,29 @@ Desktop mantém o `desktop_app/requirements.txt` separado porque é um executáv
 
 ## 8. Banco e migrations
 
-Migrations devem ser versionadas, nunca recriadas em produção manualmente.
+Migrations devem ser versionadas, nunca recriadas em produção manualmente. Inventário atual dos apps Django instalados:
 
-- `core/`: migrations `0001` a `0013`; cadastro/perfil (`0010`), segurança/TOTP (`0011`), onboarding/tutoriais (`0012`) e proveniência/vínculos (`0013`);
-- `ads_manager/0001_initial.py`: tabelas da conexão, contas e campanhas;
-- `ads_manager/0002_adaccount_last_campaign_sync_at.py`: controle de sincronização por conta.
-- `ltv/`: migrations `0001_initial.py` e `0002_seed_existing_users.py`.
-- `cpa/`: migrations `0001_initial.py` e `0002_seed_existing_users.py`.
-- `financeiro/`: migration `0001_initial.py`.
+- `core/`: `0001` a `0015`; inclui cadastro/perfil (`0010`), segurança/TOTP (`0011`), onboarding/tutoriais (`0012`), proveniência/vínculos (`0013`), catálogo/recomendações (`0014`) e preferência de tema (`0015`).
+- `ads_manager/`: `0001_initial.py`, `0002_adaccount_last_campaign_sync_at.py` e `0003_meta_app_credentials.py`.
+- `ltv/`: `0001_initial.py`, `0002_seed_existing_users.py` e `0003_marketplace_user_related_name.py`.
+- `cpa/`: `0001_initial.py`, `0002_seed_existing_users.py` e `0003_channel_user_related_name.py`.
+- `financeiro/`: `0001_initial.py`.
+- `integrations/`: `0001_initial.py`, `0002_integration_tutorials.py`, `0003_issue12_per_user_multi_accounts.py` e `0004_issue12_per_account_oauth_tokens.py`.
+- `notifications/`: `0001_initial.py`.
+- `reports/`: `0001_initial.py`.
+
+As migrations `ltv.0003` e `cpa.0003` alteram apenas nomes ORM de relacionamentos reversos para evitar colisões entre apps; não renomeiam colunas nem removem registros. Em particular, `user.ltv_marketplace_records` pertence a `ltv.Marketplace`, enquanto `user.marketplace_records` permanece em `integrations.MarketplaceRecord`.
 
 Em banco existente:
 
-1. fazer backup;
+1. fazer backup do banco e preservar o `.env`/chaves de criptografia;
 2. atualizar código e dependências;
-3. executar `python manage.py migrate`;
-4. validar `python manage.py showmigrations`.
+3. executar `python manage.py check` e `python manage.py makemigrations --check --dry-run`;
+4. revisar `python manage.py migrate --plan`;
+5. executar `python manage.py migrate`;
+6. validar `python manage.py showmigrations` e as suítes afetadas.
 
-Não apagar o banco, não executar `flush` e não usar `--run-syncdb` como solução de falha de migration.
+Não apagar o banco, não executar `flush`, não usar `--run-syncdb` e não usar `--fake` como solução de falha de migration.
 
 ## 9. Reconstrução local (Windows PowerShell)
 
@@ -198,7 +204,7 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edite `.env`: defina `SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEY` e `TOKEN_ENCRYPTION_KEY`. Para ativar o 2FA, gere e defina `TOTP_ENCRYPTION_KEY` com uma chave Fernet exclusiva. Para envio real de recuperação, configure as variáveis SMTP (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, TLS/SSL e `DEFAULT_FROM_EMAIL`). Para conectar a Meta, defina também `META_APP_ID`, `META_APP_SECRET` e `META_REDIRECT_URI`. Em seguida:
+Edite `.env`: defina `SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEY` e `TOKEN_ENCRYPTION_KEY`. Para ativar o 2FA, gere e defina `TOTP_ENCRYPTION_KEY` com uma chave Fernet exclusiva. Para envio real de recuperação, configure as variáveis SMTP (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, TLS/SSL e `DEFAULT_FROM_EMAIL`). Para conectar a Meta, prefira Configurações > APIs externas e cadastre a aplicação por usuário; `META_APP_ID`, `META_APP_SECRET` e `META_REDIRECT_URI` permanecem como fallback legado de servidor. Em seguida:
 
 ```powershell
 python manage.py check
@@ -304,6 +310,7 @@ Novos usuários recebem settings de automação e dimensões padrão pelo `ltv/s
 
 - `ltv/migrations/0001_initial.py`: modelos e índices/constraints.
 - `ltv/migrations/0002_seed_existing_users.py`: configuração e dimensões padrão para usuários existentes.
+- `ltv/migrations/0003_marketplace_user_related_name.py`: renomeia apenas o accessor reverso de `ltv.Marketplace.user` para `User.ltv_marketplace_records`, sem alterar a coluna FK nem os registros.
 - `ltv/templates/ltv/`: templates de tela; base em `ltv/templates/ltv/base.html`.
 - `ltv/static/ltv/css/` e `ltv/static/ltv/js/`: ativos exclusivos do app, referenciados com prefixo `ltv/`.
 - `requirements.txt`, `.env`, `manage.py`, `build.sh`, `render.yaml` e configurações Django são exclusivamente os do projeto principal.
@@ -511,7 +518,7 @@ A migration `core/0013_data_provenance_and_relationships.py` é aditiva e não f
 
 `integrations/migrations/0001_initial.py` cria conexão, execuções, estados de link e snapshots externos; depende de `core.0013_data_provenance_and_relationships`. `0002_integration_tutorials.py` cria o catálogo e semeia os tutoriais por marketplace. Rodar `python manage.py migrate` após backup. Não alterar migrations já aplicadas; mudanças posteriores exigem nova migration.
 
-- `MarketplaceConnection`: um registro por usuário/provedor, status (`not_connected`, `pending`, `connected`, `reauth_required`, `error`, `revoked`), conta/escopos/expiração e metadados. Tokens e credenciais individuais são `EncryptedTextField`; configurar `CREDENTIAL_ENCRYPTION_KEY` no `.env`/host e manter sua chave estável e protegida.
+- `MarketplaceConnection`: múltiplas contas por usuário/provedor, status (`not_connected`, `pending`, `connected`, `reauth_required`, `error`, `revoked`), conta/escopos/expiração e metadados. `credentials_ciphertext`, `access_token_ciphertext` e `refresh_token_ciphertext` usam Fernet com chave derivada por HMAC de `CREDENTIAL_ENCRYPTION_KEY`, `user_id` e namespace do registro. Os antigos `EncryptedTextField` ficam para leitura de compatibilidade. A tela é `/integracoes/configuracoes/`.
 - `IntegrationSyncRun`: início, fim, duração, origem/ação/estado, contagens, idempotency key, checkpoint, resumo e mensagem de erro sanitizada.
 - `AffiliateLinkAction`: estados separados para produto, elegibilidade, solicitação e link. `core.Afiliado.status='OK'` só é gravado pelo fluxo Amazon após resposta GetItems e validação de host/tag.
 - `MarketplaceRecord`: dados externos sanitizados com ID estável, status, valor/moeda e data. Pedido Magalu seller não é comissão, venda de afiliado ou evento individual.
@@ -519,8 +526,8 @@ A migration `core/0013_data_provenance_and_relationships.py` é aditiva e não f
 
 ### 23.3 Fluxos externos
 
-- **Magalu:** client `MAGALU_CLIENT_ID`, `MAGALU_CLIENT_SECRET`, `MAGALU_REDIRECT_URI`, `MAGALU_SCOPES`. OAuth ID Magalu Authorization Code; `choose_tenants=true`; refresh token renovável. A sincronização manual consulta `GET /seller/v1/orders`, pagina por `_limit`, `_offset` e `_sort`, tem timeout/retries, sanitiza resposta, usa `code` como ID externo e checkpoint por offset. O parser aceita o formato documentado `amounts.total`, `amounts.normalizer` e `amounts.currency` no mesmo objeto (e uma forma aninhada tolerada). Isso sincroniza pedidos **de seller**, nunca comissões de afiliado. Homologação real: **NÃO TESTADA, EXIGE API**.
-- **Mercado Livre:** `MERCADOLIVRE_CLIENT_ID`, `MERCADOLIVRE_CLIENT_SECRET`, `MERCADOLIVRE_REDIRECT_URI`. OAuth Authorization Code e `/users/me`; cada renovação persiste o novo refresh token rotativo. Não importar comissões nem gerar link neste adaptador. O tutorial direciona ao Gerador de Links/Barra de Afiliados oficial para criação manual; não há registro automático do link gerado. Homologação OAuth real: **NÃO TESTADA, EXIGE API**.
+- **Magalu:** credenciais por conta em Configurações > APIs externas (`Client ID`, `Client Secret`, `Redirect URI`, escopos); variáveis `MAGALU_*` no `.env` continuam fallback legado. OAuth ID Magalu Authorization Code; `choose_tenants=true`; refresh token renovável. A sincronização manual consulta `GET /seller/v1/orders`, pagina por `_limit`, `_offset` e `_sort`, tem timeout/retries, sanitiza resposta, usa `code` como ID externo e checkpoint por offset. O parser aceita o formato documentado `amounts.total`, `amounts.normalizer` e `amounts.currency` no mesmo objeto (e uma forma aninhada tolerada). Isso sincroniza pedidos **de seller**, nunca comissões de afiliado. Homologação real: **NÃO TESTADA, EXIGE API**.
+- **Mercado Livre:** credenciais por conta em Configurações > APIs externas (`Client ID`, `Client Secret`, `Redirect URI`); variáveis `MERCADOLIVRE_*` no `.env` continuam fallback legado. OAuth Authorization Code e `/users/me`; cada renovação persiste o novo refresh token rotativo. Não importar comissões nem gerar link neste adaptador. O tutorial direciona ao Gerador de Links/Barra de Afiliados oficial para criação manual; não há registro automático do link gerado. Homologação OAuth real: **NÃO TESTADA, EXIGE API**.
 - **Amazon:** formulário de Credential ID/Secret + Partner Tag; LwA token com `creatorsapi::default`; consulta Creators API `GetItems` por ASIN identificável na URL. A validação requer HTTPS, domínio Amazon Brasil e `tag` exatamente igual ao Partner Tag. O link volta do provedor; a aplicação não monta URL por concatenação. Token LwA não comprova acesso `GetItems` nem a elegibilidade da conta. Homologação real: **NÃO TESTADA, EXIGE API**.
 - **Shopee:** sem fluxo de API/OAuth implementado. O tutorial inclui a geração manual de links pelo Portal/App de Afiliados e Link de Conversão, conforme Central de Ajuda oficial; histórico continua por modelo Scallora. Não inserir senha, cookies ou tokens de sessão.
 
@@ -640,7 +647,7 @@ A rota `/home/` continua em `core.views.home`, mas agora constrói os dados da s
 
 ### 25.4 Lacunas e próximos passos
 
-RF004 (notificações persistentes) foi entregue no código da Issue 08, documentado na seção 26; homologação Django/SMTP permanece pendente. RF007 menciona telas independentes Métricas e Produtos: a Home possui os filtros nesta Issue, mas ainda não há estado compartilhado para `ads_manager:insights`, ROI Products e LTV Products. RNF008 (até 2 segundos) depende de cenário de benchmark e `DEC-05`; não foi medido. RNF010 (WebSocket em tempo real) não foi implementado.
+RF004 (notificações persistentes) foi entregue no código da Issue 08, documentado na seção 26; homologação Django/SMTP permanece pendente. RF007 menciona telas independentes Métricas e Produtos: a Home possui os filtros nesta Issue, mas ainda não há estado compartilhado para `ads_manager:insights`, ROI Products e LTV Products. RNF008 (até 2 segundos) depende de cenário de benchmark e `DEC-05`; não foi medido. RNF010 recebeu WebSocket autenticado por usuário e eventos de invalidação após persistência; ainda não há fonte universal de eventos externos nem garantia de atualização ao vivo de marketplaces, portanto está parcial.
 
 A Issue 07 não adiciona migration. Testes em `core/test_dashboard.py` foram adicionados, mas a execução Django, renderização de template, `manage.py check` e benchmark não foram possíveis nesta preparação porque Django não está instalado. Consulte `docs/TESTES.md` seção 14 e o estado da Issue 07 no roadmap.
 
@@ -781,3 +788,56 @@ A API Desktop aceita opcionalmente `descricao`/`description` e `vendas_count`. A
 `docs/PRODUTOS_RF017_RF019.md` guarda os pesos e as limitações; `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md` seção 10 liga RF006/RF017/RF019/RFXXX à implementação; `docs/TESTES.md` seção 18 lista 12 testes; `docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md` seção 15 registra pendências. RF006 segue sem conversão por visitante/lucro líquido; RFXXX não foi renomeado.
 
 Django não está instalado na preparação: `manage.py check`, `makemigrations --check`, `migrate --plan`, `migrate`, suíte Django e view/template real **NÃO EXECUTADOS**. Antes do deploy: backup, instalar requirements, conferir migrations e rodar `run_tests.cmd produtos`/`all`.
+
+
+## 30. Qualidade de produção, credenciais multi-conta e bootstrap — Issue 12 (29/11/2026)
+
+### 30.1 Tela de configuração de APIs
+
+A rota `/integracoes/configuracoes/` é vinculada à seção Configurações e só lista registros do usuário autenticado. Permite cadastrar múltiplas contas por provedor, editar, ativar/desativar e remover. Campos de segredo nunca são preenchidos de volta pelo backend; em edição, vazio significa manter valor anterior. A remoção local não revoga grants remotos.
+
+| Provedor | Campos na tela | Estado de integração |
+|---|---|---|
+| Amazon Creators | Credential ID, Credential Secret, Partner Tag, Marketplace | Valida token LwA ao salvar; `GetItems` real permanece **NÃO TESTADO, EXIGE API/conta elegível** |
+| Mercado Livre | Client ID/App ID, Client Secret, Redirect URI | OAuth Authorization Code e `/users/me` implementados; **NÃO TESTADOS, EXIGEM API/credenciais e callback registrado** |
+| Magalu | Client ID, Client Secret, Redirect URI, Scopes | OAuth e pedidos seller implementados; **NÃO TESTADOS, EXIGEM API/credenciais e escopos** |
+| Shopee | App ID, App Secret, ID de afiliado | Apenas armazenamento seguro de campos; conector de Affiliate API **NÃO IMPLEMENTADO/NÃO TESTADO, EXIGE contrato e credenciais oficiais** |
+| Meta Ads | Nome da aplicação, App ID, App Secret, Graph API version, Redirect URI e scopes | Aplicações múltiplas por usuário; OAuth e sincronização real **NÃO TESTADOS, EXIGEM app/conta autorizados** |
+
+### 30.2 Isolamento criptográfico por usuário/conta
+
+`core.credential_crypto` serializa payloads e aplica Fernet com chave derivada por HMAC SHA-256 usando chave mestra `CREDENTIAL_ENCRYPTION_KEY`, `user_id` e namespace imutável do registro. Para `MarketplaceConnection`, o namespace contém provedor e PK da conta; credenciais, access token e refresh token usam namespaces distintos. Para `MetaApplicationCredential`, o namespace contém a PK do app. Tokens Meta usam `TOKEN_ENCRYPTION_KEY` e namespace por usuário, conta externa e aplicação. O segredo mestre nunca sai do ambiente do servidor.
+
+Os campos antigos `EncryptedTextField` e `credential_payload` permanecem para leitura de registros anteriores. Ao reautenticar/atualizar, novos tokens passam aos campos ciphertext individuais e os campos legados daquele valor são limpos. Perder ou substituir a chave mestra sem recriptografia impede abrir dados salvos. Não versionar `.env` nem exportar secrets para logs.
+
+### 30.3 Rotação Amazon sem mistura de valores
+
+Na geração de link, a view filtra somente contas Amazon do usuário atual, ativas, conectadas e com `client_id`, `client_secret` e `partner_tag` disponíveis. Escolhe uma por operação via `secrets.choice`. A conta escolhida é passada à Creators API, usada para validar Partner Tag, persistida em `AffiliateLinkAction.connection` e citada na proveniência. Não há merge com outra conta, `.env` ou outro usuário. A escolha aleatória pode repetir a mesma conta em chamadas sucessivas; não é round-robin. A comissão depende da elegibilidade e das regras do programa.
+
+### 30.4 WebSocket, segurança e observabilidade
+
+`aflmain.asgi.application` roteia HTTP Django e WebSocket. `/ws/metrics/` usa `AllowedHostsOriginValidator` e `AuthMiddlewareStack`, rejeita usuário anônimo e registra no grupo individual `scallora_metrics_user_<id>`. Signals de persistência CPA, ROI e LTV, e conclusão de importação/sync, publicam evento pequeno de invalidação por usuário. O JS reconecta com atraso exponencial. O payload não contém dados financeiros; a tela busca snapshot HTTP novamente. Isso não é um stream externo nem satisfaz, sozinho, a garantia RNF010 de venda/clique em tempo real.
+
+`RequestIdMiddleware` retorna `X-Request-ID`; `SecretScrubbingJsonFormatter` gera log JSON e redige authorization/access/refresh/app/client secrets; `/healthz/` executa `SELECT 1` e retorna estado mínimo sem detalhe interno. Monitoramento externo, alertas operacionais e SLO precisam ser configurados no ambiente real.
+
+### 30.5 HTTPS/Redis/produção
+
+Com `DEBUG=False`, cookies de sessão/CSRF tornam-se Secure, redirect/HSTS usam settings, `SECURE_PROXY_SSL_HEADER` reconhece `X-Forwarded-Proto` apenas atrás de proxy confiável. Configure `CSRF_TRUSTED_ORIGINS`, `ALLOWED_HOSTS`, `DATABASE_URL`, `CREDENTIAL_ENCRYPTION_KEY`, `TOKEN_ENCRYPTION_KEY`, `TOTP_ENCRYPTION_KEY`, Redis e SMTP no secret manager. O exemplo Nginx está em `docs/DEPLOY_NGINX_WEBSOCKET.md` e `deploy/nginx/scallora.conf`; não o aplicar sem trocar domínio/certificados e validar firewall/proxy. `channels_redis` é usado com `CHANNEL_REDIS_URL` em produção; InMemory é somente para desenvolvimento de processo único.
+
+### 30.6 Inicialização Windows — `INICIAR_SCALLORA.bat`
+
+Executar o BAT na raiz da distribuição. Ele: (1) localiza Python 3 (`py -3` ou `python`); (2) cria `.venv` no diretório raiz; (3) ativa ambiente e tenta atualizar pip (falha no upgrade é aviso; instalação das dependências continua obrigatória); (4) instala `aflmain/requirements.txt`; (5) entra em `aflmain` e roda `scripts/configurar_local.py`, que cria `.env` a partir de `.env.example` quando necessário e gera `SECRET_KEY`, `DESKTOP_API_SIGNING_KEY`, `CREDENTIAL_ENCRYPTION_KEY`, `TOKEN_ENCRYPTION_KEY` e `TOTP_ENCRYPTION_KEY` ausentes/placeholder sem substituir valores válidos existentes; (6) força somente no processo do BAT `DEBUG=True`, `ALLOWED_HOSTS=127.0.0.1,localhost`, `DATABASE_URL=sqlite:///db.sqlite3`, Redis vazio (InMemory) e e-mail no console, prevenindo que o primeiro `migrate` atinja banco externo do `.env`; (7) executa `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate --noinput`, `showmigrations`; (8) abre prompt seguro para usuário/e-mail/senha de superuser se nenhum existir; (9) inicia `runserver 127.0.0.1:8000`. O `.env` é mantido no projeto. Se já houver chaves válidas, são preservadas para que registros cifrados continuem legíveis.
+
+O superuser é criado por `scripts/create_superuser_if_missing.py`; senha é lida com `getpass`, confirmada e validada pela política Django, sem salvar em arquivo. Se já existir superuser, a rotina não cria outro nem reseta senha. O bootstrap é para desenvolvimento/teste Windows, não para produção.
+
+### 30.7 Migrations e validação
+
+Migrations da Issue 12: `integrations.0003_issue12_per_user_multi_accounts`, `integrations.0004_issue12_per_account_oauth_tokens`, `ads_manager.0003_meta_app_credentials` e `core.0015_issue12_theme_preference`. A correção pós-bootstrap acrescenta `ltv.0003_marketplace_user_related_name`, que separa `User.ltv_marketplace_records` de `User.marketplace_records` (este último permanece pertencente a `integrations.MarketplaceRecord`). A primeira remove a constraint única antiga por usuário/provedor; as demais são aditivas. A primeira execução real do `INICIAR_SCALLORA.bat` em Windows instalou as dependências e preparou `.env`, mas `manage.py check` revelou colisão E304/E305 entre `integrations.MarketplaceRecord.user` e `ltv.Marketplace.user`. A correção foi adicionada em `ltv.0003_marketplace_user_related_name`, sem alterar dados. O container desta revisão não conseguiu instalar Django por indisponibilidade DNS; portanto, a correção e a migration ainda precisam ser executadas no mesmo Windows do usuário, com `check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate` e testes. Não declarar homologação Django até receber essa saída.
+
+### 30.8 Limitações homologatórias
+
+- Shopee Affiliate API: **NÃO TESTADA, EXIGE API/contrato e chaves oficiais**; a tela só guarda os campos.
+- Creators API Amazon GetItems, OAuth e pedidos/contas reais de ML/Magalu/Meta: **NÃO TESTADOS, EXIGEM APIs e credenciais reais**.
+- TLS 1.3, Redis compartilhado, browsers, largura 280 px em todas as telas, latências RNF008 e “Resposta do sistema”, RNF017 PDF 30 s, carga de 1.000 usuários RNF014, disponibilidade ≥98%, backups/restore e deploy/rollback: **NÃO TESTADOS, EXIGEM AMBIENTE DE HOMOLOGAÇÃO** (`DEC-05`).
+
+Ver `docs/PRODUCAO_CREDENCIAIS_MULTI_CONTA_ISSUE12.md`, `docs/DEPLOY_NGINX_WEBSOCKET.md`, `docs/TESTES.md` seção 19 e `docs/AUDITORIA_DOCUMENTAL_COMMIT12.md`.

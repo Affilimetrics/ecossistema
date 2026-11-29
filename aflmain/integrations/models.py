@@ -32,7 +32,12 @@ class MarketplaceConnection(models.Model):
     scopes = models.TextField(blank=True)
     access_token = EncryptedTextField(blank=True, default="")
     refresh_token = EncryptedTextField(blank=True, default="")
-    credential_payload = EncryptedTextField(blank=True, default="")
+    credential_payload = EncryptedTextField(blank=True, default="")  # legado; mantido para leitura de contas antigas
+    credentials_ciphertext = models.TextField(blank=True, default="")
+    access_token_ciphertext = models.TextField(blank=True, default="")
+    refresh_token_ciphertext = models.TextField(blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
     token_expires_at = models.DateTimeField(null=True, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
     last_validated_at = models.DateTimeField(null=True, blank=True)
@@ -42,12 +47,71 @@ class MarketplaceConnection(models.Model):
 
     class Meta:
         ordering = ["provider", "created_at"]
-        constraints = [
-            models.UniqueConstraint(fields=["user", "provider"], name="uniq_marketplace_connection_user_provider"),
-        ]
+        indexes = [models.Index(fields=["user", "provider", "status", "is_active"], name="market_conn_rotation_idx")]
 
     def __str__(self):
-        return f"{self.get_provider_display()} — {self.user}"
+        return f"{self.get_provider_display()} — {self.account_label or self.external_account_id or self.user}"
+
+    def _credential_namespace(self):
+        if not self.pk:
+            raise ValueError("Salve a conta antes de criptografar as credenciais.")
+        return f"marketplace:{self.provider}:account:{self.pk}"
+
+    def _token_namespace(self, token_kind):
+        return f"{self._credential_namespace()}:{token_kind}"
+
+    def _set_token(self, token_kind, value):
+        from core.credential_crypto import encrypt_user_payload
+        ciphertext_field = f"{token_kind}_token_ciphertext"
+        legacy_field = f"{token_kind}_token"
+        if value:
+            setattr(self, ciphertext_field, encrypt_user_payload(
+                self.user_id, self._token_namespace(token_kind), {"token": str(value)},
+            ))
+        else:
+            setattr(self, ciphertext_field, "")
+        # Campos EncryptedTextField antigos ficam vazios após a migração do valor.
+        setattr(self, legacy_field, "")
+
+    def _get_token(self, token_kind):
+        from core.credential_crypto import decrypt_user_payload
+        ciphertext = getattr(self, f"{token_kind}_token_ciphertext")
+        if ciphertext:
+            return decrypt_user_payload(
+                self.user_id, self._token_namespace(token_kind), ciphertext,
+            ).get("token", "")
+        # Compatibilidade de leitura para tokens salvos antes da Issue 12.
+        return getattr(self, f"{token_kind}_token")
+
+    def set_access_token(self, value):
+        self._set_token("access", value)
+
+    def get_access_token(self):
+        return self._get_token("access")
+
+    def set_refresh_token(self, value):
+        self._set_token("refresh", value)
+
+    def get_refresh_token(self):
+        return self._get_token("refresh")
+
+    def set_credentials(self, payload):
+        from core.credential_crypto import encrypt_user_payload
+        self.credentials_ciphertext = encrypt_user_payload(self.user_id, self._credential_namespace(), payload)
+        # Depois de substituídas, credenciais legadas são eliminadas do campo antigo.
+        self.credential_payload = ""
+
+    def get_credentials(self):
+        from core.credential_crypto import decrypt_user_payload
+        if self.credentials_ciphertext:
+            return decrypt_user_payload(self.user_id, self._credential_namespace(), self.credentials_ciphertext)
+        # Compatibilidade de leitura para contas Amazon criadas antes da Issue 12.
+        import json
+        try:
+            value = json.loads(self.credential_payload or "{}")
+        except (TypeError, ValueError):
+            value = {}
+        return value if isinstance(value, dict) else {}
 
     @property
     def is_connected(self):
@@ -120,9 +184,8 @@ class IntegrationSyncRun(models.Model):
             "updated_items", "skipped_items", "error_items",
         ])
 
-        # Importações locais de arquivo não são falhas de conexão externa.
-        # O fluxo Amazon cadastra credenciais como source="manual", embora
-        # execute uma chamada remota; por isso o filtro confiável é a operação.
+        # Falhas de integração são notificadas por conexão/conta. Importações
+        # locais de arquivos não representam indisponibilidade externa.
         if status in {"failed", "success"} and self.operation != "history_import":
             run_id = self.pk
             run_user = self.user
@@ -151,11 +214,27 @@ class IntegrationSyncRun(models.Model):
                             source_reference=source_scope,
                         )
                 except Exception:
-                    # A falha no subsistema de avisos não desfaz o resultado já
-                    # persistido da operação de marketplace. O erro fica no log.
                     logger.exception("Não foi possível atualizar alerta do IntegrationSyncRun %s", run_id)
 
             transaction.on_commit(_update_notification_state)
+
+        # Qualquer gravação concluída de dados de integração invalida a visão
+        # analítica, inclusive importações locais. Estado warning não resolve
+        # uma falha externa previamente aberta.
+        if status in {"success", "warning"} and self.operation in {"marketplace_sync", "history_import", "affiliate_link"}:
+            run_id = self.pk
+            run_user = self.user
+            provider = self.provider
+            operation = self.operation
+
+            def _publish_metrics_invalidation():
+                try:
+                    from core.realtime import publish_metrics_changed
+                    publish_metrics_changed(run_user.pk, f"integration:{provider}:{operation}")
+                except Exception:
+                    logger.exception("Não foi possível publicar atualização de métricas para IntegrationSyncRun %s", run_id)
+
+            transaction.on_commit(_publish_metrics_invalidation)
 
 
 class AffiliateLinkAction(models.Model):

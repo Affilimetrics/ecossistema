@@ -17,3 +17,14 @@ def ferramentas_desenvolvimento(request):
             settings.DEBUG and user and user.is_authenticated and user.is_staff
         )
     }
+
+
+def user_theme_preference(request):
+    user = getattr(request, "user", None)
+    if not user or not user.is_authenticated:
+        return {"scallora_user_theme": "light"}
+    try:
+        theme = user.perfil_local.theme_preference
+    except Exception:
+        theme = "light"
+    return {"scallora_user_theme": theme if theme in {"light", "dark"} else "light"}

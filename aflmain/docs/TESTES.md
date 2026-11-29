@@ -1,7 +1,7 @@
 # Plano e execução de testes — Scallora
 
 **Atualizado em:** 29/11/2026  
-**Escopo desta revisão:** Issues 01 a 11 — conta, segurança, onboarding, proveniência, integrações, métricas, dashboards, notificações, Avançado, relatórios PDF e catálogo/recomendações de produtos. O status de cada teste é separado entre implementado, executado e homologado.
+**Escopo desta revisão:** Issues 01 a 12 e correção pós-bootstrap — conta, segurança, onboarding, proveniência, integrações, métricas, dashboards, notificações, Avançado, relatórios PDF, catálogo/recomendações e isolamento dos relacionamentos reversos. O status de cada teste é separado entre implementado, executado e homologado.
 
 ## 1. Framework adotado
 
@@ -57,13 +57,15 @@ A tabela abaixo informa os rótulos Django correspondentes; pode ser usada diret
 | API Desktop | `run_tests.cmd core.test_desktop_api` | Login da API, desafio TOTP, token vinculado a dispositivo revogável, rejeição de credenciais, ingestão e isolamento por proprietário. |
 | Magalu / links de afiliado | `run_tests.cmd magalu_bot.tests.test_afiliados` | Domínios aceitos/rejeitados, extração de link e leitura de comissão. |
 | Tráfego Pago (TPB) | `run_tests.cmd ads_manager.tests` | Login compartilhado, isolamento de contas, snapshots de campanhas, falha de sincronização e criptografia de tokens. |
-| LTV Manager | `run_tests.cmd ltv.tests.test_importer ltv.tests.test_metrics` | Prévia/importação, idempotência, métricas, coortes, login e isolamento de aquisições. |
+| LTV Manager | `run_tests.cmd ltv` | Prévia/importação, idempotência, métricas, coortes, login, isolamento de aquisições e accessors reversos distintos LTV/Integrações. |
 | CPA Manager | `run_tests.cmd cpa.tests.test_analytics cpa.tests.test_importer` | Importação CSV/XLSX, normalização, métricas, API com token e isolamento de campanhas. |
 | ROI Manager | `run_tests.cmd financeiro.tests.test_frontend financeiro.tests.test_roi` | Cálculos de ROI, telas, importação e dimensões do usuário. |
 | Desktop / parser Mercado Livre | `run_tests.cmd desktop_app.tests.test_ml_output` | Leitura de produtos e rejeição de saídas/links inválidos. |
 | Relatórios PDF (Issue 10) | `run_tests.cmd relatorios` | Recortes de calendário, renderização PDF, seleção de métricas, geração/filas, download e isolamento por proprietário. |
 | Projeto inteiro (todos os módulos catalogados) | `run_tests.cmd all` | Executa explicitamente todas as suítes listadas, inclusive os pacotes Magalu e Desktop que não são apps Django instalados. |
 | Descoberta padrão do Django | `python manage.py test` | Executa a descoberta padrão nos apps instalados; não substitui o comando completo acima. |
+
+| Correção E304/E305 LTV × Integrações | `run_tests.cmd ltv.tests.test_model_relationships` | Confirma `user.ltv_marketplace_records` e `user.marketplace_records` como relações independentes. |
 
 ### Executar um único caso de teste
 
@@ -452,3 +454,59 @@ python manage.py migrate
 **APIs:** o fluxo Amazon Creators API real **NÃO TESTADO, EXIGE API/credenciais**. Os demais marketplaces não têm fluxo automático novo nesta issue; testes de integração mockados não provam disponibilidade/eligibilidade real.
 
 **Limites:** os testes não provam popularidade de mercado, vendas efetivas, visitantes, conversão, lucro líquido nem a aprovação dos pesos do score. Esses dados/decisões seguem `DEC-01`, `DEC-02`, `DEC-04` e `DEC-06`.
+
+
+## 19. Issue 12 — segurança de produção, credenciais e bootstrap local
+
+### Suíte automatizada adicionada
+
+`run_tests.cmd issue12` executa `core.test_issue12_production`, `integrations.tests`, `ads_manager.tests` e `ltv.tests.test_model_relationships` (40 métodos de teste selecionados nesta versão: 6 + 25 + 8 + 1 regressão de relacionamento). A suíte cobre tema autenticado/persistido, health check, `X-Request-ID`, sanitização de logs, credenciais cifradas por usuário/conta, múltiplas contas Amazon, edição com segredo em branco, Shopee sem alegação de conexão, rotação Amazon sem mistura e fallback OAuth sem merge campo-a-campo. Os testes não chamam APIs reais; estão **NÃO EXECUTADOS** neste ambiente por ausência de Django.
+
+### Primeira execução em Windows
+
+Na raiz do projeto, execute `INICIAR_SCALLORA.bat`. O roteiro cria `.venv`, instala `aflmain/requirements.txt`, gera `SECRET_KEY` e chaves mestras locais ausentes, força `DEBUG=True`, `DATABASE_URL=sqlite:///db.sqlite3`, canal InMemory e e-mail no console para esta execução, roda `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate --noinput`, `showmigrations`, cria um superuser interativamente quando nenhum existir e inicia `runserver 127.0.0.1:8000`. O `.env` permanece no projeto; segredos reais existentes são preservados. O ambiente de bootstrap não deve ser usado como configuração de produção.
+
+Após o servidor iniciar, em outro terminal: `cd aflmain`, ative `..\.venv\Scripts\activate`, rode `run_tests.cmd issue12` e `run_tests.cmd all`. `run_tests.cmd` define `DATABASE_URL=sqlite:///tests-local.sqlite3` para os testes, isolando-os do banco operacional.
+
+### Migrations adicionadas
+
+- `ltv.0003_marketplace_user_related_name`: define `ltv.Marketplace.user.related_name="ltv_marketplace_records"`, evitando a colisão com `integrations.MarketplaceRecord.user`; altera somente o accessor reverso.
+- `integrations.0003_issue12_per_user_multi_accounts`: remove constraint única usuário/provedor; adiciona ciphertext de credenciais, ativo, último uso e índice de seleção.
+- `integrations.0004_issue12_per_account_oauth_tokens`: adiciona ciphertext dos tokens por conta; campos legados permanecem para leitura compatível.
+- `ads_manager.0003_meta_app_credentials`: cria aplicações Meta por usuário e FK em `ConnectedAccount`.
+- `core.0015_issue12_theme_preference`: persiste tema no perfil.
+
+Migrations reais e testes Django estão **NÃO EXECUTADOS** nesta máquina de empacotamento, pois Django não está instalado e a instalação de dependências falhou por indisponibilidade de DNS/rede do repositório. Antes de usar o servidor: faça backup; execute `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py showmigrations`, `python manage.py migrate --plan`, `python manage.py migrate` e `python manage.py showmigrations integrations ads_manager core`; corrija qualquer erro antes de liberar acesso.
+
+### Testes externos e operação
+
+- Amazon LwA valida a credencial de aplicação ao salvar; Creators API `GetItems` real: **NÃO TESTADA, EXIGE API/conta elegível**.
+- Mercado Livre, Magalu e Meta OAuth/sincronização: **NÃO TESTADOS, EXIGEM API, credenciais e redirect URI registrada**.
+- Shopee: **NÃO TESTADA, EXIGE API/contrato oficial e chaves**; formulário é somente armazenamento seguro.
+- Redis distribuído, TLS 1.3, navegadores, largura mínima, carga de 1.000 usuários, 98% uptime, benchmark RNF008/RNF017 e restauração de backup: **NÃO TESTADOS, EXIGEM AMBIENTE DE HOMOLOGAÇÃO**.
+
+
+## 20. Regressão E304/E305 — relacionamentos de Marketplace (29/11/2026)
+
+| Cenário | Teste | Estado desta entrega |
+|---|---|---|
+| O LTV e a Central de Integrações expõem coleções reversas distintas no mesmo usuário | `ltv.tests.test_model_relationships.MarketplaceReverseRelationTests.test_ltv_and_integration_marketplaces_have_distinct_user_accessors` | Teste adicionado; **NÃO EXECUTADO nesta preparação**, pois o container não conseguiu instalar Django por indisponibilidade DNS |
+| O `manage.py check` não retorna E304/E305 para esses dois campos | `python manage.py check` | Foi executado no Windows do usuário antes da correção e falhou; **pendente repetir após aplicar `ltv.0003`** |
+| O estado dos models corresponde às migrations | `python manage.py makemigrations --check --dry-run` | **PENDENTE** após executar a migration no ambiente-alvo |
+
+**Causa confirmada:** `ltv.OwnedModel` gera o nome `%(class)s_records`, que para `ltv.Marketplace` resulta em `marketplace_records`; `integrations.MarketplaceRecord.user` já declara esse nome explicitamente. A classe `ltv.Marketplace` agora sobrescreve o campo com `related_name="ltv_marketplace_records"`. A migration `ltv.0003_marketplace_user_related_name` não renomeia coluna, não exclui registros e não modifica migrations históricas. O nome `user.marketplace_records` continua reservado ao app `integrations`.
+
+**Comandos de validação após atualizar o projeto:**
+
+```bat
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --plan
+python manage.py migrate
+python manage.py showmigrations ltv integrations
+run_tests.cmd issue12
+run_tests.cmd ltv
+run_tests.cmd all
+```
+
+A saída do terminal do usuário demonstrou que a instalação das dependências e a preparação do `.env` concluíram. O bloqueio ocorreu no primeiro `manage.py check`; portanto, não há evidência de migrations aplicadas no banco nessa execução.

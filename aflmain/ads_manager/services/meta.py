@@ -18,21 +18,24 @@ class MetaAPIError(RuntimeError):
 class MetaClient:
     """Cliente HTTP pequeno para a Graph/Marketing API da Meta."""
 
-    def __init__(self, access_token: str, timeout: int = 25):
+    def __init__(self, access_token: str, timeout: int = 25, *, app_secret=None, api_version=None, appsecret_proof=None):
         if not access_token:
             raise ValueError("Access token não informado.")
         self.access_token = access_token
         self.timeout = timeout
-        self.base_url = f"https://graph.facebook.com/{settings.META_API_VERSION.strip('/')}/"
+        self.app_secret = settings.META_APP_SECRET if app_secret is None else app_secret
+        self.api_version = (api_version or settings.META_API_VERSION).strip("/")
+        self.use_appsecret_proof = settings.META_APPSECRET_PROOF if appsecret_proof is None else bool(appsecret_proof)
+        self.base_url = f"https://graph.facebook.com/{self.api_version}/"
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": "TrafegoPagoBase/0.1"})
 
     def _params(self, params=None):
         result = dict(params or {})
         result["access_token"] = self.access_token
-        if settings.META_APPSECRET_PROOF and settings.META_APP_SECRET:
+        if self.use_appsecret_proof and self.app_secret:
             result["appsecret_proof"] = hmac.new(
-                settings.META_APP_SECRET.encode("utf-8"),
+                self.app_secret.encode("utf-8"),
                 self.access_token.encode("utf-8"),
                 hashlib.sha256,
             ).hexdigest()
@@ -138,30 +141,55 @@ class MetaClient:
         ).get("data", [])
 
 
-def build_oauth_url(state: str) -> str:
-    if not settings.META_APP_ID or not settings.META_APP_SECRET:
-        raise RuntimeError("Configure META_APP_ID e META_APP_SECRET no arquivo .env.")
+def _oauth_config(credentials=None):
+    if credentials is None:
+        return {
+            "app_id": settings.META_APP_ID,
+            "app_secret": settings.META_APP_SECRET,
+            "api_version": settings.META_API_VERSION,
+            "redirect_uri": settings.META_REDIRECT_URI,
+            "scopes": settings.META_SCOPES,
+        }
+    return {
+        "app_id": credentials.get("app_id", ""),
+        "app_secret": credentials.get("app_secret", ""),
+        # Defaults fixos para aplicações cadastradas no painel; não completar
+        # um app com versão/escopos do .env de outra configuração.
+        "api_version": credentials.get("api_version") or "v25.0",
+        "redirect_uri": credentials.get("redirect_uri", ""),
+        "scopes": credentials.get("scopes") or [
+            "ads_read", "business_management", "pages_show_list",
+            "pages_read_engagement", "instagram_basic",
+        ],
+    }
+
+
+def build_oauth_url(state: str, credentials=None) -> str:
+    cfg = _oauth_config(credentials)
+    if not cfg["app_id"] or not cfg["app_secret"] or not cfg["redirect_uri"]:
+        raise RuntimeError("Configure uma aplicação Meta na aba Configurações > APIs externas.")
     params = {
-        "client_id": settings.META_APP_ID,
-        "redirect_uri": settings.META_REDIRECT_URI,
+        "client_id": cfg["app_id"],
+        "redirect_uri": cfg["redirect_uri"],
         "state": state,
         "response_type": "code",
-        "scope": ",".join(settings.META_SCOPES),
+        "scope": ",".join(cfg["scopes"]) if isinstance(cfg["scopes"], (list, tuple)) else str(cfg["scopes"]),
     }
-    return "https://www.facebook.com/" + settings.META_API_VERSION + "/dialog/oauth?" + urlencode(params)
+    return "https://www.facebook.com/" + str(cfg["api_version"]).strip("/") + "/dialog/oauth?" + urlencode(params)
 
 
-def exchange_code_for_token(code: str) -> dict:
-    """Troca o código OAuth por token de usuário e tenta obter token de longa duração."""
-    if not settings.META_APP_ID or not settings.META_APP_SECRET:
-        raise RuntimeError("Configure META_APP_ID e META_APP_SECRET no arquivo .env.")
+def exchange_code_for_token(code: str, credentials=None) -> dict:
+    """Troca o código OAuth usando a aplicação exata associada à sessão."""
+    cfg = _oauth_config(credentials)
+    if not cfg["app_id"] or not cfg["app_secret"] or not cfg["redirect_uri"]:
+        raise RuntimeError("Configure uma aplicação Meta na aba Configurações > APIs externas.")
 
-    base = f"https://graph.facebook.com/{settings.META_API_VERSION}/oauth/access_token"
+    base = f"https://graph.facebook.com/{str(cfg['api_version']).strip('/')}/oauth/access_token"
     try:
         first = requests.get(base, params={
-            "client_id": settings.META_APP_ID,
-            "client_secret": settings.META_APP_SECRET,
-            "redirect_uri": settings.META_REDIRECT_URI,
+            "client_id": cfg["app_id"],
+            "client_secret": cfg["app_secret"],
+            "redirect_uri": cfg["redirect_uri"],
             "code": code,
         }, timeout=25)
         first.raise_for_status()
@@ -173,13 +201,12 @@ def exchange_code_for_token(code: str) -> dict:
     try:
         long_response = requests.get(base, params={
             "grant_type": "fb_exchange_token",
-            "client_id": settings.META_APP_ID,
-            "client_secret": settings.META_APP_SECRET,
+            "client_id": cfg["app_id"],
+            "client_secret": cfg["app_secret"],
             "fb_exchange_token": short_token,
         }, timeout=25)
         long_response.raise_for_status()
         long_data = long_response.json()
         return long_data if long_data.get("access_token") else token_data
     except (requests.RequestException, ValueError):
-        # Não descartamos uma autenticação válida só porque a troca opcional falhou.
         return token_data

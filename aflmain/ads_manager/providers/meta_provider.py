@@ -5,8 +5,8 @@ from ads_manager.services.meta import MetaClient
 class MetaAdsProvider(AdsProvider):
     provider_code = "META"
 
-    def __init__(self, access_token: str):
-        self.client = MetaClient(access_token)
+    def __init__(self, access_token: str, *, app_secret=None, api_version=None):
+        self.client = MetaClient(access_token, app_secret=app_secret, api_version=api_version)
 
     def list_ad_accounts(self):
         return self.client.ad_accounts()

@@ -19,3 +19,7 @@ qrcode[pil]>=7.4,<9
 
 # Renderização de relatórios PDF privados (Issue 10).
 reportlab>=4.2,<5
+
+# ASGI / WebSocket; Redis é obrigatório em produção e opcional em desenvolvimento local.
+channels[daphne]>=4.3,<5
+channels-redis>=4.2,<5

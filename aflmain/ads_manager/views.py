@@ -1,16 +1,18 @@
 import hmac
+import secrets
 from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.conf import settings
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.core import signing
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import AdAccount, Campaign, ConnectedAccount
+from .models import AdAccount, Campaign, ConnectedAccount, MetaApplicationCredential
 from .providers.meta_provider import MetaAdsProvider
 from .services.encryption import TokenEncryptionError, decrypt_token, encrypt_token
 from .services.meta import MetaAPIError, build_oauth_url, exchange_code_for_token
@@ -26,8 +28,15 @@ def _connection(request):
 def _provider(connection):
     if not connection:
         return None
-    token = decrypt_token(connection.encrypted_access_token)
-    return MetaAdsProvider(token)
+    namespace = f"META:{connection.external_user_id}:app:{connection.application_credential_id or 'env'}"
+    token = decrypt_token(connection.encrypted_access_token, user_id=connection.user_id if connection.encrypted_access_token.startswith("utok1::") else None, namespace=namespace)
+    app_secret = None
+    api_version = None
+    if connection.application_credential_id:
+        credentials = connection.application_credential.get_credentials()
+        app_secret = credentials.get("app_secret")
+        api_version = credentials.get("api_version")
+    return MetaAdsProvider(token, app_secret=app_secret, api_version=api_version)
 
 
 def _sync_ad_accounts(connection, provider):
@@ -77,17 +86,38 @@ def dashboard(request):
         "active_campaign_count": active_rows.count(),
         "active_campaigns": active_rows[:5],
         "campaign_sync_error": sync_error,
+        "meta_applications": MetaApplicationCredential.objects.filter(user=request.user, is_active=True),
     })
 
 
 @login_required
 def connect_meta(request):
+    application_id = request.GET.get("application")
+    application = None
+    credentials = None
+    if application_id:
+        application = get_object_or_404(MetaApplicationCredential, pk=application_id, user=request.user, is_active=True)
+        credentials = application.get_credentials()
+    else:
+        application = MetaApplicationCredential.objects.filter(user=request.user, is_active=True).first()
+        if application:
+            credentials = application.get_credentials()
+        elif settings.META_APP_ID and settings.META_APP_SECRET:
+            credentials = None  # fallback legado .env, sem misturar com conta cadastrada
+        else:
+            messages.info(request, "Cadastre uma aplicação Meta em Configurações > APIs externas antes de conectar.")
+            return redirect("integrations:credentials_settings")
     try:
-        state = signing.dumps({"user_id": request.user.pk, "nonce": signing.dumps(str(timezone.now().timestamp()))}, salt=OAUTH_STATE_SALT)
+        state_data = {
+            "user_id": request.user.pk,
+            "application_id": application.pk if application else None,
+            "nonce": secrets.token_urlsafe(24),
+        }
+        state = signing.dumps(state_data, salt=OAUTH_STATE_SALT)
         request.session["meta_oauth_state"] = state
         request.session.modified = True
-        return redirect(build_oauth_url(state))
-    except RuntimeError as exc:
+        return redirect(build_oauth_url(state, credentials=credentials))
+    except (RuntimeError, ValueError) as exc:
         messages.error(request, str(exc))
         return redirect("ads_manager:dashboard")
 
@@ -107,6 +137,9 @@ def meta_callback(request):
         state_data = signing.loads(state, salt=OAUTH_STATE_SALT, max_age=600)
         if str(state_data.get("user_id")) != str(request.user.pk):
             raise signing.BadSignature("Usuário divergente")
+        application_id = state_data.get("application_id")
+        application = MetaApplicationCredential.objects.filter(pk=application_id, user=request.user, is_active=True).first() if application_id else None
+        credentials = application.get_credentials() if application else None
     except signing.BadSignature:
         messages.error(request, "A sessão de autenticação expirou. Tente conectar novamente.")
         return redirect("ads_manager:dashboard")
@@ -117,37 +150,41 @@ def meta_callback(request):
         return redirect("ads_manager:dashboard")
 
     try:
-        token_data = exchange_code_for_token(code)
+        token_data = exchange_code_for_token(code, credentials=credentials)
         access_token = token_data.get("access_token")
         if not access_token:
             raise MetaAPIError("A Meta não forneceu um token de acesso.")
-        # A criptografia usa uma chave própria, separada do SECRET_KEY do Django.
-        encrypted_token = encrypt_token(access_token)
-        provider = MetaAdsProvider(access_token)
+        app_secret = credentials.get("app_secret") if credentials else settings.META_APP_SECRET
+        api_version = credentials.get("api_version") if credentials else settings.META_API_VERSION
+        provider = MetaAdsProvider(access_token, app_secret=app_secret, api_version=api_version)
         profile = provider.get_profile()
+        namespace = f"META:{profile.get('id')}:app:{application.pk if application else 'env'}"
+        encrypted_token = encrypt_token(access_token, user_id=request.user.pk, namespace=namespace)
         permissions = provider.get_permissions()
         granted = [p.get("permission") for p in permissions if p.get("status") == "granted"]
         expires_in = token_data.get("expires_in")
         expires_at = timezone.now() + timedelta(seconds=int(expires_in)) if expires_in else None
         with transaction.atomic():
             connection, _ = ConnectedAccount.objects.update_or_create(
-                user=request.user,
-                provider="META",
-                external_user_id=str(profile.get("id")),
+                user=request.user, provider="META", external_user_id=str(profile.get("id")),
                 defaults={
                     "display_name": profile.get("name", "Conta Meta"),
                     "encrypted_access_token": encrypted_token,
                     "token_expires_at": expires_at,
                     "granted_scopes": granted,
                     "last_checked_at": timezone.now(),
+                    "application_credential": application,
                 },
             )
+            if application:
+                application.last_used_at = timezone.now()
+                application.save(update_fields=["last_used_at", "updated_at"])
         try:
             _sync_ad_accounts(connection, provider)
         except MetaAPIError as exc:
             messages.warning(request, f"Conta conectada, mas não foi possível listar contas de anúncios: {exc}")
         else:
-            messages.success(request, "Conta Meta conectada. Seus ativos foram consultados com sucesso.")
+            messages.success(request, "Conta Meta conectada usando a aplicação selecionada. Ativos sincronizados com sucesso.")
     except (MetaAPIError, TokenEncryptionError, RuntimeError, ValueError) as exc:
         messages.error(request, str(exc))
     return redirect("ads_manager:dashboard")

@@ -1,19 +1,24 @@
-"""
-ASGI config for aflmain project.
-
-It exposes the ASGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/6.1/howto/deployment/asgi/
-"""
+"""ASGI entrypoint: HTTP Django + WebSocket metrics channel."""
+import os
 import sys
 from pathlib import Path
-import os
+
+BASE = Path(__file__).resolve().parent
+sys.path.append(str(BASE))
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "aflmain.settings")
 
 from django.core.asgi import get_asgi_application
+from channels.auth import AuthMiddlewareStack
+from channels.routing import ProtocolTypeRouter, URLRouter
+from channels.security.websocket import AllowedHostsOriginValidator
 
-sys.path.append(str(Path(__file__).resolve().parent))
+# Inicialize Django antes de importar consumers que carregam modelos.
+django_asgi_app = get_asgi_application()
+from core.routing import websocket_urlpatterns
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'aflmain.settings')
-
-application = get_asgi_application()
+application = ProtocolTypeRouter({
+    "http": django_asgi_app,
+    "websocket": AllowedHostsOriginValidator(
+        AuthMiddlewareStack(URLRouter(websocket_urlpatterns))
+    ),
+})

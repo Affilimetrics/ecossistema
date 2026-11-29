@@ -576,77 +576,53 @@ Antes do deploy, backup do banco; executar `python manage.py check`, `python man
 
 ## Issue 12 --- Qualidade de produção: desempenho, WebSocket, segurança, responsividade e disponibilidade
 
-**Prioridade:** P0 para segurança; P1 para desempenho e escalabilidade;
-entrega transversal\
-**Commit:**
-`chore(production): atender requisitos não funcionais e homologar`\
-**Dependências:** todas as issues anteriores, com execução de melhorias
-de segurança desde as primeiras etapas.\
-**Requisitos:** RNF001--RNF017 e requisito "Resposta do sistema" sem ID
-na planilha.
+**Prioridade:** P0 para segurança; P1 para desempenho e escalabilidade; entrega transversal\
+**Commit:** `chore(production): atender requisitos não funcionais e homologar`\
+**Dependências:** Issues 01–11 e homologação no ambiente-alvo.
 
-### Escopo --- Interface e acessibilidade
+### Implementado no pacote (não equivale a homologação completa)
 
--   [ ] Identidade visual predominantemente azul e verde.
--   [ ] Preferência global de tema claro/escuro em todas as telas.
--   [ ] Linguagem acessível e explicação de termos técnicos.
--   [ ] Responsividade para largura mínima de 280 px.
--   [ ] Validar Chrome, Firefox, Edge, Opera e Safari nas duas últimas
-    versões principais.
+- [x] Preferência de tema claro/escuro persistida por usuário em `PerfilUsuario.theme_preference`; endpoint autenticado `POST /perfil/tema/`.
+- [~] Linguagem e ajuda contextual nas telas principais; auditoria completa de todos formulários/tabelas ainda pendente.
+- [~] Ajustes responsivos, incluindo largura de 280–320 px em componentes globais e configurações de API; matriz visual de páginas/dispositivos não executada.
+- [ ] Compatibilidade Chrome, Firefox, Edge, Opera e Safari nas duas últimas versões principais.
+- [x] ASGI/Channels e WebSocket `/ws/metrics/` com autenticação de sessão, validação de origem e grupo individual por usuário.
+- [x] Eventos de invalidação após persistência CPA, ROI, LTV e dados de integrações cobertos; reconexão exponencial no frontend.
+- [~] RNF010: eventos atualizam/recarregam a visão quando dados chegam ao banco; não há polling/webhook universal de marketplace nem fluxo externo contínuo. Não declarar monitoramento de venda/clique bruto em tempo real.
+- [x] Segurança Django: CSRF middleware, cookies HttpOnly/SameSite, cookies Secure e proxy HTTPS quando `DEBUG=False`, redirecionamento HTTPS configurável, HSTS configurável e `X-Frame-Options DENY`.
+- [x] Payloads de credenciais de marketplace/Meta cifrados por usuário/registro; tokens OAuth Marketplace novos por usuário/conta; tokens Meta derivados por usuário/conta/aplicação.
+- [x] Tela Configurações > APIs externas para múltiplas contas por usuário, atualização sem revelar segredos, ativação/desativação e remoção. Amazon escolhe aleatoriamente uma conta conectada/ativa por operação de link, mantendo credenciais e Partner Tag da mesma conta.
+- [~] Shopee possui campos App ID, App Secret e Affiliate ID persistentes e cifrados; conector de API de afiliados não implementado nem testado.
+- [x] Middleware de `X-Request-ID`, logs JSON e redação de segredos comuns; `/healthz/` verifica banco com resposta sanitizada.
+- [x] Documento exemplo Nginx para TLS 1.3, reverse proxy ASGI e WebSocket; não é deploy executado.
+- [~] Comando de PDF em background já existe (`process_pdf_reports`); não há fila/worker distribuído para todos os processamentos. Alertas/outbox seguem comando próprio.
+- [x] Índice de seleção em `MarketplaceConnection`; revisão estática de queries e ownership feita nas views modificadas.
+- [x] `INICIAR_SCALLORA.bat` na raiz automatiza bootstrap Windows (venv, dependências, chaves locais ausentes, check, migrations, superuser, runserver), usando SQLite isolado e sem editar `.env` existente.
 
-### Escopo --- Tempo real
+### Não homologado / evidências ainda necessárias
 
--   [ ] Implementar WebSocket para quantidade de vendas, cliques e
-    retorno bruto, conforme RNF010.
--   [ ] Definir eventos e origem dos dados.
--   [ ] Implementar autenticação/autorização do canal.
--   [ ] Implementar reconexão e recuperação após desconexão.
--   [ ] Evitar que o WebSocket exponha dados de outro usuário.
+- [ ] Login/cadastro em até 3 s; filtros em até 2 s; páginas em até 3 s (requisito “Resposta do sistema” sem ID).
+- [ ] Teste de 1.000 usuários concorrentes, com ambiente, duração, throughput, p50/p95/p99, taxa de erro, CPU, memória e banco.
+- [ ] RNF017 PDF até 30 s em cenário definido; a inspeção visual do PDF não mede desempenho.
+- [ ] Redis compartilhado em produção, Nginx/TLS 1.3 em host real, domínio/CSRF trusted origins e reconnect durante falhas de rede.
+- [ ] Disponibilidade mensal ≥98%, alertas de monitoramento, logs/erros conectados a serviço de observabilidade, backup automatizado, teste de restauração e procedimento deploy/rollback.
+- [ ] Matriz Chrome/Firefox/Edge/Opera/Safari e responsividade 280 px com evidências visuais.
+- [ ] APIs reais: Amazon Creators API, OAuth/marketplace ML, Magalu, Meta e Shopee. Shopee: **NÃO TESTADA, EXIGE API/contrato oficial e credenciais habilitadas**.
+- [ ] Suíte Django/migrations executadas no ambiente de integração.
 
-### Escopo --- Segurança e transporte
+### Migrations da Issue 12
 
--   [ ] HTTPS obrigatório em produção.
--   [ ] TLS mínimo 1.3 configurado no proxy/servidor.
--   [ ] Redirecionamento HTTP para HTTPS.
--   [ ] Cookies Secure, HttpOnly e política SameSite adequada.
--   [ ] Proteção CSRF e revisão de permissões.
--   [ ] Criptografia de credenciais de integrações.
--   [ ] Revisão de logs para não registrar segredos ou dados pessoais
-    desnecessários.
+- `integrations.0003_issue12_per_user_multi_accounts` — remove a constraint antiga de um provedor por usuário, adiciona payload cifrado, ativo/último uso e índice.
+- `integrations.0004_issue12_per_account_oauth_tokens` — adiciona access/refresh token ciphertext por usuário/conta.
+- `ads_manager.0003_meta_app_credentials` — aplicações Meta por usuário e vínculo à conta autorizada.
+- `core.0015_issue12_theme_preference` — preferência de tema no perfil.
+- `ltv.0003_marketplace_user_related_name` — correção pós-bootstrap: separa o accessor do marketplace LTV (`user.ltv_marketplace_records`) do accessor dos snapshots de integração (`user.marketplace_records`), sem alterar os dados ou a FK física.
 
-### Escopo --- Desempenho e escalabilidade
+Na primeira execução real do `INICIAR_SCALLORA.bat` no Windows, as etapas de venv, pip, dependências e `.env` foram concluídas. O primeiro `manage.py check` falhou com E304/E305 pela colisão entre `integrations.MarketplaceRecord.user` e `ltv.Marketplace.user`; por isso, nessa execução `makemigrations --check`, `migrate --plan`, `migrate`, superuser e runserver não foram alcançados. A correção está no pacote seguinte via `ltv.0003_marketplace_user_related_name`, acompanhada de teste de regressão. O container desta revisão ainda não conseguiu instalar Django por indisponibilidade DNS: check, detecção de drift, aplicação da nova migration e testes após a correção permanecem **NÃO EXECUTADOS**. Só a saída da nova execução Windows pode confirmar o comportamento real no banco.
 
--   [ ] Cadastro/login em até 3 segundos no ambiente de referência.
--   [ ] Filtros em até 2 segundos.
--   [ ] Toda página em até 3 segundos no cenário de referência.
--   [ ] Revisar consultas N+1 e índices.
--   [ ] Cache compartilhado onde houver consistência segura.
--   [ ] Processamento assíncrono para importações, alertas e PDFs.
--   [ ] Teste de carga para 1.000 usuários concorrentes.
--   [ ] Medir latência, taxa de erro, CPU, memória e banco.
+Detalhamento: `docs/PRODUCAO_CREDENCIAIS_MULTI_CONTA_ISSUE12.md`, `docs/DEPLOY_NGINX_WEBSOCKET.md`, `docs/TESTES.md` seção 19 e `docs/AUDITORIA_DOCUMENTAL_COMMIT12.md`.
 
-### Escopo --- Disponibilidade e operação
-
--   [ ] Monitorar disponibilidade mensal mínima de 98%, excluindo
-    manutenção programada.
--   [ ] Health checks e monitoramento de erros.
--   [ ] Logs estruturados e correlação de tarefas.
--   [ ] Backups automatizados e teste de restauração.
--   [ ] Procedimento de deploy e rollback.
--   [ ] Documentar janelas de manutenção.
-
-### Critérios de aceite
-
--   [ ] Cada RNF possui teste ou evidência operacional.
--   [ ] Teste de carga documenta cenário, hardware, duração, throughput,
-    latência e erros.
--   [ ] Métricas de tempo são aferidas em ambiente definido, não
-    presumidas.
--   [ ] WebSocket respeita isolamento por usuário.
--   [ ] Teste de restauração de backup foi executado.
--   [ ] Compatibilidade e responsividade possuem evidências.
-
-------------------------------------------------------------------------
+**Estado da Issue 12:** implementação de código/configuração concluída parcialmente; a correção E304/E305 foi adicionada no pacote pós-issue, aguardando validação Django no Windows. Homologação de requisitos não funcionais e APIs externas continua pendente.
 
 # 3. Issues de decisão e esclarecimento (bloqueios de produto)
 
@@ -817,3 +793,8 @@ Ao concluir as issues na ordem proposta, o Scallora deverá atender
 rastreáveis, métricas consistentes, integrações controladas, experiência
 unificada e evidências de qualidade --- preservando os módulos
 existentes e evitando regressões.
+
+
+### Adendo de correção — 29/11/2026
+
+A primeira execução no Windows reportou `fields.E304` e `fields.E305`: `ltv.Marketplace.user` herdava de `OwnedModel` o accessor `marketplace_records`, que já pertencia a `integrations.MarketplaceRecord.user`. A migration `ltv.0003_marketplace_user_related_name` resolve a colisão sem alterar dados. O teste `ltv.tests.test_model_relationships` entrou nos rótulos `ltv`, `issue12` e `all` do `run_tests.cmd`. O conflito está corrigido no código; check, `makemigrations --check`, `migrate --plan`, `migrate` e teste ainda precisam passar no ambiente do usuário após substituir a pasta pelo ZIP corrigido.

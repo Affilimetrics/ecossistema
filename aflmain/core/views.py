@@ -1144,3 +1144,15 @@ def enviar_oferta_view(request, oferta_id):
         return JsonResponse({"sucesso": True, "mensagem": f"Oferta enviada para {canal}."})
     except Exception as exc:
         return JsonResponse({"sucesso": False, "erro": str(exc)}, status=400)
+
+
+@login_required
+@require_POST
+def set_theme_preference(request):
+    theme = (request.POST.get("theme") or "").strip().lower()
+    if theme not in {"light", "dark"}:
+        return JsonResponse({"ok": False, "error": "Tema inválido."}, status=400)
+    profile, _ = PerfilUsuario.objects.get_or_create(owner=request.user)
+    profile.theme_preference = theme
+    profile.save(update_fields=["theme_preference", "atualizado_em"])
+    return JsonResponse({"ok": True, "theme": theme})

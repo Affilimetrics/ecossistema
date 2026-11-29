@@ -353,3 +353,14 @@ A ingestão Desktop `/api/desktop/products/ingest/` aceita `descricao` (até 5.0
 `core.0014_issue11_product_catalog_personalization` adiciona `Produto.descricao`, altera `vendas_count` para `PositiveIntegerField(null=True, blank=True, default=None)`, adiciona assinatura/versão em `ProdutoQuente` e converte zeros legados para `NULL`. O reverse converte `NULL` em zero, reproduzindo a semântica antiga. Nenhuma migration anterior foi modificada. A conferência estática da migration não substitui execução `makemigrations --check`, `migrate --plan` e `migrate`; nesta preparação Django não está instalado e esses comandos estão **NÃO EXECUTADOS**.
 
 RF006 integral (produto mais rentável e conversão por visitante) não é satisfeito por esta tela: exige lucro líquido e visitantes/conversões identificados. RFXXX continua provisório (`DEC-01`). Comissão por venda é potencial/estimada, não lucro observado.
+
+
+## 16. Credenciais externas, aplicações e tokens isolados — Issue 12
+
+- `integrations.MarketplaceConnection`: agora permite múltiplas conexões do mesmo usuário e provedor. `credentials_ciphertext` guarda o payload da aplicação/conta; `access_token_ciphertext` e `refresh_token_ciphertext` guardam tokens novos. Os três são cifrados com chave derivada a partir de `CREDENTIAL_ENCRYPTION_KEY`, usuário e namespace único do registro. Os campos antigos `credential_payload`, `access_token` e `refresh_token` são mantidos para compatibilidade de leitura histórica.
+- `ads_manager.MetaApplicationCredential`: aplicação Meta de propriedade do usuário; `credentials_ciphertext` armazena App ID/Secret, versão Graph, callback e escopos. `ConnectedAccount.application_credential` liga a conta à aplicação que autorizou seu token. `encrypted_access_token` usa `TOKEN_ENCRYPTION_KEY` com derivação por usuário/conta/aplicação.
+- Isolamento: a view deve sempre filtrar `user=request.user`; callbacks OAuth levam `connection_id`/`application_id` assinado na sessão/estado. Nenhuma credencial de conta B pode ser aplicada a token, Partner Tag, proveniência ou API da conta A.
+- Amazon seleciona aleatoriamente uma conta ativa, conectada e com payload completo por operação de link. O registro `AffiliateLinkAction.connection_id` e a proveniência preservam a origem. Outras plataformas ainda não têm rotação automática de links.
+- `core.PerfilUsuario.theme_preference` guarda a preferência claro/escuro.
+
+Migrations: `integrations.0003_issue12_per_user_multi_accounts`, `integrations.0004_issue12_per_account_oauth_tokens`, `ads_manager.0003_meta_app_credentials` e `core.0015_issue12_theme_preference`. Essas migrations são aditivas, exceto a remoção da antiga constraint única usuário/provedor, necessária para liberar múltiplas contas.

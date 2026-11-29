@@ -3,6 +3,37 @@ from django.db import models
 from django.utils import timezone
 
 
+class MetaApplicationCredential(models.Model):
+    """Aplicativo Meta de um usuário; segredos cifrados por usuário e registro."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="meta_app_credentials")
+    label = models.CharField(max_length=120)
+    credentials_ciphertext = models.TextField()
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_active", "label", "-created_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "label"], name="uniq_meta_app_label_user")]
+
+    def _credential_namespace(self):
+        if not self.pk:
+            raise ValueError("Salve o aplicativo antes de criptografar as credenciais.")
+        return f"ads:meta-application:{self.pk}"
+
+    def set_credentials(self, payload):
+        from core.credential_crypto import encrypt_user_payload
+        self.credentials_ciphertext = encrypt_user_payload(self.user_id, self._credential_namespace(), payload)
+
+    def get_credentials(self):
+        from core.credential_crypto import decrypt_user_payload
+        return decrypt_user_payload(self.user_id, self._credential_namespace(), self.credentials_ciphertext)
+
+    def __str__(self):
+        return f"Meta Ads — {self.label}"
+
+
 class ConnectedAccount(models.Model):
     PROVIDERS = [("META", "Meta Ads"), ("GOOGLE", "Google Ads"), ("TIKTOK", "TikTok Ads"), ("LINKEDIN", "LinkedIn Ads")]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ad_connections")
@@ -14,6 +45,7 @@ class ConnectedAccount(models.Model):
     granted_scopes = models.JSONField(default=list, blank=True)
     connected_at = models.DateTimeField(default=timezone.now)
     last_checked_at = models.DateTimeField(null=True, blank=True)
+    application_credential = models.ForeignKey(MetaApplicationCredential, null=True, blank=True, on_delete=models.SET_NULL, related_name="connected_accounts")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "provider", "external_user_id"], name="uniq_user_provider_external")]
