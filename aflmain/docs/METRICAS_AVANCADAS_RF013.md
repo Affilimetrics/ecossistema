@@ -63,3 +63,8 @@ Testes adicionados: `core.test_advanced_metrics.AdvancedMetricCatalogPureTests` 
 Nesta preparação, Django não está instalado (`ModuleNotFoundError: No module named 'django'`). Os testes Django, renderização real, `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan` e `migrate` estão **NÃO EXECUTADOS**. A alteração não inclui modelos ou migrations; a verificação de estado de migrations precisa ser feita no ambiente com requirements instaladas.
 
 **Não testado, exige API:** nenhuma API real é necessária para testar o layout/catálogo; dados reais de conversão, visitante, checkout, quantidade vendida e reembolso continuam dependentes de fontes/definições que não estão presentes. APIs externas existentes continuam sem homologação nesta issue.
+
+
+## 7. Consumo pelo relatório PDF — Issue 10 / RF018
+
+A seleção do relatório usa as mesmas 12 chaves do `ADVANCED_METRIC_CATALOG`. O renderizador não consulta tabelas e não calcula indicadores: ele recebe a projeção de `build_advanced_metrics_catalog(build_metrics_snapshot(...))`, exatamente como a view `/avancado/`. Status `no_data`, `undefined` e `insufficient_data` são exibidos como traço, com descrição/limitação quando fornecida. O recorte dia/semana/mês/ano é convertido em datas e essas datas são enviadas à mesma fachada; os filtros de plataforma/nicho também passam pelo parser `parse_dashboard_filters`. A especificação de operação e limitações está em `docs/RELATORIOS_PDF_RF018.md`.

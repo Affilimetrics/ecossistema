@@ -503,6 +503,7 @@ Detalhamento: `docs/METRICAS_AVANCADAS_RF013.md` e `docs/AUDITORIA_DOCUMENTAL_CO
 ## Issue 10 --- Relatórios PDF configuráveis
 
 **Prioridade:** P2\
+**Status:** `[-]` Implementação adicionada; execução da suíte Django, validação de `migrate` e benchmark RNF017 pendentes.\
 **Commit:**
 `feat(reports): gerar relatórios PDF por métricas e período`\
 **Dependências:** Issues 06 e 09.\
@@ -510,21 +511,26 @@ Detalhamento: `docs/METRICAS_AVANCADAS_RF013.md` e `docs/AUDITORIA_DOCUMENTAL_CO
 
 ### Escopo
 
--   [ ] Permitir seleção individual das métricas da tela Avançado.
--   [ ] Permitir recorte diário, semanal, mensal e anual.
--   [ ] Gerar PDF com usuário, período, filtros e métricas selecionadas.
--   [ ] Incluir descrições e fórmulas necessárias para interpretação.
--   [ ] Proteger acesso ao arquivo gerado.
--   [ ] Processar geração pesada em background quando necessário.
--   [ ] Registrar falhas e permitir nova tentativa.
+-   [x] Permitir seleção individual das métricas da tela Avançado (catálogo RF013, 12 opções).
+-   [x] Permitir recorte diário, semanal, mensal e anual, calculado por calendário e sem datas futuras.
+-   [x] Gerar PDF com usuário, período, plataforma, nicho e métricas selecionadas.
+-   [x] Incluir nomes completos, estados, explicações, fórmulas/regras, fontes e limitações.
+-   [x] Proteger acesso ao arquivo por autenticação e ownership; armazenamento fora de `MEDIA_ROOT`/`STATIC_ROOT` e sem URL pública.
+-   [x] Registrar solicitações, estados, falhas e tentativas; fornecer retry do proprietário.
+-   [x] Processar de forma síncrona relatórios leves por padrão e oferecer worker/management command para fila quando `REPORTS_PROCESS_INLINE=False`.
+-   [ ] Homologar persistência/backup do diretório privado no ambiente de produção.
 
 ### Critérios de aceite
 
--   [ ] PDF corresponde aos filtros e métricas escolhidos.
--   [ ] Valores coincidem com a tela Avançado para o mesmo recorte.
--   [ ] Arquivo só pode ser baixado pelo usuário autorizado.
--   [ ] Geração e disponibilização ocorrem em até 30 segundos no cenário
-    de teste definido.
+-   [x] PDF usa `core.analytics.build_metrics_snapshot` e `build_advanced_metrics_catalog`, os mesmos serviços usados na tela Avançado.
+-   [x] PDF preserva `no_data`, `undefined` e `insufficient_data` como traço e motivo, sem converter ausência em zero.
+-   [x] Arquivo só pode ser baixado pelo usuário proprietário; acesso de outro usuário retorna 404.
+-   [x] Falha fica registrada e o proprietário pode reenfileirar a geração.
+-   [ ] PDF de cenário de referência gera e fica disponível em até 30 segundos (RNF017; `DEC-05` sem massa/hardware/cenário aprovado, **não testado, exige benchmark**).
+
+### Migration e operação
+
+A migration aditiva `reports.0001_initial` cria `reports.PDFReport`. O app usa `reportlab>=4.2,<5`. Para execução por worker, configure `REPORTS_PROCESS_INLINE=False` e agende `python manage.py process_pdf_reports`. O armazenamento privado usa `REPORTS_PRIVATE_ROOT`, fora de `MEDIA_ROOT` e `STATIC_ROOT`; preservar também em backup. Testes Django e comandos de migration ainda não foram executados nesta preparação porque Django não está instalado. Ver `docs/RELATORIOS_PDF_RF018.md`, `reports/README.md`, `docs/TESTES.md` seção 17 e `docs/AUDITORIA_DOCUMENTAL_COMMIT10.md`.
 
 ------------------------------------------------------------------------
 

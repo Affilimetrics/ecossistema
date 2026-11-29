@@ -148,3 +148,8 @@ A rota `/avancado/` usa `core.analytics.build_metrics_snapshot` para exibir os 1
 O catálogo estático de apresentação encontra-se em `core.metrics.ADVANCED_METRIC_CATALOG`, e o componente comum em `core/templates/core/_metric_help.html`. O include foi aplicado aos indicadores RF013 e aos principais KPIs de Home, CPA, ROI, LTV e Insights Meta Ads. A revisão de termos técnicos em todos os formulários/tabelas da aplicação continua pendente.
 
 Os indicadores sem cobertura ficam indisponíveis: checkout e visitantes individuais sem eventos; produtos vendidos sem quantidade de unidades; lucro líquido global pendente de `DEC-02`; reembolso sem fórmula aprovada. Não unir domínios financeiros ou inferir conversão por visitante a partir de cliques. Não há migration nova. A execução Django aguarda dependências instaladas; ver `docs/AUDITORIA_DOCUMENTAL_COMMIT09.md`.
+
+
+## 8. Relatórios PDF da tela Avançado — Issue 10
+
+O app `reports` é registrado no Django principal e integrado à tela `/avancado/`. O formulário seleciona chaves do catálogo RF013 e filtros validados por `core.panorama.parse_dashboard_filters`; o serviço de geração consome a mesma fachada `core.analytics.build_metrics_snapshot`. A listagem fica em `/relatorios/`. Os endpoints de baixar e retry sempre filtram por `request.user`. A aplicação não expõe o FileField por URL: o storage privado aponta para `REPORTS_PRIVATE_ROOT`, fora de mídia/estáticos. Consulte `reports/README.md` e `docs/RELATORIOS_PDF_RF018.md`.

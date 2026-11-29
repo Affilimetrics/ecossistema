@@ -86,6 +86,7 @@ INSTALLED_APPS = [
     'financeiro.apps.FinanceiroConfig',
     'integrations.apps.IntegrationsConfig',
     'notifications.apps.NotificationsConfig',
+    'reports.apps.ReportsConfig',
 ]
 
 MIDDLEWARE = [
@@ -167,6 +168,10 @@ AUTH_PASSWORD_VALIDATORS.append({
 # Uploads de fotos de perfil.
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# Relatórios PDF ficam fora de MEDIA_ROOT e não recebem URL pública.
+REPORTS_PRIVATE_ROOT = Path(config('REPORTS_PRIVATE_ROOT', default=str(BASE_DIR / 'private_reports'))).resolve()
+REPORTS_PROCESS_INLINE = config('REPORTS_PROCESS_INLINE', default=True, cast=bool)
 
 
 # Internationalization

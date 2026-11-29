@@ -1,5 +1,14 @@
 # Scallora — Ecossistema de Automação para Afiliados
 
+## Atualização 29/11/2026 — Issue 10: Relatórios PDF configuráveis
+
+- O app `reports` adiciona geração de PDF a partir da tela `/avancado/`, com seleção individual das 12 métricas RF013 e recortes por dia, semana, mês ou ano.
+- O relatório reutiliza `core.analytics.build_metrics_snapshot` e `build_advanced_metrics_catalog`, a mesma origem e apresentação de valores da tela Avançado. Inclui usuário, período, plataforma, nicho, estado, explicação, fórmula/regra, fonte e limitações.
+- O histórico fica em `/relatorios/`; download e nova tentativa são autenticados e filtrados pelo proprietário (`PDFReport.user`). Arquivos ficam em `REPORTS_PRIVATE_ROOT`, fora de `MEDIA_ROOT` e `STATIC_ROOT`, sem URL pública; exclusão da conta remove os arquivos vinculados.
+- `REPORTS_PROCESS_INLINE=True` gera relatórios leves durante a requisição. Para processamento por worker, configure `REPORTS_PROCESS_INLINE=False` e agende `python manage.py process_pdf_reports`; o comando também recupera jobs travados há pelo menos 60 minutos. Não foi introduzido Celery/Redis.
+- Migration nova e aditiva: `reports/migrations/0001_initial.py`. Dependência externa de renderização: `reportlab>=4.2,<5`, incluída em `requirements.txt`.
+- RNF017 (até 30 segundos) permanece **NÃO TESTADO, EXIGE BENCHMARK** com massa, hardware e cenário aprovados em `DEC-05`. Nesta preparação, Django não está instalado; testes Django, `check`, `makemigrations --check`, `migrate --plan` e `migrate` **NÃO EXECUTADOS**. O renderizador ReportLab foi submetido a smoke test local e produziu assinatura PDF válida.
+
 ## Atualização 28/11/2026 — Issue 08: Central de Notificações
 
 - O app `notifications` adiciona `/notificacoes/`, notificações persistentes por usuário, estados de leitura/resolução, histórico de transições, contador na sidebar e prévia na Home.
@@ -1443,3 +1452,15 @@ Auditoria documental e implementação do Commit 7: `docs/AUDITORIA_DOCUMENTAL_C
 - Checkout, visitantes individuais, unidades por pedido, lucro líquido global e taxa de reembolso permanecem sem valor por falta de evento/campo/decisão. Não substituir por cliques, pedidos identificados ou resultado operacional local.
 - Nenhuma model/migration foi adicionada nesta issue. Django não estava instalado na preparação: testes Django, `check`, `makemigrations --check`, `migrate --plan` e `migrate` **NÃO EXECUTADOS**. Execute `run_tests.cmd avancado` e `run_tests.cmd all`; veja `docs/AUDITORIA_DOCUMENTAL_COMMIT09.md`.
 - Commit recomendado: `feat(advanced): padronizar métricas e explicações contextuais`. O ZIP não contém `.git`; nenhum commit Git real foi criado.
+
+
+## Módulo web `reports` — Relatórios PDF (Issue 10)
+
+- `/avancado/`: formulário RF018, com métricas selecionáveis, recorte e filtros de plataforma/nicho.
+- `/relatorios/`: histórico por conta, status e tentativas.
+- `reports.PDFReport`: solicitação, filtros, métricas, estado de processamento e arquivo privado.
+- `reports.services.process_report`: reivindica o job em transação, calcula pelo snapshot central, renderiza PDF e registra falha/resultado.
+- `reports.management.commands.process_pdf_reports`: drena a fila e recupera jobs `processing` antigos.
+- `reports.storage.PrivateReportStorage`: nega URL pública e rejeita diretórios que se sobreponham a `MEDIA_ROOT`/`STATIC_ROOT`.
+
+Em produção, monte `REPORTS_PRIVATE_ROOT` em volume persistente com permissões restritas e configure backup desse diretório junto do banco. Para processamento fora da requisição, defina `REPORTS_PROCESS_INLINE=False` e agende o comando acima. O download nunca deve usar `FileField.url` nem expor `private_reports` por servidor estático.

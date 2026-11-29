@@ -9,6 +9,8 @@ O projeto Django principal está em [`aflmain/`](aflmain/).
 - Central de Notificações — Issue 08: [`aflmain/notifications/README.md`](aflmain/notifications/README.md).
 - Auditoria documental e técnica do Commit 8: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md).
 - Catálogo de métricas avançadas RF013 — Issue 09: [`aflmain/docs/METRICAS_AVANCADAS_RF013.md`](aflmain/docs/METRICAS_AVANCADAS_RF013.md).
+- Relatórios PDF configuráveis — Issue 10: [`aflmain/reports/README.md`](aflmain/reports/README.md) e [`aflmain/docs/RELATORIOS_PDF_RF018.md`](aflmain/docs/RELATORIOS_PDF_RF018.md).
+- Auditoria documental e técnica do Commit 10: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT10.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT10.md).
 - Auditoria documental e técnica do Commit 9: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT09.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT09.md).
 - Inventário da revisão documental Commit 6: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md).
 - Inventário da revisão documental Commit 5: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md).
@@ -71,3 +73,10 @@ A migration nova é aditiva (`notifications.0001_initial`), os campos dos cinco 
 ## Issue 09 — Métricas avançadas e ajuda contextual (28/11/2026)
 
 A rota `/avancado/` apresenta os 12 indicadores RF013 com nomes completos, explicação contextual e estados de disponibilidade. A página reutiliza `core.analytics.build_metrics_snapshot` e os filtros da Visão Panorâmica; não cria fórmulas ou agregadores paralelos. Checkout, conversão por visitante, quantidade de unidades, lucro líquido consolidado e taxa de reembolso permanecem indisponíveis pelas lacunas da fonte e das decisões pendentes. Consulte [`aflmain/docs/METRICAS_AVANCADAS_RF013.md`](aflmain/docs/METRICAS_AVANCADAS_RF013.md) e a auditoria documental Commit 09.
+
+
+## Issue 10 — Relatórios PDF configuráveis (29/11/2026)
+
+A tela Avançado permite selecionar individualmente as métricas RF013 e emitir PDF por dia, semana, mês ou ano. Os valores são obtidos da mesma fachada de métricas da tela; o histórico/download é privado por usuário. O arquivo fica fora de mídia pública e pode ser gerado via requisição ou pela fila `python manage.py process_pdf_reports`. A migration `reports.0001_initial` é nova e aditiva.
+
+Nesta preparação, testes Django e comandos de migration não foram executados porque Django não está instalado. O renderizador ReportLab foi testado isoladamente. RNF017 (30 segundos) continua **NÃO TESTADO, EXIGE BENCHMARK** conforme `DEC-05`; consulte `aflmain/docs/RELATORIOS_PDF_RF018.md` e `aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT10.md`.

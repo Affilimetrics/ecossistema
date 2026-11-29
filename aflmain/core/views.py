@@ -188,11 +188,17 @@ def advanced_metrics(request):
         "Todo o histórico" if filters["all_time"] else
         f"{filters['start_date'].strftime('%d/%m/%Y') if filters['start_date'] else 'Início'} a {filters['end_date'].strftime('%d/%m/%Y') if filters['end_date'] else 'hoje'}"
     )
+    from reports.models import PDFReport
+    from django.utils import timezone
+
     context = {
         "dashboard_filters": filters,
         "dashboard_period_label": period_label,
         "metrics_snapshot": snapshot,
         "advanced_metrics": build_advanced_metrics_catalog(snapshot),
+        "recent_pdf_reports": PDFReport.objects.filter(user=request.user).order_by("-requested_at", "-pk")[:5],
+        "report_default_date": (filters["end_date"] or timezone.localdate()).isoformat(),
+        "report_max_date": timezone.localdate().isoformat(),
     }
     return render(request, "core/advanced_metrics.html", context)
 

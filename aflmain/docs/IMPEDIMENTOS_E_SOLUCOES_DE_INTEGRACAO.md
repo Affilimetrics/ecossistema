@@ -516,3 +516,17 @@ Os testes de fórmula e integração de snapshot foram adicionados, inclusive de
 | Migrations | Sem alteração de modelos/migrations | Nenhuma migration nova esperada; comandos Django continuam **NÃO EXECUTADOS** nesta preparação |
 
 `DEC-02` não é resolvida pela apresentação de um card indisponível. A fonte original XLSX permanece preservada sem alteração.
+
+
+## 14. Atualização pós-Issue 10 — Relatórios PDF (RF018/RNF017)
+
+| Ponto | Solução incorporada | Estado / condição de encerramento |
+|---|---|---|
+| Seleção individual de métricas | Formulário Avançado deriva as opções de `ADVANCED_METRIC_CATALOG`; chaves arbitrárias e seleção vazia são rejeitadas | Implementação adicionada; suíte Django pendente |
+| Consistência de valores | PDF chama a mesma fachada `build_metrics_snapshot` e o catálogo usado pela tela | Contrato implementado; teste Django ainda não executado; conferir regressão com fontes atualizadas |
+| Acesso ao PDF | Armazenamento sem sobreposição com `MEDIA_ROOT`/`STATIC_ROOT`, storage sem URL e download filtrado pelo proprietário | Implementação local; homologar permissões do volume, proxy, backup e teste multiusuário em produção |
+| Processamento pesado | Estado persistente e comando `process_pdf_reports`; geração inline é padrão, fila pode ser drenada por agendador | Worker/scheduler e volume persistente precisam ser configurados; sem Celery/Redis na arquitetura atual |
+| RNF017 — até 30 segundos | Renderizador ReportLab e relatório de smoke test adicionados | **Não testado, exige benchmark**. Definir `DEC-05`: massa, usuário, relatório, ambiente, concorrência, warm/cold cache e limite de latência |
+| Retenção/expurgo dos PDFs | Nenhuma política foi definida na planilha | Decisão de produto/privacidade pendente; não apagar arquivos automaticamente nem prometer prazo de retenção |
+
+**Migration:** `reports.0001_initial` é aditiva e cria apenas `reports.PDFReport`. `makemigrations --check`, `migrate --plan` e `migrate` **NÃO EXECUTADOS**, pois Django não está instalado nesta preparação.

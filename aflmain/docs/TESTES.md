@@ -1,7 +1,7 @@
 # Plano e execução de testes — Scallora
 
-**Atualizado em:** 27/11/2026  
-**Escopo desta revisão:** Issues 01 a 06 — conta, segurança, onboarding, proveniência, Central de Integrações e serviço central de métricas. O status de cada teste é separado entre implementado, executado e homologado.
+**Atualizado em:** 29/11/2026  
+**Escopo desta revisão:** Issues 01 a 10 — conta, segurança, onboarding, proveniência, integrações, métricas, dashboards, notificações, Avançado e relatórios PDF. O status de cada teste é separado entre implementado, executado e homologado.
 
 ## 1. Framework adotado
 
@@ -34,6 +34,7 @@ run_tests.cmd metricas
 run_tests.cmd core.test_profile.AccountDeletionTests
 run_tests.cmd core.test_test_runner
 run_tests.cmd metricas
+run_tests.cmd relatorios
 run_tests.cmd all
 ```
 
@@ -60,6 +61,7 @@ A tabela abaixo informa os rótulos Django correspondentes; pode ser usada diret
 | CPA Manager | `run_tests.cmd cpa.tests.test_analytics cpa.tests.test_importer` | Importação CSV/XLSX, normalização, métricas, API com token e isolamento de campanhas. |
 | ROI Manager | `run_tests.cmd financeiro.tests.test_frontend financeiro.tests.test_roi` | Cálculos de ROI, telas, importação e dimensões do usuário. |
 | Desktop / parser Mercado Livre | `run_tests.cmd desktop_app.tests.test_ml_output` | Leitura de produtos e rejeição de saídas/links inválidos. |
+| Relatórios PDF (Issue 10) | `run_tests.cmd relatorios` | Recortes de calendário, renderização PDF, seleção de métricas, geração/filas, download e isolamento por proprietário. |
 | Projeto inteiro (todos os módulos catalogados) | `run_tests.cmd all` | Executa explicitamente todas as suítes listadas, inclusive os pacotes Magalu e Desktop que não são apps Django instalados. |
 | Descoberta padrão do Django | `python manage.py test` | Executa a descoberta padrão nos apps instalados; não substitui o comando completo acima. |
 
@@ -384,3 +386,43 @@ run_tests.cmd all
 **Migrations:** a Issue 09 não cria nem altera models; não há migration nova esperada. Ainda assim, executar `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan` e `python manage.py migrate` no ambiente atualizado para confirmar o estado completo do projeto após as Issues anteriores. Nesta sessão esses comandos **NÃO EXECUTADOS**.
 
 **Limites:** testes não provam a existência de eventos de checkout/visitante, quantidade de unidades, regra de reembolso, composição de lucro líquido, compatibilidade visual de todos os browsers nem atendimento do tempo RNF008. Não é necessário conectar APIs reais para renderizar a tela; coleta real de dados ausentes **não testada, exige fonte/API compatível**.
+
+
+## 17. Matriz de testes — Issue 10: Relatórios PDF configuráveis
+
+| Cenário | Teste adicionado | Estado nesta preparação |
+|---|---|---|
+| Recorte diário representa um único dia | `ReportPeriodTests.test_daily_period_is_single_day` | Adicionado; Django não executado |
+| Semana começa segunda e termina domingo, sem consultar o futuro | `ReportPeriodTests.test_week_uses_monday_and_sunday` | Adicionado; Django não executado |
+| Mês/ano respeitam calendário e truncam em hoje | `ReportPeriodTests.test_month_and_year_stop_at_today` | Adicionado; Django não executado |
+| Período desconhecido ou data futura são rejeitados | `ReportPeriodTests.test_future_or_unknown_period_is_rejected` | Adicionado; Django não executado |
+| Valor indisponível não vira zero; moeda/percentual têm formato pt-BR | `PDFRendererTests.test_value_format_preserves_unavailable_as_dash` | Adicionado; lógica verificada em smoke test puro |
+| Renderizador produz PDF | `PDFRendererTests.test_pdf_output_has_pdf_signature` | Adicionado; smoke test direto ReportLab aprovou assinatura `%PDF-1.4` |
+| Histórico requer autenticação e lista somente relatórios do usuário | `ReportAccessTests.test_history_requires_login` / `test_history_only_lists_current_user_reports` | Adicionados; Django não executado |
+| Proprietário baixa o PDF com cache privado | `ReportAccessTests.test_owner_can_download_report` | Adicionado; Django não executado |
+| Outro usuário não baixa nem repete relatório | `test_other_user_cannot_download_report` / `test_other_user_cannot_retry_report` | Adicionados; Django não executado |
+| Armazenamento não oferece URL pública | `ReportAccessTests.test_report_file_has_no_public_url` | Adicionado; Django não executado |
+| Exclusão do relatório remove o arquivo privado | `ReportAccessTests.test_deleting_report_removes_private_pdf_file` | Adicionado; Django não executado |
+| Diretório privado dentro ou acima das raízes públicas é rejeitado | `PrivateStorageConfigurationTests.test_rejects_private_root_inside_public_media` / `test_rejects_private_root_that_contains_public_roots` | Adicionados; Django não executado |
+| Nenhuma métrica ou chave arbitrária é aceita | `test_generation_rejects_empty_metric_selection` / `test_generation_rejects_unknown_metric_key` | Adicionados; Django não executado |
+| Geração grava os indicadores selecionados e o recorte | `test_generation_queues_only_allowed_selected_metrics` | Adicionado; Django não executado |
+| Relatório em falha pode ser reenfileirado pelo proprietário | `test_failed_report_can_be_requeued_by_owner` | Adicionado; Django não executado |
+
+**Total de casos adicionados para a Issue 10:** 19 (4 recortes de calendário, 2 renderização/formatação, 2 configuração do armazenamento privado e 11 fluxos de acesso/criação/retry/limpeza). Todos foram adicionados ao módulo `reports.tests`; a execução Django segue pendente.
+
+**Comandos:**
+
+```bat
+run_tests.cmd relatorios
+python manage.py test reports.tests
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --plan
+python manage.py migrate
+```
+
+**Migrations:** a migration `reports.0001_initial` cria `PDFReport` e depende de `AUTH_USER_MODEL`. Não edita migrations históricas. A conferência estática compara todos os 14 campos explícitos do modelo com os 14 campos declarados na migration (além do `id` automático), e confere o índice `reports_user_st_dt_idx`. Nesta preparação não há Django instalado (`ModuleNotFoundError: No module named 'django'`); logo `check`, `makemigrations --check`, `migrate --plan`, `migrate`, carregamento de URL/template e testes Django estão **NÃO EXECUTADOS**. Não afirmar homologação do banco antes de executar esses comandos no ambiente com requirements.
+
+**RNF017:** o limite de 30 segundos permanece **NÃO TESTADO, EXIGE BENCHMARK**. `DEC-05` ainda não define massa, tamanho de relatório, hardware, concorrência nem percentil de latência. O smoke test ReportLab apenas confirmou que um PDF válido pode ser renderizado; não mede consulta ORM nem tempo ponta a ponta.
+
+**Worker:** `REPORTS_PROCESS_INLINE=True` por padrão. Com `False`, agendar `python manage.py process_pdf_reports --limit 25 --requeue-stale-minutes 60`. O comando, o volume privado e o backup precisam ser homologados no ambiente de produção.

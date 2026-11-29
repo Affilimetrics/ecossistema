@@ -301,3 +301,16 @@ Novas chaves centrais não persistidas:
 A tela usa o mesmo parser de filtros da Home. A existência de um catálogo de apresentação não unifica as entidades CPA, ROI e LTV, nem converte cliques em visitantes, pedidos em produtos, comissão em faturamento integral ou status de comissão em reembolso.
 
 A Issue 09 não altera migrations nem modelos. Testes e validação Django ficam documentados em `docs/TESTES.md` seção 16; nesta preparação não foram executados porque Django não está instalado.
+
+
+## 16. Relatórios PDF privados — Issue 10
+
+`reports.PDFReport` é uma solicitação de geração e não uma nova fonte de métricas. Campos principais: `user` (proprietário), `period_type`, `start_date`, `end_date`, `platform`, `niche`, `metric_keys`, `status`, `file`, `attempt_count`, `error_message`, `requested_at`, `generated_at` e `updated_at`.
+
+O relatório consome `core.analytics.build_metrics_snapshot` e `build_advanced_metrics_catalog`; portanto, não duplica somas de CPA/ROI/LTV. Os filtros de plataforma/nicho são os mesmos rótulos validados por `core.panorama.parse_dashboard_filters`. Os valores não disponíveis permanecem como traço e têm status/limitação no PDF.
+
+O arquivo é salvo por `reports.storage.PrivateReportStorage` em `REPORTS_PRIVATE_ROOT`, que deve ficar sem sobreposição com `MEDIA_ROOT` e `STATIC_ROOT`. O storage nega geração de URL e aplica permissões locais restritas quando suportadas pelo sistema operacional. O download passa por view autenticada que filtra `PDFReport(user=request.user)`; não usar `file.url` nem servir o diretório por Nginx/WhiteNoise. O sinal `pre_delete` remove o arquivo quando o registro é excluído, inclusive na cascata de exclusão da conta.
+
+A migration `reports.0001_initial` é aditiva e depende de `AUTH_USER_MODEL`; não altera tabelas de métricas ou as migrations históricas. Para execução síncrona, `REPORTS_PROCESS_INLINE=True`. Para processamento fora da requisição, definir `False` e agendar `process_pdf_reports`; o estado `queued/processing/ready/failed` e o contador de tentativas ficam persistidos. Jobs `processing` parados por mais de 60 minutos podem ser reenfileirados pelo comando.
+
+Não há entidade de valor financeiro persistido no relatório: o PDF registra um retrato no momento da geração. Uma nova tentativa recalcula pelo snapshot corrente com os mesmos recortes; se os dados de origem mudarem entre tentativas, o conteúdo pode mudar. RNF017 ainda não foi aferido sem cenário aprovado em `DEC-05`.

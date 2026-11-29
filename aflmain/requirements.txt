@@ -16,3 +16,6 @@ Pillow>=10,<13
 tzdata>=2024.1
 
 qrcode[pil]>=7.4,<9
+
+# Renderização de relatórios PDF privados (Issue 10).
+reportlab>=4.2,<5

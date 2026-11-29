@@ -17,6 +17,7 @@ urlpatterns = [
     path("roi/", include("financeiro.urls", namespace="roi")),
     path("integracoes/", include("integrations.urls", namespace="integrations")),
     path("notificacoes/", include("notifications.urls", namespace="notifications")),
+    path("relatorios/", include("reports.urls", namespace="reports")),
     path(
         "",
         include("core.urls")

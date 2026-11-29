@@ -712,3 +712,40 @@ Cada indicador tem nome completo, explicação e fórmula/regra no componente `?
 A matriz RF013 completa está em `docs/METRICAS_AVANCADAS_RF013.md`. Não foram alterados models, campos, constraints ou migrations nesta Issue; não se espera migration nova. Executar no ambiente de integração `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan`, `python manage.py migrate`, `run_tests.cmd avancado` e `run_tests.cmd all`.
 
 A preparação não tinha Django instalado. Portanto, testes Django, renderização real da página, `check`, `makemigrations --check`, `migrate --plan` e `migrate` estão **NÃO EXECUTADOS**. A auditoria global de ajuda contextual em toda a aplicação segue parcial: novos termos técnicos em formulários/tabelas devem usar o mesmo include; RNF002 não deve ser marcado como homologado apenas por esta tela.
+
+## 28. Relatórios PDF configuráveis — Issue 10 (29/11/2026)
+
+### 28.1 Rotas e fluxo
+
+- `reports:history` (`/relatorios/`): lista solicitações exclusivamente do usuário autenticado.
+- `reports:create` (`POST /relatorios/gerar/`): recebe seleção de chaves RF013, período e filtros; valida as métricas contra `ADVANCED_METRIC_CATALOG` e plataforma/nicho contra `parse_dashboard_filters`.
+- `reports:download` (`/relatorios/<id>/baixar/`): retorna `FileResponse` somente se `PDFReport.user == request.user` e o estado for `ready`; não usa `FileField.url`.
+- `reports:retry` (`POST /relatorios/<id>/tentar-novamente/`): somente o proprietário de relatório `failed` pode reenfileirar.
+
+O formulário está incluído em `core/templates/core/advanced_metrics.html`. A página Avançado e o gerador chamam a mesma fachada `core.analytics.build_metrics_snapshot` e a mesma função `build_advanced_metrics_catalog`; o serviço PDF apenas seleciona as chaves marcadas e renderiza seus metadados/valores, sem somar tabelas ou recalcular indicadores.
+
+### 28.2 Modelos, estados e processamento
+
+`reports.PDFReport` armazena proprietário, recorte de calendário, datas inicial/final, plataforma, nicho, chaves RF013, estado, arquivo, número de tentativas, erro sanitizado e timestamps. Os estados são `queued`, `processing`, `ready` e `failed`.
+
+`reports.services.process_report` reivindica o job usando transação e `select_for_update`, monta o snapshot central, gera PDF por ReportLab e persiste o estado. A nova tentativa recalcula o snapshot no momento da tentativa; se os dados de origem tiverem mudado desde a primeira falha, o PDF refeito pode refletir os dados mais recentes do mesmo período.
+
+O modo padrão `REPORTS_PROCESS_INLINE=True` processa relatórios leves dentro da requisição. Para separar a geração do web worker, definir `REPORTS_PROCESS_INLINE=False` e agendar `python manage.py process_pdf_reports`. O comando processa a fila e recupera jobs `processing` sem atualização por mais de 60 minutos. A arquitetura não adiciona Celery ou Redis.
+
+### 28.3 Períodos e filtros
+
+`reports.periods.calculate_period` calcula dia, semana ISO (segunda a domingo), mês civil ou ano civil. O final do período é truncado em hoje; datas de referência futuras são rejeitadas. O filtro de plataforma/nicho usa as opções existentes do usuário e o mesmo parser da Visão Panorâmica. Ao terminar a geração, a tela Avançado é reaberta com o intervalo exato do PDF para permitir conferência.
+
+### 28.4 PDF e privacidade
+
+`reports.pdf_builder` formata somente os estados/valores recebidos do catálogo. Valores `no_data`, `undefined` e `insufficient_data` são traço, nunca zero artificial. O documento registra usuário, período, filtros, métrica, valor, estado, explicação, fórmula/regra, fonte e limitação. O texto final preserva a ressalva: resultado operacional do ROI Manager não é lucro líquido consolidado.
+
+`PrivateReportStorage` guarda arquivos em `REPORTS_PRIVATE_ROOT`, sem sobreposição com `MEDIA_ROOT` e `STATIC_ROOT`; nega a geração de URL pública e usa permissões de arquivo/diretório restritas quando suportadas pelo sistema operacional. O `pre_delete` remove o arquivo na exclusão do registro, inclusive em cascata quando o usuário é excluído. O volume precisa ser persistente e incluído em backup. Não compartilhar o diretório via `/media/`, WhiteNoise, Nginx ou servidor estático.
+
+### 28.5 Migration, dependência e homologação
+
+A migration nova é `reports/migrations/0001_initial.py`, dependente de `AUTH_USER_MODEL`, e cria apenas `reports.PDFReport`. As migrations históricas não foram editadas. A biblioteca `reportlab>=4.2,<5` foi incluída em `requirements.txt`.
+
+Executar após instalar requirements: `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py showmigrations`, `python manage.py migrate --plan`, `python manage.py migrate`, `python manage.py showmigrations reports` e `run_tests.cmd relatorios`. Nesta preparação Django não está instalado; esses comandos e os testes Django estão **NÃO EXECUTADOS**. O smoke test do renderizador ReportLab gerou um PDF com assinatura `%PDF-1.4`, mas isso não verifica view, ORM ou migration.
+
+RNF017 — disponibilizar em até 30 segundos — permanece **NÃO TESTADO, EXIGE BENCHMARK** com massa, hardware, tamanho de relatório, concorrência e métrica definidos em `DEC-05`. Não declarar homologado até medir ponta a ponta.

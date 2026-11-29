@@ -172,3 +172,13 @@ A implementação não preenche lacunas com aproximações: quantidade de pedido
 O componente contextual comum foi adicionado à tela Avançado e aos painéis de métricas principais de Home, CPA, ROI, LTV e Insights Meta. A cobertura de todo texto técnico de formulários/tabelas e telas restantes permanece parcial, portanto RNF002 não está globalmente homologado.
 
 A tela usa `core.analytics.build_metrics_snapshot` e `core.panorama.parse_dashboard_filters`; não adiciona fonte de dados nem modelo. Consulte `docs/METRICAS_AVANCADAS_RF013.md`. Nenhuma alteração foi feita na planilha original.
+
+
+## 9. Rastreabilidade da Issue 10 — RF018 e RNF017
+
+| ID da fonte | Texto preservado / interpretação | Implementação | Estado / limite |
+|---|---|---|---|
+| RF018 | “Gerar relátorio”: PDF das métricas da tela Avançado, seleção individual, recorte dia/semana/mês/ano | Formulário na tela `/avancado/`, modelo `reports.PDFReport`, histórico em `/relatorios/` e renderizador ReportLab | Implementação adicionada; testes Django e homologação de storage/download pendentes |
+| RNF017 | PDF da tela Avançado deve ser gerado e disponibilizado em até 30 segundos | Geração síncrona padrão para relatórios leves; modo de fila via management command | **Não testado, exige benchmark**. `DEC-05` ainda precisa definir massa, hardware, tamanho do relatório, concorrência e métrica de latência |
+
+A planilha fonte não define limite de quantidade de métricas, volume de dados, tamanho do PDF, hardware, percentil de latência, concorrência ou política de retenção. A implementação não inventa esses parâmetros nem declara a RNF017 concluída. A fonte original foi preservada byte a byte.
