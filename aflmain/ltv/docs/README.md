@@ -82,8 +82,7 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 - `ltv/services/importer.py`: prévia e gravação de CSV/XLSX.
 - `ltv/automation/tasks.py`: snapshots e manutenção analítica.
 - `ltv/management/commands/run_automations.py`: comando de execução.
-- `ltv/migrations/`: esquema, provisionamento de defaults e correção do accessor reverso do marketplace (`0003_marketplace_user_related_name`).
-- `OwnedModel` compartilha somente timestamps; cada FK `user` é declarado nos modelos concretos, com `related_name` explícito igual ao estado de migrations. `ltv.Marketplace.user` usa `user.ltv_marketplace_records`; `integrations.MarketplaceRecord.user` mantém `user.marketplace_records`.
+- `ltv/migrations/`: esquema e provisionamento de defaults.
 - `ltv/templates/ltv/`: telas do módulo.
 - `ltv/static/ltv/`: CSS e JavaScript isolados no namespace estático `ltv/`.
 - `docs/modelo_importacao_comissoes.csv`: modelo de cabeçalho de importação.
@@ -92,8 +91,3 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 ## Consistência de exibição — Issue 06
 
 **Regra de exibição:** o dashboard, relatórios e análises mostram LTV médio somente quando há pelo menos uma aquisição e uma comissão aprovada atribuída. Sem comissão atribuída, o valor é `—` (não R$ 0,00 presumido); com uma comissão atribuída cujo valor efetivo seja zero, o zero observado é mantido. Totais de comissões aprovadas/pendentes também mostram `—` quando não existe registro naquele status.
-
-
-### Correção de relacionamento reverso — 29/11/2026
-
-A classe `OwnedModel` compartilha somente timestamps. Os oito modelos LTV declaram `user` explicitamente, com nomes reversos compatíveis com as migrations: `marketplace` usa `ltv_marketplace_records`; os demais usam `channel_records`, `product_records`, `campaign_records`, `acquisition_records`, `commission_records`, `importbatch_records` e `automationrun_records`. `0003_marketplace_user_related_name` mantém o accessor de Marketplace LTV separado de `integrations.MarketplaceRecord`. `ltv.tests.test_model_relationships` verifica a separação e a compatibilidade dos oito nomes com o estado histórico.

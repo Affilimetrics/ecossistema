@@ -108,8 +108,3 @@ Migrations adicionadas: `integrations.0003_issue12_per_user_multi_accounts` remo
 Ações de ativar/desativar/remover, salvar credenciais, validar, conectar OAuth, callback e sincronizar recebem o ID da conta e filtram também pelo proprietário. O `state` OAuth é associado ao registro exato e suporta várias abas do mesmo provedor sem cruzar contas. `run_tests.cmd issue12` inclui testes para criptografia por usuário/conta, edição com campos secretos vazios, múltiplas contas, isolamento na rotação Amazon, Shopee sem falsa validação e OAuth sem fallback campo-a-campo.
 
 Django e APIs externas não foram executados nesta preparação. Execute `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan`, `python manage.py migrate`, `run_tests.cmd issue12` e `run_tests.cmd all` após instalar `requirements.txt`. Shopee: **NÃO TESTADA, EXIGE API**.
-
-
-## Compatibilidade do accessor reverso de MarketplaceRecord (29/11/2026)
-
-`MarketplaceRecord.user` mantém `related_name="marketplace_records"`, acessível como `user.marketplace_records`. O modelo `ltv.Marketplace` não usa mais esse nome; sua relação tem accessor próprio `user.ltv_marketplace_records` desde `ltv.0003_marketplace_user_related_name`. A migration resolve a colisão Django E304/E305 sem modificar os registros ou a FK física.

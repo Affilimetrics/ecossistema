@@ -378,7 +378,7 @@ Ordem segura de evolução:
 1. Criar/ativar o ambiente Python do ecossistema principal na pasta `aflmain/`.
 2. Instalar apenas `aflmain/requirements.txt`.
 3. Configurar apenas `aflmain/.env`; opcionalmente definir `AUTOMATION_INTERVAL_SECONDS` (padrão `900`) para a frequência de verificação do processo de automação.
-4. Executar `python manage.py migrate`, aplicando `ltv/0001_initial`, `ltv/0002_seed_existing_users` e `ltv/0003_marketplace_user_related_name`.
+4. Executar `python manage.py migrate`, aplicando `ltv/0001_initial` e `ltv/0002_seed_existing_users`.
 5. Usar o login já existente no Scallora; não criar usuário/cadastro em separado para LTV.
 6. Validar `python manage.py check`, `python manage.py makemigrations --check --dry-run` e `python manage.py test core ads_manager ltv cpa financeiro`.
 7. Conferir os CSS/JS em `/static/ltv/`.
@@ -464,8 +464,3 @@ O LTV mantém seu agregador em `ltv.analytics.metrics.dashboard_metrics`, mas ra
 A Home chama `ltv.analytics.metrics.dashboard_metrics` com período, marketplace por nome e nicho. A data de aquisição seleciona a coorte (`Acquisition.acquired_at`); as comissões são restritas às aquisições selecionadas e à `sale_date` no intervalo. Com nicho selecionado, aquisição sem produto ou comissão sem produto resolvível pela aquisição torna o escopo incompleto, retornando `niche_scope_incomplete`; a fachada não mostra totais parciais como completos.
 
 A categoria LTV é a de `ltv.Product`; não há igualdade semântica garantida com `financeiro.Product.category` ou `core.Produto.categoria`. O dashboard LTV independente mantém seus próprios filtros; a Home não persiste estado global entre páginas. Teste de cobertura por nicho está em `core.test_dashboard`; a execução Django ainda está pendente.
-
-
-## Correção de relacionamento reverso — 29/11/2026
-
-`ltv.Marketplace.user` declara `related_name="ltv_marketplace_records"`, enquanto `integrations.MarketplaceRecord.user` mantém `marketplace_records`; `ltv.0003_marketplace_user_related_name` formaliza essa separação. Após a execução real do bootstrap, também foi identificada divergência de migration state: o campo abstrato `OwnedModel.user` usava placeholder dinâmico embora as migrations existentes registrassem nomes concretos nos sete modelos restantes. Para evitar migrations artificiais em toda inicialização, `OwnedModel` agora compartilha somente timestamps e cada modelo LTV declara seu FK `user` com o nome reverso histórico explícito. A migration histórica não é reescrita e a coluna/tabela/dados não mudam. `ltv.tests.test_model_relationships` confere os oito nomes reversos. O segundo log do Windows mostrou `manage.py check` aprovado; a rechecagem `makemigrations --check --dry-run` após este alinhamento ainda depende da execução no Windows.

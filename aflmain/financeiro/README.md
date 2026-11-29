@@ -57,7 +57,6 @@ python manage.py migrate
 python manage.py check
 python manage.py makemigrations --check --dry-run
 python manage.py test financeiro core.test_advanced_tools
-run_tests.cmd financeiro
 ```
 
 Não execute scripts `.bat` do ZIP original nem use o `requirements.txt` independente. O arquivo principal já contém as dependências usadas pelo app (`Django`, `openpyxl`, banco e WhiteNoise); `python-dotenv` não é necessário porque as configurações vêm do projeto principal.
@@ -97,8 +96,3 @@ O alerta RF014 exige transição observada de positivo para negativo dentro do m
 ### Integração da ajuda contextual — Issue 09
 
 Os indicadores técnicos principais do dashboard usam o include compartilhado `core/templates/core/_metric_help.html`, com estilos em `core/static/core/metric-help.css`. A explicação não altera fórmulas ou fontes do módulo; as métricas permanecem limitadas aos registros e definições documentados. Consulte `docs/METRICAS_AVANCADAS_RF013.md` no projeto principal.
-
-
-### Compatibilidade do estado das migrations — 29/11/2026
-
-`Expense.amount` e `RecurringExpense.amount` usam `MinValueValidator(Decimal("0.01"))`, igual aos validadores serializados em `financeiro.0001_initial`. Evitar `0.01` como float: embora represente a mesma regra de domínio, sua serialização pode ser detectada pelo `makemigrations --check --dry-run` como alteração de campo. Esta normalização é apenas de representação Python/migration state; não altera coluna, precisão, registros ou regras financeiras.

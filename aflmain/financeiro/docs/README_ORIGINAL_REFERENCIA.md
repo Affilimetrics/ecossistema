@@ -239,7 +239,7 @@ roi_manager/
 
 ## 13. Desenvolvimento e evolução
 
-Consulte [`BIBLIA_RECONSTRUCAO.md`](../BIBLIA_RECONSTRUCAO.md) para a arquitetura, decisões de implementação, regras financeiras, identidade visual, testes e procedimento de reconstrução/manutenção do projeto.
+Consulte [`BIBLIA_RECONSTRUCAO.md`](BIBLIA_RECONSTRUCAO.md) para a arquitetura, decisões de implementação, regras financeiras, identidade visual, testes e procedimento de reconstrução/manutenção do projeto.
 
 Para alterar modelos, crie uma nova migração e versioná-la junto ao código:
 

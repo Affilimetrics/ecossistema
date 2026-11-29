@@ -616,13 +616,12 @@ Antes do deploy, backup do banco; executar `python manage.py check`, `python man
 - `integrations.0004_issue12_per_account_oauth_tokens` — adiciona access/refresh token ciphertext por usuário/conta.
 - `ads_manager.0003_meta_app_credentials` — aplicações Meta por usuário e vínculo à conta autorizada.
 - `core.0015_issue12_theme_preference` — preferência de tema no perfil.
-- `ltv.0003_marketplace_user_related_name` — correção pós-bootstrap: separa o accessor do marketplace LTV (`user.ltv_marketplace_records`) do accessor dos snapshots de integração (`user.marketplace_records`), sem alterar os dados ou a FK física.
 
-Na primeira execução real do `INICIAR_SCALLORA.bat` no Windows, as etapas de venv, pip, dependências e `.env` foram concluídas. O primeiro `manage.py check` falhou com E304/E305 pela colisão entre `integrations.MarketplaceRecord.user` e `ltv.Marketplace.user`; por isso, nessa execução `makemigrations --check`, `migrate --plan`, `migrate`, superuser e runserver não foram alcançados. A correção está no pacote seguinte via `ltv.0003_marketplace_user_related_name`, acompanhada de teste de regressão. O container desta revisão ainda não conseguiu instalar Django por indisponibilidade DNS: check, detecção de drift, aplicação da nova migration e testes após a correção permanecem **NÃO EXECUTADOS**. Só a saída da nova execução Windows pode confirmar o comportamento real no banco.
+A auditoria estática verificou o grafo local sem ciclos/dependências internas ausentes e preservação das migrations anteriores. Porém `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate` e testes Django estão **NÃO EXECUTADOS** no ambiente de empacotamento (Django não instalado; instalação indisponível por erro de DNS). O `.bat` executa essas verificações no Windows local, mas só a sua saída pode confirmar o comportamento real no banco.
 
 Detalhamento: `docs/PRODUCAO_CREDENCIAIS_MULTI_CONTA_ISSUE12.md`, `docs/DEPLOY_NGINX_WEBSOCKET.md`, `docs/TESTES.md` seção 19 e `docs/AUDITORIA_DOCUMENTAL_COMMIT12.md`.
 
-**Estado da Issue 12:** implementação de código/configuração concluída parcialmente; a correção E304/E305 foi adicionada no pacote pós-issue, aguardando validação Django no Windows. Homologação de requisitos não funcionais e APIs externas continua pendente.
+**Estado da Issue 12:** implementação de código/configuração concluída parcialmente; homologação de requisitos não funcionais e APIs externas pendente.
 
 # 3. Issues de decisão e esclarecimento (bloqueios de produto)
 
@@ -793,15 +792,3 @@ Ao concluir as issues na ordem proposta, o Scallora deverá atender
 rastreáveis, métricas consistentes, integrações controladas, experiência
 unificada e evidências de qualidade --- preservando os módulos
 existentes e evitando regressões.
-
-
-### Adendo de correção — 29/11/2026
-
-A primeira execução no Windows reportou `fields.E304` e `fields.E305`: `ltv.Marketplace.user` herdava de `OwnedModel` o accessor `marketplace_records`, que já pertencia a `integrations.MarketplaceRecord.user`. A migration `ltv.0003_marketplace_user_related_name` resolve a colisão sem alterar dados. O teste `ltv.tests.test_model_relationships` entrou nos rótulos `ltv`, `issue12` e `all` do `run_tests.cmd`. O conflito está corrigido no código; check, `makemigrations --check`, `migrate --plan`, `migrate` e teste ainda precisam passar no ambiente do usuário após substituir a pasta pelo ZIP corrigido.
-
-
-### Adendo 2 — alinhamento de estado de models/migrations após segundo bootstrap (29/11/2026)
-
-O usuário executou novamente o bootstrap. `manage.py check` passou após a correção anterior, mas `makemigrations --check --dry-run` detectou diferenças de serialização nos validadores de `Expense`/`RecurringExpense` (float versus `Decimal`) e nos `related_name` herdados por sete modelos LTV. A correção do pacote alinha `financeiro.models` ao valor `Decimal("0.01")` já serializado e declara os FKs de usuário LTV explicitamente conforme `ltv.0001`/`ltv.0003`. Não foi criada migration adicional nem alterado histórico. O teste `ltv.tests.test_model_relationships` cobre o contrato completo dos oito modelos. Ver `docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md`.
-
-Esta correção não cria uma Issue numerada nova; é uma correção de consistência/homologação do Commit 12. A execução Django após ela permanece pendente.

@@ -566,15 +566,3 @@ Os testes de fórmula e integração de snapshot foram adicionados, inclusive de
 | Carga, browser, TLS, uptime e restore | Não homologados | `DEC-05`, ambiente de referência, Nginx/Redis, matriz de browsers, teste de carga e restore de backup |
 
 O inicializador `INICIAR_SCALLORA.bat` não substitui validação externa ou homologação de produção. As chaves geradas no `.env` precisam ser mantidas e incluídas em backup seguro; não as regenerar depois de cadastrar credenciais.
-
-
-## 16. Colisão de accessor reverso LTV × Integrações — 29/11/2026
-
-| Impedimento | Correção de código | Estado / pendência |
-|---|---|---|
-| `manage.py check` no Windows reportou `fields.E304` e `fields.E305`: `ltv.Marketplace.user` e `integrations.MarketplaceRecord.user` tentavam registrar `User.marketplace_records` | `ltv.Marketplace.user` agora usa `related_name="ltv_marketplace_records"`; migration `ltv.0003_marketplace_user_related_name`; teste `ltv.tests.test_model_relationships` | **Corrigido no código do pacote; NÃO VALIDADO no Django após a correção**. Reexecutar check, makemigrations check, migrate e `run_tests.cmd issue12` no ambiente Windows |
-
-A alteração muda apenas o accessor ORM, não a coluna FK nem os dados. Não apagar banco/migrations nem usar `--fake` para essa correção. A migração nova deve ser aplicada normalmente após backup.
-
-
-| `makemigrations --check --dry-run` no segundo bootstrap listou alterações em dois validadores Financeiro e sete FKs LTV | `financeiro.models` agora usa `Decimal("0.01")`, igual a `financeiro.0001`; `ltv.OwnedModel` compartilha timestamps e cada FK de proprietário declara explicitamente o `related_name` já registrado nas migrations. Teste de contrato ampliado para os oito modelos | **Corrigido estaticamente no pacote; Django runtime ainda NÃO EXECUTADO após a correção**, pois a tentativa local de instalar Django falhou por DNS. O segundo log confirmou `manage.py check` aprovado e interrupção antes de `migrate`. Validar `makemigrations --check --dry-run` e migrações no Windows. |

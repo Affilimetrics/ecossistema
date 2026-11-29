@@ -1312,7 +1312,6 @@ O módulo inclui `Marketplace`, `Channel`, `Product`, `Campaign`, `Acquisition`,
 
 - `ltv/migrations/0001_initial.py`: cria o esquema do módulo.
 - `ltv/migrations/0002_seed_existing_users.py`: cria configurações de automação e marketplaces/canais padrão para usuários já existentes no ecossistema.
-- `ltv/migrations/0003_marketplace_user_related_name.py`: separa o accessor reverso `user.ltv_marketplace_records` do accessor `user.marketplace_records` reservado a `integrations.MarketplaceRecord`.
 - `ltv/apps.py` / `ltv/signals.py`: provisionam os mesmos defaults para novos usuários.
 
 A migration não apaga dados do `core` ou do TPB. Atualizações existentes devem fazer backup e executar `python manage.py migrate`; nunca apagar o banco ou rodar `flush`.
@@ -1492,9 +1491,4 @@ Django e suas dependências não estavam instalados na preparação; `manage.py 
 
 Consulte `integrations/README.md`, `ads_manager/README.md`, `core/README.md` e `docs/BIBLIA_RECONSTRUCAO.md` seção 30. Credenciais de Amazon, Mercado Livre, Magalu, Shopee (campos apenas) e Meta agora podem ser inseridas pela tela `/integracoes/configuracoes/`, com persistência cifrada por usuário/conta e sem exibir segredos novamente. O `.env` permanece para chaves mestras e fallback legado. A rotação aleatória de link é implementada somente para contas Amazon ativas/conectadas; nenhum valor entre contas é mesclado.
 
-Na raiz de distribuição (um nível acima desta pasta), execute `INICIAR_SCALLORA.bat` para preparar venv, instalar dependências, gerar segredos locais ausentes, executar verificações e migrar SQLite de desenvolvimento, criar superuser interativamente e iniciar runserver. Para testes: abra outro terminal, ative `..\.venv\Scripts\activate`, permaneça em `aflmain` e execute `run_tests.cmd issue12`, `run_tests.cmd ltv` ou `run_tests.cmd all`. Migrations da Issue 12: `integrations.0003`, `integrations.0004`, `ads_manager.0003`, `core.0015`; correção de bootstrap: `ltv.0003_marketplace_user_related_name`. A primeira execução Windows instalou dependências, mas o `manage.py check` falhou com E304/E305; esta entrega contém a correção e o teste de regressão, que ainda precisam ser validados no Windows.
-
-
-### Correção de consistência de migrations — 29/11/2026
-
-Após a correção da colisão E304/E305 LTV × Integrações, o segundo bootstrap no Windows confirmou `manage.py check` aprovado, mas revelou divergências no autodetector de migrations. Os validadores Financeiro foram alinhados a `Decimal("0.01")` e os oito FKs LTV passaram a declarar `related_name` explícito e igual ao histórico de migrations. Não foi criada migration nem alterado banco/dados por essa correção. Consulte `docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md`; a execução de `makemigrations --check`, `migrate` e suítes após esta versão ainda precisa ser confirmada no Windows.
+Na raiz de distribuição (um nível acima desta pasta), execute `INICIAR_SCALLORA.bat` para preparar venv, instalar dependências, gerar segredos locais ausentes, migrar SQLite de desenvolvimento, criar superuser interativamente e iniciar runserver. Para testes: abra outro terminal, ative `..\.venv\Scripts\activate`, permaneça em `aflmain` e execute `run_tests.cmd issue12` ou `run_tests.cmd all`. Migrations da Issue 12: `integrations.0003`, `integrations.0004`, `ads_manager.0003`, `core.0015`. Execução real Django/migrate permanece **NÃO EXECUTADA** nesta preparação.

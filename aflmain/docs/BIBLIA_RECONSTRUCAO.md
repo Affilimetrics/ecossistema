@@ -168,29 +168,23 @@ Desktop mantém o `desktop_app/requirements.txt` separado porque é um executáv
 
 ## 8. Banco e migrations
 
-Migrations devem ser versionadas, nunca recriadas em produção manualmente. Inventário atual dos apps Django instalados:
+Migrations devem ser versionadas, nunca recriadas em produção manualmente.
 
-- `core/`: `0001` a `0015`; inclui cadastro/perfil (`0010`), segurança/TOTP (`0011`), onboarding/tutoriais (`0012`), proveniência/vínculos (`0013`), catálogo/recomendações (`0014`) e preferência de tema (`0015`).
-- `ads_manager/`: `0001_initial.py`, `0002_adaccount_last_campaign_sync_at.py` e `0003_meta_app_credentials.py`.
-- `ltv/`: `0001_initial.py`, `0002_seed_existing_users.py` e `0003_marketplace_user_related_name.py`.
-- `cpa/`: `0001_initial.py`, `0002_seed_existing_users.py` e `0003_channel_user_related_name.py`.
-- `financeiro/`: `0001_initial.py`.
-- `integrations/`: `0001_initial.py`, `0002_integration_tutorials.py`, `0003_issue12_per_user_multi_accounts.py` e `0004_issue12_per_account_oauth_tokens.py`.
-- `notifications/`: `0001_initial.py`.
-- `reports/`: `0001_initial.py`.
-
-As migrations `ltv.0003` e `cpa.0003` alteram apenas nomes ORM de relacionamentos reversos para evitar colisões entre apps; não renomeiam colunas nem removem registros. Em particular, `user.ltv_marketplace_records` pertence a `ltv.Marketplace`, enquanto `user.marketplace_records` permanece em `integrations.MarketplaceRecord`. Os demais FKs LTV usam `related_name` explícito, declarado em cada modelo concreto para coincidir com o estado histórico das migrations; `OwnedModel` compartilha apenas timestamps.
+- `core/`: migrations `0001` a `0013`; cadastro/perfil (`0010`), segurança/TOTP (`0011`), onboarding/tutoriais (`0012`) e proveniência/vínculos (`0013`);
+- `ads_manager/0001_initial.py`: tabelas da conexão, contas e campanhas;
+- `ads_manager/0002_adaccount_last_campaign_sync_at.py`: controle de sincronização por conta.
+- `ltv/`: migrations `0001_initial.py` e `0002_seed_existing_users.py`.
+- `cpa/`: migrations `0001_initial.py` e `0002_seed_existing_users.py`.
+- `financeiro/`: migration `0001_initial.py`.
 
 Em banco existente:
 
-1. fazer backup do banco e preservar o `.env`/chaves de criptografia;
+1. fazer backup;
 2. atualizar código e dependências;
-3. executar `python manage.py check` e `python manage.py makemigrations --check --dry-run`;
-4. revisar `python manage.py migrate --plan`;
-5. executar `python manage.py migrate`;
-6. validar `python manage.py showmigrations` e as suítes afetadas.
+3. executar `python manage.py migrate`;
+4. validar `python manage.py showmigrations`.
 
-Não apagar o banco, não executar `flush`, não usar `--run-syncdb` e não usar `--fake` como solução de falha de migration.
+Não apagar o banco, não executar `flush` e não usar `--run-syncdb` como solução de falha de migration.
 
 ## 9. Reconstrução local (Windows PowerShell)
 
@@ -310,7 +304,6 @@ Novos usuários recebem settings de automação e dimensões padrão pelo `ltv/s
 
 - `ltv/migrations/0001_initial.py`: modelos e índices/constraints.
 - `ltv/migrations/0002_seed_existing_users.py`: configuração e dimensões padrão para usuários existentes.
-- `ltv/migrations/0003_marketplace_user_related_name.py`: renomeia apenas o accessor reverso de `ltv.Marketplace.user` para `User.ltv_marketplace_records`, sem alterar a coluna FK nem os registros.
 - `ltv/templates/ltv/`: templates de tela; base em `ltv/templates/ltv/base.html`.
 - `ltv/static/ltv/css/` e `ltv/static/ltv/js/`: ativos exclusivos do app, referenciados com prefixo `ltv/`.
 - `requirements.txt`, `.env`, `manage.py`, `build.sh`, `render.yaml` e configurações Django são exclusivamente os do projeto principal.
@@ -832,7 +825,7 @@ O superuser é criado por `scripts/create_superuser_if_missing.py`; senha é lid
 
 ### 30.7 Migrations e validação
 
-Migrations da Issue 12: `integrations.0003_issue12_per_user_multi_accounts`, `integrations.0004_issue12_per_account_oauth_tokens`, `ads_manager.0003_meta_app_credentials` e `core.0015_issue12_theme_preference`. A correção pós-bootstrap acrescenta `ltv.0003_marketplace_user_related_name`, que separa `User.ltv_marketplace_records` de `User.marketplace_records` (este último permanece pertencente a `integrations.MarketplaceRecord`). A primeira remove a constraint única antiga por usuário/provedor; as demais são aditivas. A primeira execução real do `INICIAR_SCALLORA.bat` em Windows instalou as dependências e preparou `.env`, mas `manage.py check` revelou colisão E304/E305 entre `integrations.MarketplaceRecord.user` e `ltv.Marketplace.user`. A correção foi adicionada em `ltv.0003_marketplace_user_related_name`, sem alterar dados. O container desta revisão não conseguiu instalar Django por indisponibilidade DNS; portanto, a correção e a migration ainda precisam ser executadas no mesmo Windows do usuário, com `check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate` e testes. Não declarar homologação Django até receber essa saída.
+Migrations novas: `integrations.0003_issue12_per_user_multi_accounts`, `integrations.0004_issue12_per_account_oauth_tokens`, `ads_manager.0003_meta_app_credentials` e `core.0015_issue12_theme_preference`. A primeira remove a constraint única antiga por usuário/provedor; as demais são aditivas. No pacote foi conferido estaticamente o grafo local, a ausência de dependências locais ausentes/ciclos e a preservação byte a byte das migrations históricas. Django não está instalado nesta preparação; `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate` e testes Django estão **NÃO EXECUTADOS**. A instalação das dependências falhou por indisponibilidade DNS/rede. A validação decisiva deve ser executada pelo `INICIAR_SCALLORA.bat` no Windows local; se qualquer etapa falhar, o BAT interrompe antes do `runserver`.
 
 ### 30.8 Limitações homologatórias
 
@@ -841,8 +834,3 @@ Migrations da Issue 12: `integrations.0003_issue12_per_user_multi_accounts`, `in
 - TLS 1.3, Redis compartilhado, browsers, largura 280 px em todas as telas, latências RNF008 e “Resposta do sistema”, RNF017 PDF 30 s, carga de 1.000 usuários RNF014, disponibilidade ≥98%, backups/restore e deploy/rollback: **NÃO TESTADOS, EXIGEM AMBIENTE DE HOMOLOGAÇÃO** (`DEC-05`).
 
 Ver `docs/PRODUCAO_CREDENCIAIS_MULTI_CONTA_ISSUE12.md`, `docs/DEPLOY_NGINX_WEBSOCKET.md`, `docs/TESTES.md` seção 19 e `docs/AUDITORIA_DOCUMENTAL_COMMIT12.md`.
-
-
-### 30.9 Alinhamento do estado de models e migrations — 29/11/2026
-
-O segundo bootstrap confirmou que `manage.py check` já passa, mas o autodetector de migrations listava diferenças de representação. `financeiro.Expense.amount` e `RecurringExpense.amount` precisam manter `MinValueValidator(Decimal("0.01"))`, igual a `financeiro.0001_initial`; não trocar por float. Em LTV, `OwnedModel` compartilha somente timestamps; cada um dos oito modelos declara seu FK `user` com `related_name` explícito já constante das migrations. `Marketplace` permanece com `ltv_marketplace_records` desde `ltv.0003`, distinto de `integrations.MarketplaceRecord.user` (`marketplace_records`). Essa decisão evita migrations artificiais de metadados e preserva as tabelas/dados. O teste de contrato está em `ltv.tests.test_model_relationships`. O log do usuário confirmou `check` aprovado e a interrupção em `makemigrations --check`, antes de `migrate`; após o alinhamento, a revalidação real ainda é necessária. Auditoria: `docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md`.
