@@ -6,3 +6,7 @@ for model in (Produto, Afiliado, Execucao, Mensagem, Oferta, ConfiguracaoCanal, 
 
 from .models import HistoricoPreco
 admin.site.register(HistoricoPreco)
+
+from .models import AccountSecuritySettings, TrustedDevice, LoginThrottle, AccountRecoveryToken, SecurityEvent
+for model in (AccountSecuritySettings, TrustedDevice, LoginThrottle, AccountRecoveryToken, SecurityEvent):
+    admin.site.register(model)

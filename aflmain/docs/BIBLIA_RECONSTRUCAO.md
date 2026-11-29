@@ -1,6 +1,6 @@
 # Bíblia de Reconstrução — Afillimetrics / Skallora
 
-**Revisão:** 25/11/2026  
+**Revisão:** 26/11/2026  
 **Escopo:** projeto Django principal, Central Magalu, aplicativo desktop e ferramentas avançadas TPB, LTV, CPA e ROI.
 
 Este documento é o mapa de reconstrução do projeto. Ele descreve os limites entre módulos, as fontes oficiais de dados, as configurações necessárias e os passos de validação. Em caso de dúvida, o código e as migrations versionadas são a fonte efetiva; não recrie modelos ou rotas apenas a partir de capturas de tela.
@@ -107,8 +107,17 @@ Campanha ativa: `effective_status` igual a `ACTIVE`. `status` é fallback soment
 | `ads_manager:campaigns` | GET | `/trafego-pago/campanhas/` |
 | `ads_manager:insights` | GET | `/trafego-pago/metricas/` |
 | `ads_manager:disconnect_meta` | POST | `/trafego-pago/auth/meta/desconectar/` |
+| `login` | GET/POST | `/login/` |
+| `login_two_factor` | GET/POST | `/login/segundo-fator/` |
+| `security_recovery_request` | GET/POST | `/login/recuperar/` |
+| `security_recovery_confirm` | GET/POST | `/login/recuperar/<uidb64>/<token>/` |
+| `security_settings` | GET | `/perfil/seguranca/` |
+| `security_totp_start` | POST | `/perfil/seguranca/totp/iniciar/` |
+| `security_totp_confirm` | POST | `/perfil/seguranca/totp/confirmar/` |
+| `security_totp_disable` | POST | `/perfil/seguranca/totp/desativar/` |
+| `security_device_revoke` | POST | `/perfil/seguranca/dispositivos/<device_id>/revogar/` |
 
-Autenticação: todas as páginas são protegidas por `login_required` e usam `LOGIN_URL = '/login/'`. Não adicionar um login TPB separado.
+Autenticação: todas as páginas protegidas usam o login central (`LOGIN_URL = '/login/'`). As rotas de recuperação são públicas e não criam sessão autenticada; não adicionar um login TPB separado.
 
 ## 6. Variáveis de ambiente e gestão de chaves
 
@@ -118,7 +127,17 @@ Autenticação: todas as páginas são protegidas por `login_required` e usam `L
 - `DATABASE_URL`: PostgreSQL no deploy; SQLite local se omitida;
 - `CREDENTIAL_ENCRYPTION_KEY`: segredo existente do `core` para credenciais de Telegram/WhatsApp;
 - `TOKEN_ENCRYPTION_KEY`: chave Fernet exclusiva para tokens Meta;
+- `TOTP_ENCRYPTION_KEY`: chave Fernet exclusiva para segredos TOTP; obrigatória para ativar o segundo fator e deve permanecer estável;
 - `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DEBUG`, `TIME_ZONE`: ambiente principal.
+
+### E-mail de recuperação de acesso
+
+- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`;
+- `EMAIL_USE_TLS` ou `EMAIL_USE_SSL` (não habilitar ambos);
+- `EMAIL_TIMEOUT` e `DEFAULT_FROM_EMAIL`;
+- `EMAIL_BACKEND` é console em desenvolvimento por padrão e SMTP fora de `DEBUG`, podendo ser sobrescrito por configuração explícita.
+
+A recuperação por e-mail libera exclusivamente o bloqueio de tentativas. Ela não autentica o usuário nem substitui senha ou TOTP. O token enviado é de uso único, expira em 20 minutos e somente seu hash é persistido.
 
 ### Meta Ads
 
@@ -143,7 +162,7 @@ O `.env.example` contém placeholders. O `.env` nunca deve ser versionado. No Re
 
 ## 7. Dependências
 
-O único arquivo de instalação do servidor é `requirements.txt` na pasta `aflmain/`. Ele agrega as dependências originais do projeto e as necessárias ao TPB: Requests `>=2.32,<3`, Cryptography `>=44,<47`, `dj-database-url >=2.3,<3` e Psycopg 3 para PostgreSQL. Não substitua pelo requirements do ZIP TPB (ele também declara Django e configurações de projeto próprias).
+O único arquivo de instalação do servidor é `requirements.txt` na pasta `aflmain/`. Ele agrega as dependências originais do projeto e as necessárias aos módulos integrados. A Issue 02 acrescenta `qrcode[pil] >=7.4,<9` para gerar QR Codes TOTP; são mantidos Requests `>=2.32,<3`, Cryptography `>=44,<47`, `dj-database-url >=2.3,<3` e Psycopg 3 para PostgreSQL. Não substitua pelo requirements do ZIP TPB (ele também declara Django e configurações de projeto próprias).
 
 Desktop mantém o `desktop_app/requirements.txt` separado porque é um executável PySide6.
 
@@ -151,7 +170,7 @@ Desktop mantém o `desktop_app/requirements.txt` separado porque é um executáv
 
 Migrations devem ser versionadas, nunca recriadas em produção manualmente.
 
-- `core/`: migrations `0001` a `0009` existentes;
+- `core/`: migrations `0001` a `0011` existentes, incluindo cadastro/perfil (`0010`) e segurança/TOTP (`0011`);
 - `ads_manager/0001_initial.py`: tabelas da conexão, contas e campanhas;
 - `ads_manager/0002_adaccount_last_campaign_sync_at.py`: controle de sincronização por conta.
 - `ltv/`: migrations `0001_initial.py` e `0002_seed_existing_users.py`.
@@ -179,7 +198,7 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edite `.env`: defina `SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEY` e `TOKEN_ENCRYPTION_KEY`; para conectar a Meta, defina também `META_APP_ID`, `META_APP_SECRET` e `META_REDIRECT_URI`. Em seguida:
+Edite `.env`: defina `SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEY` e `TOKEN_ENCRYPTION_KEY`. Para ativar o 2FA, gere e defina `TOTP_ENCRYPTION_KEY` com uma chave Fernet exclusiva. Para envio real de recuperação, configure as variáveis SMTP (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, TLS/SSL e `DEFAULT_FROM_EMAIL`). Para conectar a Meta, defina também `META_APP_ID`, `META_APP_SECRET` e `META_REDIRECT_URI`. Em seguida:
 
 ```powershell
 python manage.py check
@@ -192,7 +211,7 @@ Acesse `http://127.0.0.1:8000/`, entre/cadastre uma conta Afillimetrics e abra *
 
 ## 10. Deploy Render
 
-O `render.yaml` preserva o serviço web e inclui as variáveis do Meta. O `build.sh` continua responsável por instalar dependências, coletar estáticos e aplicar migrations. No painel Render, defina `META_APP_ID`, `META_APP_SECRET`, `META_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`, `DATABASE_URL`, `CSRF_TRUSTED_ORIGINS` e demais segredos existentes. Cadastre a mesma URI HTTPS em Meta for Developers.
+O `render.yaml` preserva o serviço web e inclui as variáveis do Meta. O `build.sh` continua responsável por instalar dependências, coletar estáticos e aplicar migrations. No painel Render, defina `META_APP_ID`, `META_APP_SECRET`, `META_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`, `TOTP_ENCRYPTION_KEY`, `DATABASE_URL`, `CSRF_TRUSTED_ORIGINS` e as variáveis SMTP (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` ou `EMAIL_USE_SSL`, `EMAIL_TIMEOUT`, `DEFAULT_FROM_EMAIL`). Não habilite TLS e SSL simultaneamente. Cadastre a mesma URI HTTPS em Meta for Developers.
 
 A atualização de campanhas é síncrona no request e usa timeout HTTP do cliente Meta. Não há worker Celery, scheduler ou sincronização em background nesta versão.
 
@@ -368,3 +387,39 @@ A exclusão ocorre somente por POST em `/perfil/excluir/`, exige senha atual e a
 ### 19.4 Testes obrigatórios da conta
 
 As funcionalidades acima possuem classes de teste separadas: `core.test_authentication.RegistrationTests`, `core.test_authentication.LoginTests`, `core.test_profile.ProfileTests` e `core.test_profile.AccountDeletionTests`. Execute cada classe isoladamente pelo CMD/PowerShell, conforme `docs/TESTES.md`, ou escolha a funcionalidade correspondente na página `/desenvolvimento/testes/` (somente staff e `DEBUG=True`). O painel também possui testes de permissão e de isolamento do executor em `core.test_testing_portal` e `core.test_test_runner`.
+
+## 20. Segurança, TOTP e bloqueio de tentativas — Issue 02
+
+A Issue 02 estende a autenticação existente; não cria usuário, sessão, backend ou banco paralelo. O modelo continua `auth.User`, e as rotas web/desktop usam a mesma política de bloqueio persistida.
+
+### 20.1 TOTP e segredo criptografado
+
+- `core/security.py` implementa TOTP SHA-1, seis dígitos, período de 30 segundos e janela de tolerância de um passo, compatível com RFC 6238 e aplicativos autenticadores padrão. O QR Code expõe URI `otpauth://totp/` e é renderizado no perfil de segurança.
+- A ativação só ocorre depois de senha atual, geração de segredo individual e confirmação de um código válido. A configuração pendente expira em 10 minutos.
+- O segredo é armazenado apenas cifrado com Fernet em `AccountSecuritySettings.totp_secret_encrypted`. Use `TOTP_ENCRYPTION_KEY`, distinta de `SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEY` e `TOKEN_ENCRYPTION_KEY`. Não perca nem troque esta chave sem plano de rotação: sem ela, os segredos TOTP existentes não podem ser descriptografados e a verificação falha fechada.
+- O último contador TOTP aceito é persistido com transação e `select_for_update`; o mesmo passo temporal não pode ser reutilizado para autenticar novamente. Códigos são verificados no servidor, nunca registrados em log/evento.
+
+Gere uma chave Fernet com `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` e configure-a no `.env`/ambiente do deploy antes de habilitar TOTP.
+
+### 20.2 Dispositivos confiáveis
+
+`TrustedDevice` registra usuário, tipo (navegador/desktop), nome, datas de uso/expiração e revogação. No navegador, o cookie `affilimetrics_trusted_device` contém token aleatório `HttpOnly`, `SameSite=Lax` e `Secure` em HTTPS; o banco recebe somente o SHA-256 do token. O prazo padrão é 30 dias. O usuário pode revogar qualquer dispositivo próprio na rota `/perfil/seguranca/`.
+
+O aplicativo desktop solicita TOTP quando a conta está protegida e a instalação ainda não possui token. O token Bearer assinado é guardado pelo `keyring` e vinculado a um `TrustedDevice` `DESKTOP`; o banco guarda o hash do token e a API verifica estado, proprietário, expiração, revogação e versão de segurança a cada requisição. Revogar no perfil invalida o token imediatamente no servidor.
+
+### 20.3 Proteção contra brute force e recuperação
+
+- `LoginThrottle` armazena o digest HMAC do identificador/usuário, número de falhas e horário do bloqueio no banco compartilhado. Não depende de memória local do worker; cinco falhas consecutivas bloqueiam por dez minutos. A expiração reinicia o contador. Login web, desafio TOTP e API desktop usam o mesmo registro.
+- `AccountRecoveryToken` guarda somente SHA-256 do token aleatório, expira em 20 minutos e é de uso único. Reenvio é limitado a um por 60 segundos. `SecurityEvent` guarda apenas tipo e data, sem senha, TOTP, token bruto ou identificador submetido no formulário.
+- Recuperação por e-mail remove apenas o bloqueio; não autentica, não troca senha e não ignora TOTP. O próximo login continua exigindo senha e segundo fator aplicável. Respostas do formulário não revelam se uma conta existe.
+- Em desenvolvimento, o backend de e-mail padrão é o console. Em produção, configure SMTP por `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`/`EMAIL_USE_SSL` e `DEFAULT_FROM_EMAIL`. Nunca coloque credenciais SMTP no repositório.
+
+### 20.4 Rotas e testes
+
+- `/login/segundo-fator/`: desafio TOTP da sessão pendente.
+- `/login/recuperar/` e `/login/recuperar/<uidb64>/<token>/`: solicitar e confirmar liberação do bloqueio.
+- `/perfil/seguranca/`: ativar/desativar TOTP, listar e revogar dispositivos, consultar histórico.
+- `/api/desktop/login/`: exige `totp_code` quando TOTP está ativo; a API sinaliza o desafio com `codigo=two_factor_required`.
+- Testes: `core.test_security` e `core.test_desktop_api`; execução completa via `run_tests.cmd all`. Ver `docs/TESTES.md`.
+
+**Commit obrigatório após revisão e testes:** `feat(security): adicionar TOTP e proteção contra brute force`. Não considerar a Issue 02 concluída até `python manage.py check`, `python manage.py makemigrations --check --dry-run`, migrations em banco de teste e a matriz de testes desta issue passarem.

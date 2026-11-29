@@ -22,6 +22,16 @@ from .models import (Produto, Execucao, Oferta, LogExecucao, ConfiguracaoCanal,
 from .forms import CadastroForm, PerfilForm, ExclusaoContaForm
 from .test_runner import TEST_SUITES, executar_suite_isolada
 from .account_deletion import excluir_conta_e_dados_relacionados
+from .security import (
+    TRUSTED_DEVICE_COOKIE,
+    clear_login_failures,
+    login_is_locked,
+    record_login_failure,
+    record_security_event,
+    send_unlock_recovery_email,
+    totp_is_enabled,
+    trusted_device_for_token,
+)
 from .services import criar_oferta, enviar_oferta, obter_produto_chefe_usuario
 from .template_service import garantir_templates_nativos, keywords_sem_template, garantir_registros_keywords, atualizar_produtos_quentes, normalizar_chave
 from .marketing import desconto
@@ -191,18 +201,52 @@ def login(request):
     if request.method == "POST":
         login_identifier = (request.POST.get("username") or "").strip()
         password = request.POST.get("password") or ""
-        # Compatibilidade com contas antigas cujo username/e-mail foi salvo
-        # com maiúsculas ou cujo username não coincide exatamente com o e-mail.
+        # Mantém compatibilidade com contas antigas cujo username/e-mail tinha maiúsculas
+        # ou cujo username não coincide exatamente com o e-mail.
         account = User.objects.filter(email__iexact=login_identifier).order_by("pk").first()
         if account is None:
             account = User.objects.filter(username__iexact=login_identifier).order_by("pk").first()
+
+        locked, _ = login_is_locked(account, login_identifier)
+        if locked:
+            messages.error(
+                request,
+                "Acesso temporariamente bloqueado após tentativas incorretas. Caso o envio de e-mail esteja configurado, consulte as instruções no endereço cadastrado; o bloqueio termina em 10 minutos.",
+            )
+            return render(request, "core/login.html")
+
         username = account.username if account is not None else login_identifier.lower()
         user = authenticate(request, username=username, password=password)
-        if user is not None:
+        if user is not None and user.is_active:
+            if totp_is_enabled(user):
+                device = trusted_device_for_token(
+                    user,
+                    request.COOKIES.get(TRUSTED_DEVICE_COOKIE, ""),
+                    device_type="BROWSER",
+                )
+                if device is None:
+                    destination = request.POST.get("next") or request.GET.get("next") or "/home/"
+                    if not url_has_allowed_host_and_scheme(
+                        destination,
+                        allowed_hosts={request.get_host()},
+                        require_https=request.is_secure(),
+                    ):
+                        destination = "/home/"
+                    request.session.cycle_key()
+                    request.session["pending_2fa_user_id"] = user.pk
+                    request.session["pending_2fa_next"] = destination
+                    request.session["pending_2fa_remember_me"] = bool(request.POST.get("remember_me"))
+                    request.session["pending_2fa_created_at"] = timezone.now().timestamp()
+                    request.session.set_expiry(300)
+                    return redirect("login_two_factor")
+                device.last_used_at = timezone.now()
+                device.save(update_fields=["last_used_at"])
+
             auth_login(request, user)
-            # "Lembrar de mim" prolonga somente a sessão; senha nunca é salva
-            # em cookie, localStorage ou outro armazenamento do navegador.
+            # "Lembrar de mim" prolonga somente a sessão; a senha não é persistida.
             request.session.set_expiry(60 * 60 * 24 * 14 if request.POST.get("remember_me") else 0)
+            clear_login_failures(user, login_identifier)
+            record_security_event(user, "LOGIN_SUCCEEDED")
             destination = request.POST.get("next") or request.GET.get("next") or "/home/"
             if not url_has_allowed_host_and_scheme(
                 destination,
@@ -211,7 +255,16 @@ def login(request):
             ):
                 destination = "/home/"
             return redirect(destination)
-        messages.error(request, "E-mail ou senha inválidos.")
+
+        just_locked, _ = record_login_failure(account, login_identifier)
+        if just_locked and account is not None:
+            send_unlock_recovery_email(account, request)
+            messages.error(
+                request,
+                "Acesso bloqueado por 10 minutos após cinco tentativas incorretas. Se o envio de e-mail estiver configurado, as instruções serão encaminhadas ao endereço cadastrado.",
+            )
+        else:
+            messages.error(request, "E-mail ou senha inválidos.")
     return render(request, "core/login.html")
 
 

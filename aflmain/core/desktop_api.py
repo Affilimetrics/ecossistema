@@ -1,10 +1,12 @@
 """API autenticada para o aplicativo desktop Skallora.
 
 A API usa tokens assinados com prazo de validade e vinculados ao hash de sessão
-Django do usuário. Não armazena senhas nem exige uma tabela adicional.
+Django do usuário. Contas com TOTP ativo também vinculam o token a um registro
+persistente de dispositivo confiável, permitindo revogação imediata no servidor.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from decimal import Decimal, InvalidOperation
 from functools import wraps
@@ -20,7 +22,18 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
 
-from .models import Afiliado, AlertaSistema, Execucao, HistoricoPreco, LogExecucao, Oferta, Produto
+from .models import Afiliado, AlertaSistema, Execucao, HistoricoPreco, LogExecucao, Oferta, Produto, TrustedDevice
+from .security import (
+    clear_login_failures,
+    consume_totp_code,
+    create_trusted_device,
+    login_is_locked,
+    record_login_failure,
+    record_security_event,
+    security_version_for_user,
+    send_unlock_recovery_email,
+    totp_is_enabled,
+)
 
 TOKEN_SALT = "skallora.desktop.api.v1"
 TOKEN_MAX_AGE = getattr(settings, "DESKTOP_API_TOKEN_MAX_AGE", 60 * 60 * 24 * 30)
@@ -40,10 +53,12 @@ def _error(message, status=400, **extra):
     return JsonResponse({"sucesso": False, "erro": message, **extra}, status=status)
 
 
-def _token_for(user):
+def _token_for(user, device_id=None):
     payload = {
         "uid": user.pk,
         "auth": user.get_session_auth_hash(),
+        "security_version": security_version_for_user(user),
+        "device_id": device_id,
         "v": 1,
     }
     signing_key = getattr(settings, "DESKTOP_API_SIGNING_KEY", "") or settings.SECRET_KEY
@@ -69,6 +84,30 @@ def _user_from_token(request):
     current_hash = user.get_session_auth_hash()
     if not constant_time_compare(str(payload.get("auth", "")), current_hash):
         return None
+    if payload.get("security_version") != security_version_for_user(user):
+        return None
+
+    device_id = payload.get("device_id")
+    if totp_is_enabled(user):
+        if not device_id:
+            return None
+    if device_id:
+        token_hash = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+        device = TrustedDevice.objects.filter(
+            pk=device_id,
+            owner=user,
+            device_type="DESKTOP",
+            token_hash=token_hash,
+            revoked_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        ).first()
+        if device is None:
+            return None
+        # Atualiza last_used_at com limite de frequência para não gravar a cada request.
+        now = timezone.now()
+        if device.last_used_at is None or (now - device.last_used_at).total_seconds() >= 300:
+            device.last_used_at = now
+            device.save(update_fields=["last_used_at"])
     return user
 
 
@@ -132,12 +171,55 @@ def desktop_login(request):
     password = str(data.get("password", ""))
     if not username or not password:
         return _error("Informe usuário e senha.")
-    user = authenticate(request=request, username=username, password=password)
+
+    User = get_user_model()
+    account = User.objects.filter(email__iexact=username).order_by("pk").first()
+    if account is None:
+        account = User.objects.filter(username__iexact=username).order_by("pk").first()
+    locked, _ = login_is_locked(account, username)
+    if locked:
+        return _error("Acesso temporariamente bloqueado. Solicite a liberação por e-mail.", 429, codigo="login_locked")
+
+    login_name = account.get_username() if account is not None else username.casefold()
+    user = authenticate(request=request, username=login_name, password=password)
     if not user or not user.is_active:
-        return _error("Usuário ou senha inválidos.", 401)
+        just_locked, _ = record_login_failure(account, username)
+        if just_locked and account is not None:
+            send_unlock_recovery_email(account, request)
+        if just_locked:
+            return _error("Acesso bloqueado por 10 minutos após cinco tentativas incorretas.", 429, codigo="login_locked")
+        return _error("Usuário ou senha inválidos.", 401, codigo="invalid_credentials")
+
+    desktop_device = None
+    if totp_is_enabled(user):
+        totp_code = str(data.get("totp_code", "")).strip()
+        if not totp_code:
+            return _error("Informe o código do aplicativo autenticador.", 401, codigo="two_factor_required")
+        counter = consume_totp_code(user, totp_code)
+        if counter is None:
+            record_security_event(user, "TOTP_FAILED")
+            just_locked, _ = record_login_failure(user, username)
+            if just_locked:
+                send_unlock_recovery_email(user, request)
+                return _error("Acesso bloqueado por 10 minutos. Se o envio de e-mail estiver configurado, consulte as instruções no endereço cadastrado.", 429, codigo="login_locked")
+            return _error("Código inválido, expirado ou já utilizado.", 401, codigo="two_factor_invalid")
+        desktop_device, _unused_random = create_trusted_device(
+            user,
+            device_type="DESKTOP",
+            label="Skallora Desktop",
+            user_agent=request.headers.get("User-Agent", ""),
+            lifetime_days=max(1, (TOKEN_MAX_AGE + 86399) // 86400),
+        )
+
+    clear_login_failures(user, username)
+    record_security_event(user, "LOGIN_SUCCEEDED")
+    token = _token_for(user, desktop_device.pk if desktop_device else None)
+    if desktop_device is not None:
+        desktop_device.token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        desktop_device.save(update_fields=["token_hash"])
     return JsonResponse({
         "sucesso": True,
-        "token": _token_for(user),
+        "token": token,
         "expires_in": TOKEN_MAX_AGE,
         "usuario": {"id": user.pk, "username": user.get_username(), "nome": user.get_full_name() or user.get_username()},
     })

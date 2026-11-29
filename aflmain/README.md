@@ -1,5 +1,19 @@
 # Afillimetrics — Ecossistema de Automação para Afiliados
 
+## Atualização 26/11/2026 — Issue 02: segundo fator e proteção de login
+
+- A autenticação central agora oferece TOTP RFC 6238 (SHA-1, seis dígitos, 30 segundos), QR Code padrão e ativação somente após confirmação do código. A configuração fica em **Perfil → Segurança da conta** (`/perfil/seguranca/`).
+- Segredos TOTP são cifrados com Fernet e chave exclusiva `TOTP_ENCRYPTION_KEY`; o banco nunca recebe o segredo em texto puro. Gere a chave com `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` e mantenha-a estável e fora do Git.
+- Primeiro login em navegador/dispositivo não confiável pede o TOTP. Navegadores confiáveis usam cookie `HttpOnly` por 30 dias; desktop usa token vinculado a `TrustedDevice`, que pode ser revogado no perfil.
+- Cinco falhas de senha ou TOTP bloqueiam a conta por 10 minutos em registro no banco compartilhado. O link de recuperação por e-mail expira em 20 minutos, é de uso único e remove somente o bloqueio; não substitui senha nem TOTP.
+- Em desenvolvimento, os e-mails de recuperação são exibidos no console. Configure SMTP em produção com `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`/`EMAIL_USE_SSL` e `DEFAULT_FROM_EMAIL`.
+- A migration `core/migrations/0011_totp_devices_and_login_protection.py` cria os registros de segurança sem substituir nem apagar dados de usuário. Atualize dependências e execute `python manage.py migrate`.
+- Testes isolados: `run_tests.cmd core.test_security` e `run_tests.cmd core.test_desktop_api`. A matriz está em `docs/TESTES.md`.
+
+**Commit obrigatório após revisar código, configuração e testes:** `feat(security): adicionar TOTP e proteção contra brute force`. Não marque a Issue 02 como concluída até executar os critérios da matriz e as verificações de migrations.
+
+---
+
 ## Atualização 25/11/2026 — integração CPA Manager + ROI Manager
 
 Documento consolidado da arquitetura e manutenção das ferramentas avançadas: `docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md`.

@@ -1,0 +1,725 @@
+# AffiliMetrics --- Roadmap de Issues e Commits
+
+> **Base:** planilha `Analise_de_Requisitos_AffiliMetrics (2).xlsx`
+> (abas: Visão Geral & Métricas, Requisitos Funcionais, Requisitos Não
+> Funcionais, Stakeholders e Regra de negocio).
+>
+> **Objetivo:** transformar os requisitos da especificação em trabalho
+> executável, agrupado por dependência e entregue em commits pequenos,
+> rastreáveis e testáveis.
+>
+> **Convenção:** `P0` = bloqueador/fundação; `P1` = alta prioridade
+> funcional; `P2` = evolução; `P3` = acabamento/produção. A prioridade é
+> uma proposta de planejamento, não uma classificação presente na
+> planilha, exceto onde ela própria marca RF como "Importante".
+
+------------------------------------------------------------------------
+
+## 0. Regras para execução do roadmap
+
+1.  Cada issue deve ser implementada em branch própria ou em uma
+    sequência curta de branches.
+2.  Cada commit deve resolver um conjunto coeso de requisitos; não
+    misturar refatorações sem relação.
+3.  Não marcar uma issue como concluída apenas porque a tela existe:
+    exigir testes, migrações verificadas e critérios de aceite.
+4.  Preservar os módulos já existentes (Magalu, Mercado Livre, TPB, LTV,
+    CPA e ROI), autenticação central e isolamento de dados por usuário.
+5.  Não duplicar fontes de verdade. Métricas compartilhadas devem ser
+    calculadas por serviços centrais e consumidas pelos módulos.
+6.  Integrações externas só podem afirmar sucesso quando a
+    API/plataforma confirmar a operação.
+7.  Manter uma matriz de rastreabilidade
+    `requisito → issue → commit → teste`.
+8.  Os prazos abaixo são uma ordem de execução, não estimativas de
+    duração. A planilha não fornece esforço, equipe ou datas.
+
+### Legenda de status sugerida
+
+-   `[ ]` Pendente
+-   `[-]` Em andamento
+-   `[x]` Concluído e validado
+-   `[?]` Bloqueado por decisão externa ou esclarecimento
+
+------------------------------------------------------------------------
+
+# Etapa I --- Fundação de identidade, segurança e preferências
+
+## Issue 01 --- Cadastro, autenticação, perfil e ciclo de vida da conta
+
+**Prioridade:** P0\
+**Commit:** `feat(auth): completar cadastro, autenticação e perfil`\
+**Dependências:** arquitetura atual de usuários e autenticação.\
+**Requisitos:** RF001, RF002, RF003; RNF004, RNF005.
+
+### Escopo
+
+-   [ ] Cadastro com nome, e-mail, senha, data de nascimento, telefone,
+    país, estado e cidade.
+-   [ ] Garantir unicidade do e-mail.
+-   [ ] Permitir alteração de nome, foto, e-mail, senha, telefone, metas
+    e preferências na tela Perfil.
+-   [ ] Implementar exclusão de conta com confirmação e política
+    explícita para dados relacionados.
+-   [ ] Configurar armazenamento de senha com bcrypt, conforme RNF004.
+-   [ ] Validar senha com mínimo de 8 caracteres, pelo menos um número e
+    um caractere especial, conforme RNF005.
+-   [ ] Manter uma única autenticação para todos os módulos integrados.
+-   [ ] Implementar "lembrar credenciais" sem armazenar senha em texto
+    puro.
+
+### Critérios de aceite
+
+-   [ ] Campos obrigatórios são validados no servidor.
+-   [ ] E-mail duplicado é rejeitado.
+-   [ ] Senhas nunca são armazenadas em texto puro.
+-   [ ] Usuário só altera os próprios dados.
+-   [ ] Exclusão de conta não deixa acesso residual aos módulos.
+-   [ ] Fluxos existentes dos módulos Magalu, Mercado Livre, TPB, LTV,
+    CPA e ROI continuam autenticando corretamente.
+
+### Testes obrigatórios
+
+-   Cadastro válido/inválido, e-mail duplicado, política de senha,
+    atualização de perfil, exclusão e isolamento entre usuários.
+
+------------------------------------------------------------------------
+
+## Issue 02 --- Segundo fator TOTP, dispositivos confiáveis e proteção contra tentativas
+
+**Prioridade:** P0\
+**Status:** `[-]` Implementação adicionada; validação automatizada e operacional pendente.\
+**Commit:**
+`feat(security): adicionar TOTP e proteção contra brute force`\
+**Dependências:** Issue 01.\
+**Requisitos:** RF002; RNF003, RNF006.
+
+### Escopo
+
+-   [x] Implementar TOTP conforme RFC 6238.
+-   [x] Gerar segredo individual e QR Code compatível com aplicativos
+    autenticadores padrão.
+-   [x] Exigir confirmação de um código válido para ativar 2FA.
+-   [x] Solicitar código adicional no primeiro login em uma
+    máquina/dispositivo, conforme RF002.
+-   [x] Implementar cadastro, revogação e expiração de dispositivos
+    confiáveis.
+-   [x] Bloquear login por 10 minutos após 5 tentativas incorretas,
+    conforme RNF006.
+-   [x] Implementar liberação/recuperação via e-mail, com token de uso
+    único e expiração.
+-   [x] Registrar eventos de segurança sem armazenar senhas ou códigos
+    TOTP.
+
+### Registro desta execução (26/11/2026)
+
+- Implementação adicionada em `core/security.py`, `core/security_views.py`, `core/desktop_api.py` e no cliente `desktop_app/`.
+- Migration criada: `core/migrations/0011_totp_devices_and_login_protection.py`.
+- 17 testes específicos adicionados em `core/test_security.py`; a suíte `core.test_desktop_api` existente também permanece incluída na execução de regressão.
+- Documentação atualizada: `README.md`, `docs/BIBLIA_RECONSTRUCAO.md`, `docs/TESTES.md` e documentação desktop.
+- `TOTP_ENCRYPTION_KEY` e variáveis SMTP foram adicionadas ao `.env.example` e ao ambiente Render.
+- **Verificações executadas:** compilação sintática dos arquivos Python alterados; vetor RFC 6238 (código esperado `287082`); rejeição local de replay/expiração; ida e volta Fernet; geração de QR PNG; sintaxe de `render.yaml`.
+- **Commit Git não criado neste pacote:** o ZIP de entrada não contém metadados `.git`. Ao integrar no repositório original, revisar/validar e criar o commit com a mensagem indicada no cabeçalho da Issue 02.
+- **Pendente:** executar os testes Django, `manage.py check`, `makemigrations --check --dry-run` e validar a migration em banco descartável. O ambiente desta execução não possui Django, `python-decouple`, `dj-database-url` ou `bcrypt`; a instalação falhou por indisponibilidade de rede/DNS. Os critérios abaixo permanecem sem marcação até haver evidência de execução.
+
+### Critérios de aceite
+
+-   [ ] Segredo TOTP é protegido em repouso.
+-   [ ] Códigos expirados ou reutilizados são rejeitados de acordo com a
+    política definida.
+-   [ ] Bloqueio é compartilhado entre workers/instâncias, não apenas
+    mantido em memória local.
+-   [ ] Recuperação não permite contornar a autenticação sem
+    verificação.
+-   [ ] Dispositivo confiável pode ser revogado pelo usuário.
+
+### Testes obrigatórios
+
+Os casos foram adicionados, mas não devem ser marcados como aprovados antes da execução no ambiente com as dependências do projeto instaladas.
+
+-   Vetores de teste TOTP, QR Code, primeiro acesso, dispositivo
+    confiável, bloqueio após cinco tentativas, expiração e recuperação.
+
+------------------------------------------------------------------------
+
+## Issue 03 --- Metas, preferências e onboarding do usuário
+
+**Prioridade:** P1\
+**Commit:** `feat(profile): adicionar metas, preferências e onboarding`\
+**Dependências:** Issue 01.\
+**Requisitos:** RF010, RF011; apoio a RF019.
+
+### Escopo
+
+-   [ ] Exibir formulário após cadastro com investimento mensal, retorno
+    esperado mensal, plataformas de divulgação e nicho.
+-   [ ] Persistir preferências em estrutura central vinculada ao
+    usuário.
+-   [ ] Permitir edição posterior no Perfil.
+-   [ ] Após definição inicial, exibir modal perguntando se o usuário já
+    tem experiência no mercado.
+-   [ ] Direcionar o usuário ao tutorial em vídeo correspondente.
+-   [ ] Disponibilizar estado de onboarding concluído para evitar
+    repetição indevida.
+
+### Critérios de aceite
+
+-   [ ] Preferências são persistidas e isoladas por usuário.
+-   [ ] Modal é exibido no momento definido e não reaparece sem motivo.
+-   [ ] Tutoriais são configuráveis e seus destinos podem ser
+    atualizados sem alterar código.
+-   [ ] Preferências ficam disponíveis ao motor de recomendação.
+
+------------------------------------------------------------------------
+
+# Etapa II --- Dados confiáveis, integrações e métricas
+
+## Issue 04 --- Modelo canônico de dados e rastreabilidade de origem
+
+**Prioridade:** P0\
+**Commit:**
+`refactor(data): estabelecer modelo canônico e proveniência`\
+**Dependências:** Issue 01; auditoria dos modelos atuais.\
+**Requisitos:** RF005, RF006, RF007, RF009, RF012, RF013 e requisito
+provisório RFXXX.
+
+### Escopo
+
+-   [ ] Mapear os modelos existentes de produtos, links, cliques,
+    visitantes, vendas, conversões, comissões, despesas e investimentos.
+-   [ ] Definir origem/plataforma para cada registro.
+-   [ ] Definir identificadores externos e chaves de deduplicação por
+    origem.
+-   [ ] Definir relacionamentos entre produto, link, clique, conversão,
+    venda e comissão quando a fonte fornecer identificadores
+    suficientes.
+-   [ ] Garantir escopo por usuário em consultas e operações.
+-   [ ] Definir estados de qualidade do dado: importado, confirmado,
+    pendente, inválido ou duplicado, conforme aplicável.
+-   [ ] Criar serviços de consulta compartilhados sem apagar a
+    responsabilidade dos módulos de origem.
+-   [ ] Documentar a política de retenção e correção de registros
+    importados.
+
+### Critérios de aceite
+
+-   [ ] Uma mesma operação externa não é contabilizada duas vezes por
+    reimportação.
+-   [ ] Dados sem vínculo comprovável não são associados por suposição.
+-   [ ] Dashboard e módulos usam a mesma definição de cada entidade.
+-   [ ] Migrações preservam os dados existentes.
+-   [ ] Testes demonstram isolamento entre usuários e plataformas.
+
+### Observação
+
+Não somar automaticamente comissão do ROI, venda importada do
+marketplace e aquisição do LTV como se fossem eventos independentes.
+Primeiro estabelecer identidade e proveniência para evitar dupla
+contagem.
+
+------------------------------------------------------------------------
+
+## Issue 05 --- Central de conexões, importação histórica e sincronização de marketplaces
+
+**Prioridade:** P1\
+**Commit:** `feat(integrations): centralizar conexões e sincronizações`\
+**Dependências:** Issues 01 e 04.\
+**Requisitos:** RF012, RF017.
+
+### Escopo
+
+-   [ ] Centralizar cadastro, validação, atualização e revogação de
+    credenciais de marketplaces.
+-   [ ] Disponibilizar fluxo de importação de dados históricos por
+    plataforma.
+-   [ ] Criar tutorial específico para cada loja/plataforma.
+-   [ ] Registrar histórico de sincronizações, duração, itens
+    processados e erros.
+-   [ ] Implementar idempotência e retomada segura de importações.
+-   [ ] Tratar limites de API, paginação, timeout e indisponibilidade.
+-   [ ] Para afiliação imediata, implementar somente os fluxos
+    oficialmente suportados pela plataforma.
+-   [ ] Exibir estados distintos: produto encontrado, elegível,
+    solicitação enviada, link gerado e link validado.
+
+### Critérios de aceite
+
+-   [ ] Credenciais são protegidas e nunca exibidas integralmente.
+-   [ ] Falha externa não apaga o último conjunto válido de dados.
+-   [ ] Reexecução da mesma importação não duplica registros.
+-   [ ] A interface não apresenta link comum como link afiliado.
+-   [ ] Cada integração informa claramente capacidades e limitações
+    reais.
+
+### Bloqueios/decisões
+
+-   [ ] Inventariar APIs e permissões disponíveis para cada marketplace.
+-   [ ] Confirmar quais plataformas permitem geração de link afiliado
+    por API.
+-   [ ] Definir formatos de importação histórica aceitos.
+
+------------------------------------------------------------------------
+
+## Issue 06 --- Serviço central de métricas, fórmulas e semântica financeira
+
+**Prioridade:** P0\
+**Commit:**
+`feat(analytics): centralizar métricas e fórmulas financeiras`\
+**Dependências:** Issues 04 e 05.\
+**Requisitos:** RF005, RF006, RF008, RF009, RF013; regras de negócio de
+fórmulas.
+
+### Escopo
+
+-   [ ] Implementar taxa de checkout: `checkouts / cliques * 100`.
+-   [ ] Implementar taxa de conversão: `conversões / visitantes * 100`.
+-   [ ] Implementar ROI conforme especificação:
+    `lucro líquido / investimento * 100`.
+-   [ ] Definir comportamento para denominador zero e ausência de dados.
+-   [ ] Implementar CPC, CPA, LTV, CTR, ticket médio e taxa de reembolso
+    quando existirem dados de origem suficientes.
+-   [ ] Definir semântica de faturamento bruto, custos, investimento,
+    comissão, reembolso e lucro líquido.
+-   [ ] Implementar agregações por período, produto, marketplace e
+    nicho.
+-   [ ] Padronizar precisão decimal, arredondamento, moeda e fuso
+    horário.
+-   [ ] Criar testes de fórmula com casos de borda.
+-   [ ] Expor serviços de métricas reutilizáveis para dashboard,
+    Produtos, Avançado, relatórios e alertas.
+
+### Critérios de aceite
+
+-   [ ] Uma métrica apresenta o mesmo resultado em todas as telas para
+    os mesmos filtros.
+-   [ ] Fórmulas têm documentação e testes automatizados.
+-   [ ] Valores sem dados suficientes são identificados, não inventados.
+-   [ ] Consultas pesadas usam agregações no banco e índices
+    apropriados.
+
+### Decisão obrigatória
+
+-   [ ] Aprovar a composição de lucro líquido. A planilha define a
+    fórmula do ROI usando lucro líquido e investimento, mas não detalha
+    todos os componentes do lucro líquido.
+
+------------------------------------------------------------------------
+
+# Etapa III --- Visão panorâmica e funcionalidades de negócio
+
+## Issue 07 --- Dashboard panorâmica, filtros globais e termômetro financeiro
+
+**Prioridade:** P1\
+**Commit:**
+`feat(dashboard): consolidar visão panorâmica e filtros globais`\
+**Dependências:** Issues 03, 04 e 06.\
+**Requisitos:** RF004, RF005, RF006, RF007, RF008, RF009; RNF008,
+RNF009.
+
+### Escopo
+
+-   [ ] Exibir gráfico comparativo de vendas e cliques.
+-   [ ] Permitir filtro por período/data, plataforma e nicho.
+-   [ ] Aplicar filtros de forma coerente em todos os componentes
+    pertinentes da página.
+-   [ ] Exibir produto mais rentável pelo maior lucro líquido total no
+    período selecionado.
+-   [ ] Exibir nome, imagem, preço, marketplace e taxa de conversão do
+    produto mais rentável.
+-   [ ] Exibir faturamento bruto, quantidade de produtos vendidos, lucro
+    líquido, links ativos e taxa de conversão.
+-   [ ] Implementar termômetro com marcas de custo e meta e exibição do
+    lucro.
+-   [ ] Aplicar as cores do termômetro conforme RNF009: vermelho,
+    amarelo e verde para as faixas descritas.
+-   [ ] Garantir que Magalu e Mercado Livre componham os indicadores
+    comuns quando houver dados válidos.
+-   [ ] Não misturar métricas de anúncio, comissão e venda sem regra de
+    atribuição definida.
+
+### Critérios de aceite
+
+-   [ ] Filtros alteram todos os componentes aplicáveis.
+-   [ ] O produto mais rentável respeita a regra de maior lucro líquido
+    total.
+-   [ ] O gráfico diferencia ausência de dados de valor zero.
+-   [ ] O tempo de resposta de filtros atende ao alvo de 2 segundos em
+    cenário de carga definido.
+-   [ ] Dashboard não realiza consultas redundantes para cada card.
+
+------------------------------------------------------------------------
+
+## Issue 08 --- Motor de alertas e central de notificações
+
+**Prioridade:** P1\
+**Commit:**
+`feat(notifications): criar alertas financeiros e de integração`\
+**Dependências:** Issues 03, 05 e 06.\
+**Requisitos:** RF004, RF014, RF015, RF016.
+
+### Escopo
+
+-   [ ] Criar notificação para erro de conexão com plataforma externa.
+-   [ ] Detectar transição de situação lucrativa para situação em que
+    investimento supera retorno, conforme RF014.
+-   [ ] Detectar alcance da meta mensal definida pelo usuário.
+-   [ ] Exibir notificações na Visão Panorâmica.
+-   [ ] Persistir notificações e estados de leitura.
+-   [ ] Registrar histórico de alertas e transições que os originaram.
+-   [ ] Enviar por e-mail os alertas de prejuízo, respeitando o limite
+    de um e-mail a cada sete dias corridos, conforme RF016.
+-   [ ] Desacoplar registro da notificação do envio de e-mail.
+-   [ ] Evitar disparos repetidos para a mesma ocorrência.
+
+### Critérios de aceite
+
+-   [ ] Alerta é criado uma única vez por transição/ocorrência definida.
+-   [ ] Falha no provedor de e-mail não apaga a notificação.
+-   [ ] Limite de e-mail é aplicado de forma concorrente e persistente.
+-   [ ] Usuário só acessa suas notificações.
+
+### Esclarecimento necessário
+
+A planilha limita explicitamente o e-mail a alertas de prejuízo. Não
+ampliar automaticamente esse envio para alerta de meta ou falha de
+conexão sem aprovação.
+
+------------------------------------------------------------------------
+
+## Issue 09 --- Tela Avançado, catálogo de métricas e ajuda contextual
+
+**Prioridade:** P1\
+**Commit:**
+`feat(advanced): padronizar métricas e explicações contextuais`\
+**Dependências:** Issue 06.\
+**Requisitos:** RF013; regra de negócio sobre ajuda em termos técnicos;
+RNF002.
+
+### Escopo
+
+-   [ ] Exibir ROI, taxa de checkout, taxa de conversão, valor
+    investido, produtos vendidos, lucro líquido, faturamento bruto,
+    links ativos, CPC, CPA, cliques totais e taxa de reembolso.
+-   [ ] Exibir nome completo das siglas.
+-   [ ] Exibir explicação breve para cada indicador/termo técnico.
+-   [ ] Criar componente reutilizável de ajuda contextual (ícone `?` ou
+    `i`).
+-   [ ] Garantir linguagem simplificada em todas as telas.
+-   [ ] Identificar métricas indisponíveis por ausência de
+    integração/dados.
+
+### Critérios de aceite
+
+-   [ ] Todo termo técnico exposto possui explicação contextual.
+-   [ ] Os valores vêm do serviço central de métricas.
+-   [ ] Siglas e descrições são consistentes em todos os módulos.
+
+------------------------------------------------------------------------
+
+## Issue 10 --- Relatórios PDF configuráveis
+
+**Prioridade:** P2\
+**Commit:**
+`feat(reports): gerar relatórios PDF por métricas e período`\
+**Dependências:** Issues 06 e 09.\
+**Requisitos:** RF018; RNF017.
+
+### Escopo
+
+-   [ ] Permitir seleção individual das métricas da tela Avançado.
+-   [ ] Permitir recorte diário, semanal, mensal e anual.
+-   [ ] Gerar PDF com usuário, período, filtros e métricas selecionadas.
+-   [ ] Incluir descrições e fórmulas necessárias para interpretação.
+-   [ ] Proteger acesso ao arquivo gerado.
+-   [ ] Processar geração pesada em background quando necessário.
+-   [ ] Registrar falhas e permitir nova tentativa.
+
+### Critérios de aceite
+
+-   [ ] PDF corresponde aos filtros e métricas escolhidos.
+-   [ ] Valores coincidem com a tela Avançado para o mesmo recorte.
+-   [ ] Arquivo só pode ser baixado pelo usuário autorizado.
+-   [ ] Geração e disponibilização ocorrem em até 30 segundos no cenário
+    de teste definido.
+
+------------------------------------------------------------------------
+
+## Issue 11 --- Produtos, afiliação e recomendações personalizadas
+
+**Prioridade:** P2\
+**Commit:**
+`feat(products): completar catálogo e recomendações personalizadas`\
+**Dependências:** Issues 03, 04, 05 e 06.\
+**Requisitos:** RF006, RF017, RF019 e RFXXX.
+
+### Escopo
+
+-   [ ] Exibir produtos com imagem, descrição, preço, lucro com venda,
+    marketplace e vendas quando esses dados existirem.
+-   [ ] Permitir afiliação pela tela Produtos somente quando a
+    plataforma oferecer fluxo oficial.
+-   [ ] Personalizar recomendações com nicho, plataformas preferidas,
+    metas e investimento.
+-   [ ] Considerar histórico e produtos já afiliados.
+-   [ ] Excluir da recomendação produtos aos quais o usuário já está
+    afiliado.
+-   [ ] Exibir justificativa simples da recomendação.
+-   [ ] Distinguir lucro observado de lucro potencial estimado.
+-   [ ] Não fabricar vendas, taxas de conversão ou links afiliados
+    ausentes na fonte.
+
+### Critérios de aceite
+
+-   [ ] Recomendações são específicas do usuário.
+-   [ ] Produtos já afiliados são excluídos conforme a regra.
+-   [ ] Dados estimados são rotulados como estimativas.
+-   [ ] A afiliação só é confirmada após resposta válida da plataforma.
+-   [ ] Catálogo funciona com os marketplaces efetivamente conectados.
+
+------------------------------------------------------------------------
+
+# Etapa IV --- Requisitos transversais, produção e homologação
+
+## Issue 12 --- Qualidade de produção: desempenho, WebSocket, segurança, responsividade e disponibilidade
+
+**Prioridade:** P0 para segurança; P1 para desempenho e escalabilidade;
+entrega transversal\
+**Commit:**
+`chore(production): atender requisitos não funcionais e homologar`\
+**Dependências:** todas as issues anteriores, com execução de melhorias
+de segurança desde as primeiras etapas.\
+**Requisitos:** RNF001--RNF017 e requisito "Resposta do sistema" sem ID
+na planilha.
+
+### Escopo --- Interface e acessibilidade
+
+-   [ ] Identidade visual predominantemente azul e verde.
+-   [ ] Preferência global de tema claro/escuro em todas as telas.
+-   [ ] Linguagem acessível e explicação de termos técnicos.
+-   [ ] Responsividade para largura mínima de 280 px.
+-   [ ] Validar Chrome, Firefox, Edge, Opera e Safari nas duas últimas
+    versões principais.
+
+### Escopo --- Tempo real
+
+-   [ ] Implementar WebSocket para quantidade de vendas, cliques e
+    retorno bruto, conforme RNF010.
+-   [ ] Definir eventos e origem dos dados.
+-   [ ] Implementar autenticação/autorização do canal.
+-   [ ] Implementar reconexão e recuperação após desconexão.
+-   [ ] Evitar que o WebSocket exponha dados de outro usuário.
+
+### Escopo --- Segurança e transporte
+
+-   [ ] HTTPS obrigatório em produção.
+-   [ ] TLS mínimo 1.3 configurado no proxy/servidor.
+-   [ ] Redirecionamento HTTP para HTTPS.
+-   [ ] Cookies Secure, HttpOnly e política SameSite adequada.
+-   [ ] Proteção CSRF e revisão de permissões.
+-   [ ] Criptografia de credenciais de integrações.
+-   [ ] Revisão de logs para não registrar segredos ou dados pessoais
+    desnecessários.
+
+### Escopo --- Desempenho e escalabilidade
+
+-   [ ] Cadastro/login em até 3 segundos no ambiente de referência.
+-   [ ] Filtros em até 2 segundos.
+-   [ ] Toda página em até 3 segundos no cenário de referência.
+-   [ ] Revisar consultas N+1 e índices.
+-   [ ] Cache compartilhado onde houver consistência segura.
+-   [ ] Processamento assíncrono para importações, alertas e PDFs.
+-   [ ] Teste de carga para 1.000 usuários concorrentes.
+-   [ ] Medir latência, taxa de erro, CPU, memória e banco.
+
+### Escopo --- Disponibilidade e operação
+
+-   [ ] Monitorar disponibilidade mensal mínima de 98%, excluindo
+    manutenção programada.
+-   [ ] Health checks e monitoramento de erros.
+-   [ ] Logs estruturados e correlação de tarefas.
+-   [ ] Backups automatizados e teste de restauração.
+-   [ ] Procedimento de deploy e rollback.
+-   [ ] Documentar janelas de manutenção.
+
+### Critérios de aceite
+
+-   [ ] Cada RNF possui teste ou evidência operacional.
+-   [ ] Teste de carga documenta cenário, hardware, duração, throughput,
+    latência e erros.
+-   [ ] Métricas de tempo são aferidas em ambiente definido, não
+    presumidas.
+-   [ ] WebSocket respeita isolamento por usuário.
+-   [ ] Teste de restauração de backup foi executado.
+-   [ ] Compatibilidade e responsividade possuem evidências.
+
+------------------------------------------------------------------------
+
+# 3. Issues de decisão e esclarecimento (bloqueios de produto)
+
+Estas issues devem ser resolvidas antes de implementar as partes
+dependentes. Não são requisitos novos; registram lacunas e ambiguidades
+da planilha.
+
+## DEC-01 --- Confirmar identificadores e referências cruzadas dos requisitos
+
+**Prioridade:** P0\
+- \[ \] Definir o identificador oficial do requisito `RFXXX`. - \[ \] A
+planilha cita `RF03` e `RF08` como pendências de RF017; confirmar se a
+intenção é RF003 e RF008. - \[ \] A aba de resumo informa um total de
+requisitos não funcionais diferente da quantidade de entradas
+detalhadas; confirmar qual contagem deve prevalecer. - \[ \] A linha
+"Resposta do sistema" não possui identificador; confirmar se deve ser
+RNF011. - \[ \] Confirmar a numeração definitiva sem renumerar
+requisitos silenciosamente.
+
+## DEC-02 --- Definir semântica financeira e prevenção de dupla contagem
+
+**Prioridade:** P0\
+- \[ \] Definir composição de lucro líquido. - \[ \] Definir quais
+custos entram no investimento. - \[ \] Definir tratamento de comissão
+aprovada, pendente, cancelada e estornada. - \[ \] Definir quando venda
+e comissão representam a mesma transação. - \[ \] Definir regra de
+atribuição entre clique, visitante, checkout e conversão. - \[ \]
+Definir moeda e conversão cambial, caso haja fontes em moedas distintas.
+
+## DEC-03 --- Definir validação de maioridade e tratamento de CPF
+
+**Prioridade:** P0 antes de qualquer consulta a CPF\
+A regra de negócio da planilha determina consulta do CPF à base da
+Receita Federal para garantir maioridade, mas não especifica serviço,
+base legal, finalidade detalhada ou retenção.
+
+-   [ ] Identificar serviço oficial/legalmente autorizado para consulta.
+-   [ ] Validar base legal e finalidade com responsável apropriado.
+-   [ ] Definir quais dados são estritamente necessários.
+-   [ ] Definir retenção, criptografia, acesso e auditoria.
+-   [ ] Definir comportamento em indisponibilidade ou inconsistência.
+-   [ ] Não implementar scraping ou consulta não autorizada.
+
+## DEC-04 --- Definir suporte real de afiliação por marketplace
+
+**Prioridade:** P1\
+- \[ \] Listar marketplaces suportados. - \[ \] Documentar APIs e
+permissões necessárias. - \[ \] Identificar quais permitem gerar link
+afiliado via API. - \[ \] Definir alternativa quando o processo exigir
+ação no portal do marketplace. - \[ \] Definir como validar que um link
+possui tracking.
+
+## DEC-05 --- Definir cenários mensuráveis de desempenho e carga
+
+**Prioridade:** P1\
+- \[ \] Definir ambiente de referência. - \[ \] Definir tamanho do
+conjunto de dados. - \[ \] Definir proporção de usuários ativos e
+operações simultâneas. - \[ \] Definir percentis de latência (p50, p95,
+p99). - \[ \] Definir o que significa "sem degradação" para 1.000
+usuários. - \[ \] Definir medição dos 98% de disponibilidade e exclusão
+de manutenção.
+
+## DEC-06 --- Definir regras de notificações e recomendações
+
+**Prioridade:** P1\
+- \[ \] Confirmar se o limite de um e-mail a cada sete dias é global ou
+específico por usuário/tipo de alerta. - \[ \] Definir o que constitui
+uma nova ocorrência de prejuízo. - \[ \] Definir se alerta de meta pode
+ser repetido em cada mês. - \[ \] Definir pesos e critérios do algoritmo
+de recomendações. - \[ \] Definir origem confiável para vendas e
+popularidade de produtos.
+
+------------------------------------------------------------------------
+
+# 4. Ordem resumida dos commits
+
+    Ordem Issue   Commit                  Prioridade          Dependência principal
+  ------- ------- ----------------------- ------------------- -----------------------
+        1 #01     `feat(auth)`            P0                  Usuários atuais
+        2 #02     `feat(security)`        P0                  #01
+        3 #03     `feat(profile)`         P1                  #01
+        4 #04     `refactor(data)`        P0                  #01
+        5 #05     `feat(integrations)`    P1                  #01, #04
+        6 #06     `feat(analytics)`       P0                  #04, #05
+        7 #07     `feat(dashboard)`       P1                  #03, #04, #06
+        8 #08     `feat(notifications)`   P1                  #03, #05, #06
+        9 #09     `feat(advanced)`        P1                  #06
+       10 #10     `feat(reports)`         P2                  #06, #09
+       11 #11     `feat(products)`        P2                  #03--#06
+       12 #12     `chore(production)`     P0/P1 transversal   Todas
+
+> A numeração representa a ordem recomendada de integração. Itens de
+> segurança e observabilidade do #12 devem ser aplicados
+> incrementalmente desde o início; o commit final reúne a homologação e
+> o fechamento dos RNFs.
+
+------------------------------------------------------------------------
+
+# 5. Política de commits e Definition of Done
+
+Cada issue deve resultar em commits pequenos, com mensagens no padrão:
+
+``` text
+feat(auth): adicionar validação dos campos obrigatórios
+test(auth): cobrir cadastro e unicidade de e-mail
+docs(auth): documentar fluxo de cadastro
+```
+
+### Definition of Done --- obrigatório em toda issue
+
+-   [ ] Requisito da planilha citado na issue.
+-   [ ] Escopo e comportamento implementados.
+-   [ ] Testes unitários adicionados/atualizados.
+-   [ ] Testes de integração relevantes aprovados.
+-   [ ] Teste de isolamento multiusuário aprovado.
+-   [ ] Migrations revisadas e reversibilidade avaliada.
+-   [ ] `python manage.py check` aprovado.
+-   [ ] `python manage.py makemigrations --check --dry-run` aprovado.
+-   [ ] Testes de regressão dos módulos afetados aprovados.
+-   [ ] Consultas e impacto de desempenho avaliados.
+-   [ ] README e Bíblia de Reconstrução atualizados quando aplicável.
+-   [ ] Evidências de aceite registradas na issue.
+
+------------------------------------------------------------------------
+
+# 6. Matriz de rastreabilidade resumida
+
+  Requisito da planilha                             Issue principal
+  ------------------------------------------------- -----------------
+  RF001, RF002, RF003                               #01
+  RF002 / RNF003, RNF006                            #02
+  RF010, RF011                                      #03
+  RF005, RF006, RF007, RF009, RF012, RF013, RFXXX   #04
+  RF012, RF017                                      #05
+  RF005, RF006, RF008, RF009, RF013 e fórmulas      #06
+  RF004, RF005, RF006, RF007, RF008, RF009          #07
+  RF004, RF014, RF015, RF016                        #08
+  RF013 e ajuda contextual                          #09
+  RF018, RNF017                                     #10
+  RF006, RF017, RF019, RFXXX                        #11
+  RNF001--RNF017 e requisito sem ID                 #12
+
+------------------------------------------------------------------------
+
+# 7. Observações sobre a fonte
+
+-   A planilha classifica como **Importante** os requisitos RF001,
+    RF002, RF005, RF006, RF007, RF008 e RF017. As prioridades P0--P3
+    deste roadmap são uma proposta de sequenciamento técnico.
+-   RFXXX é mantido como identificador provisório porque a planilha não
+    fornece um ID definitivo.
+-   A linha "Resposta do sistema" é mantida sem ID, pois assim aparece
+    na fonte.
+-   As regras de negócio aparecem sem identificadores próprios. Foram
+    referenciadas pelo conteúdo, sem inventar IDs.
+-   A aba "Visão Geral & Métricas" apresenta contagens resumidas que não
+    correspondem integralmente às linhas detalhadas. A divergência está
+    registrada em DEC-01, sem correção presumida.
+-   A planilha não informa datas, duração, tamanho da equipe ou
+    estimativas. Portanto, este documento estabelece **ordem de
+    prioridade e dependências**, não um cronograma com datas
+    artificiais.
+
+## Resultado esperado
+
+Ao concluir as issues na ordem proposta, o AffiliMetrics deverá atender
+à especificação funcional e não funcional da planilha, com dados
+rastreáveis, métricas consistentes, integrações controladas, experiência
+unificada e evidências de qualidade --- preservando os módulos
+existentes e evitando regressões.

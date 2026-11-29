@@ -65,9 +65,11 @@ Todas as rotas, exceto login, exigem `Authorization: Bearer <token>`.
 
 - O login valida usuário e senha usando o backend de autenticação nativo do Django.
 - O servidor emite token assinado com prazo padrão de 30 dias.
-- O token contém o identificador do usuário e o hash de sessão Django; não contém a senha.
-- Alterar a senha ou trocar a chave de assinatura invalida tokens anteriores.
-- O botão Sair remove a cópia local do token do Gerenciador de Credenciais; por ser um token assinado sem tabela de sessões, uma cópia previamente extraída ainda seria válida até expirar ou até a senha/chave ser alterada.
+- O token contém o identificador do usuário, o hash de sessão Django e a versão de segurança da conta; não contém a senha nem o código TOTP.
+- Quando o TOTP está ativado, a API exige o código no primeiro login daquela instalação e vincula o token emitido a um registro `TrustedDevice` do tipo `DESKTOP`.
+- O token desktop fica registrado por hash no banco; cada requisição verifica se o dispositivo continua ativo, não expirou e não foi revogado. A revogação em **Perfil → Segurança da conta** invalida o token no servidor.
+- Alterar a senha, ativar/desativar o TOTP, trocar a chave de assinatura ou revogar o dispositivo invalida tokens anteriores.
+- O botão Sair remove a cópia local do token do Gerenciador de Credenciais; a revogação no servidor deve ser feita na página de Segurança da conta.
 - A API filtra produtos, execuções e logs pelo usuário autenticado.
 - O cliente rejeita HTTP para endereços remotos; use HTTPS fora de `localhost`/`127.0.0.1`.
 
@@ -87,6 +89,13 @@ O desktop tenta armazenar o token no Gerenciador de Credenciais do Windows por m
 A API usa os modelos existentes `Produto`, `Afiliado`, `Execucao`, `LogExecucao` e `HistoricoPreco`. O campo `marketplace` existente diferencia `MAGALU` e `MERCADO_LIVRE`.
 
 **Correção desta revisão:** o pacote agora inclui migrations versionadas `0001` a `0009` para o app `core`. As migrations `0001` a `0008` foram recuperadas do histórico do próprio projeto; a referência da migration `0008` foi ajustada para apontar ao nome real do arquivo `0007_loop_categorias_e_perfil_timezone.py`. A migration `0009` adiciona os indicadores de comissão/vendas/lucro a `Produto` e cria `ProgressoColeta`. Isso corrige a ausência de `core_perfilusuario` causada pela entrega anterior sem migrations. Faça backup do banco antes de aplicar migrations em uma instalação com dados.
+
+
+### 3.3 Segundo fator no desktop
+
+A rota `/api/desktop/login/` continua aceitando a mesma conta/senha central. Para uma conta com TOTP ativo, uma chamada sem `totp_code` retorna HTTP 401 com `codigo=two_factor_required`; o aplicativo então solicita o código e repete a autenticação. Código inválido retorna `two_factor_invalid` e soma uma tentativa ao bloqueio compartilhado. Cinco falhas bloqueiam por dez minutos e disparam e-mail quando possível.
+
+O desktop salva somente o token assinado no `keyring`, nunca a senha ou o código TOTP. A validade do token é conferida contra `TrustedDevice`, e a revogação corta o acesso mesmo antes do vencimento do token.
 
 ## 4. Aplicativo desktop
 

@@ -11,6 +11,7 @@ from django.conf import settings
 
 ALL_TEST_LABELS = [
     "core.test_authentication",
+    "core.test_security",
     "core.test_profile",
     "core.tests",
     "core.test_advanced_tools",
@@ -40,6 +41,11 @@ TEST_SUITES = {
         "description": "Login por e-mail, compatibilidade legada, lembrar sessão, credenciais inválidas e redirecionamento seguro.",
         "labels": ["core.test_authentication.LoginTests"],
     },
+    "seguranca": {
+        "title": "Segurança e verificação em duas etapas",
+        "description": "Vetores TOTP, QR Code, ativação, primeiro acesso, dispositivos confiáveis, bloqueio e recuperação por e-mail.",
+        "labels": ["core.test_security", "core.test_desktop_api"],
+    },
     "perfil": {
         "title": "Perfil e preferências",
         "description": "Dados pessoais, e-mail, metas, fuso, preferências, senha e foto de perfil.",
@@ -53,7 +59,7 @@ TEST_SUITES = {
     "core": {
         "title": "Core, dashboard e API Desktop",
         "description": "Fluxos principais, ferramentas avançadas, isolamento de dados e API desktop.",
-        "labels": ["core.tests", "core.test_advanced_tools", "core.test_desktop_api", "core.test_testing_portal", "core.test_test_runner"],
+        "labels": ["core.tests", "core.test_advanced_tools", "core.test_desktop_api", "core.test_security", "core.test_testing_portal", "core.test_test_runner"],
     },
     "magalu": {
         "title": "Magalu e validação de afiliados",

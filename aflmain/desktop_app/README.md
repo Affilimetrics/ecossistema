@@ -28,3 +28,9 @@ Informe a URL do Django no login. Para desenvolvimento local: `http://127.0.0.1:
 - Parar forçadamente uma busca Mercado Livre encerra o processo filho. Se o Chrome continuar aberto, feche-o manualmente; o perfil persistente permanece.
 
 Consulte `../docs/IMPLEMENTACAO_DESKTOP.md` para a arquitetura e o passo a passo completo.
+
+## Verificação em duas etapas
+
+Quando a conta do site tiver TOTP ativado, o primeiro login em uma instalação desktop exige senha e código de seis dígitos do aplicativo autenticador. Após a validação, o servidor emite um token vinculado a um registro de dispositivo desktop. O aplicativo guarda o token no Gerenciador de Credenciais do Windows (`keyring`); a próxima abertura reutiliza esse token sem pedir novamente o TOTP enquanto ele estiver válido. Revogar o dispositivo em **Perfil → Segurança da conta** invalida o token no servidor e força um novo login com senha e TOTP. O código TOTP não é salvo no aplicativo.
+
+A API aplica o mesmo bloqueio persistente de cinco falhas por dez minutos usado pelo login web. A liberação por e-mail remove apenas o bloqueio e não autentica o usuário.

@@ -43,5 +43,5 @@ class IsolatedTestRunnerTests(SimpleTestCase):
         run_process.assert_not_called()
 
     def test_suite_registry_contains_every_documented_area(self):
-        expected = {"cadastro", "login", "perfil", "exclusao_conta", "core", "magalu", "tpb", "ltv", "cpa", "roi", "desktop", "all"}
+        expected = {"cadastro", "login", "seguranca", "perfil", "exclusao_conta", "core", "magalu", "tpb", "ltv", "cpa", "roi", "desktop", "all"}
         self.assertEqual(set(TEST_SUITES), expected)

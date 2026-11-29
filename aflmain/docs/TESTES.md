@@ -1,7 +1,7 @@
 # Plano e execução de testes — AffiliMetrics
 
 **Atualizado em:** 26/11/2026  
-**Escopo desta revisão:** Issue 01 do roadmap — cadastro, autenticação, perfil e ciclo de vida da conta, além da organização das suítes de regressão já existentes.
+**Escopo desta revisão:** Issues 01 e 02 do roadmap — cadastro, perfil, autenticação, TOTP, dispositivos confiáveis, bloqueio de tentativas e recuperação de acesso.
 
 ## 1. Framework adotado
 
@@ -27,6 +27,7 @@ Use `run_tests.cmd` na pasta `aflmain`. O script troca temporariamente `DATABASE
 ```bat
 run_tests.cmd core.test_authentication.RegistrationTests
 run_tests.cmd core.test_authentication.LoginTests
+run_tests.cmd core.test_security
 run_tests.cmd core.test_profile.ProfileTests
 run_tests.cmd core.test_profile.AccountDeletionTests
 run_tests.cmd core.test_test_runner
@@ -41,13 +42,14 @@ A tabela abaixo informa os rótulos Django correspondentes; pode ser usada diret
 |---|---|---|
 | Cadastro e política de senha (Issue 01) | `run_tests.cmd core.test_authentication.RegistrationTests` | Campos cadastrais, e-mail duplicado, confirmação e política de senha; hash BCrypt-SHA256. |
 | Login e sessão (Issue 01) | `run_tests.cmd core.test_authentication.LoginTests` | Login por e-mail, contas legadas, duração da sessão, credenciais inválidas e redirecionamento seguro. |
+| Segurança e TOTP (Issue 02) | `run_tests.cmd core.test_security` | Vetor RFC 6238, URI/QR de provisionamento, segredo criptografado, ativação mediante código, primeiro acesso, confiança/revogação de dispositivo, cinco falhas, lock compartilhado, token de recuperação único/expirável e isolamento multiusuário. |
 | Perfil e preferências (Issue 01) | `run_tests.cmd core.test_profile.ProfileTests` | Edição de perfil, e-mail, metas, preferências, senha e foto. |
 | Exclusão de conta (Issue 01) | `run_tests.cmd core.test_profile.AccountDeletionTests` | Confirmação, relações protegidas, cascata, dados de outras contas e remoção da foto. |
 | Core e ofertas | `run_tests.cmd core.tests` | Serviços de ofertas, autenticação existente, acesso protegido, templates e ranking de produtos. |
 | Ferramentas integradas na Home | `run_tests.cmd core.test_advanced_tools` | Rotas namespaced, autenticação compartilhada, métricas e isolamento CPA/ROI. |
 | Painel local de testes | `run_tests.cmd core.test_testing_portal` | Acesso staff, restrição a DEBUG e execução somente de suítes allowlisted. |
 | Executor isolado de testes | `run_tests.cmd core.test_test_runner` | Confirma que o painel sobrescreve `DATABASE_URL` com SQLite temporário, usa apenas suítes permitidas e respeita o bloqueio fora de DEBUG. |
-| API Desktop | `run_tests.cmd core.test_desktop_api` | Login da API, rejeição de credenciais, ingestão e isolamento por proprietário. |
+| API Desktop | `run_tests.cmd core.test_desktop_api` | Login da API, desafio TOTP, token vinculado a dispositivo revogável, rejeição de credenciais, ingestão e isolamento por proprietário. |
 | Magalu / links de afiliado | `run_tests.cmd magalu_bot.tests.test_afiliados` | Domínios aceitos/rejeitados, extração de link e leitura de comissão. |
 | Tráfego Pago (TPB) | `run_tests.cmd ads_manager.tests` | Login compartilhado, isolamento de contas, snapshots de campanhas, falha de sincronização e criptografia de tokens. |
 | LTV Manager | `run_tests.cmd ltv.tests.test_importer ltv.tests.test_metrics` | Prévia/importação, idempotência, métricas, coortes, login e isolamento de aquisições. |
@@ -72,7 +74,7 @@ A interface de testes é uma ferramenta de desenvolvimento e, por segurança, ex
 1. Inicie o projeto: `python manage.py runserver`.
 2. Entre com um usuário staff. Para criar um, execute `python manage.py createsuperuser` e conclua o cadastro administrativo.
 3. Abra `http://127.0.0.1:8000/desenvolvimento/testes/`.
-4. Escolha a funcionalidade (Cadastro, Login, Perfil ou Exclusão de conta) ou outro módulo e clique em **Executar esta suíte**.
+4. Escolha a funcionalidade (Cadastro, Login, Segurança e 2FA, Perfil ou Exclusão de conta) ou outro módulo e clique em **Executar esta suíte**.
 5. Leia o resultado e a saída do executor. **Aprovado** significa código de saída zero; **Falhou** exige analisar o primeiro erro/traceback apresentado.
 
 Cada execução feita pela página inicia um processo separado do Django, com uma variável `DATABASE_URL` apontando para um arquivo SQLite temporário. Esse arquivo é removido ao terminar a execução. A página não recebe nomes de módulos arbitrários: somente as suítes pré-definidas neste documento podem ser chamadas.
@@ -87,6 +89,7 @@ Toda alteração de modelo, rota, formulário, regra de negócio ou integração
 python manage.py check
 python manage.py makemigrations --check --dry-run
 run_tests.cmd core.test_authentication
+run_tests.cmd core.test_security
 run_tests.cmd core.test_profile
 run_tests.cmd core.test_test_runner
 run_tests.cmd all
@@ -133,13 +136,30 @@ Não use `flush`, não apague o banco local e não remova migrations para resolv
 | Limpeza do arquivo da foto ao excluir a conta | `AccountDeletionTests.test_account_deletion_removes_profile_photo_after_commit` |
 | Exclusão somente por POST | `AccountDeletionTests.test_account_deletion_rejects_get` |
 
-## 7. Interpretação e limites de cobertura
+## 7. Matriz de testes obrigatórios — Issue 02
+
+| Critério da Issue 02 | Teste automatizado |
+|---|---|
+| Vetor TOTP SHA-1 da RFC 6238 e formato padrão `otpauth://` | `TOTPPrimitiveTests.test_rfc6238_sha1_vector_at_59_seconds`, `TOTPPrimitiveTests.test_provisioning_uri_is_standard_otpauth_totp` |
+| Rejeição de código inválido/expirado e contador reutilizado | `TOTPPrimitiveTests.test_invalid_and_expired_codes_are_rejected`, `TOTPPrimitiveTests.test_replayed_counter_is_rejected` |
+| Segredo protegido em repouso | `AccountSecurityTests.test_totp_secret_is_encrypted_at_rest` |
+| Primeiro acesso exige segundo fator antes de criar sessão | `AccountSecurityTests.test_first_login_on_new_browser_requires_totp_before_authentication` |
+| Dispositivo confiável e revogação | `AccountSecurityTests.test_browser_can_be_trusted_and_skip_the_next_totp_challenge`, `AccountSecurityTests.test_revoking_browser_device_requires_totp_again`, `AccountSecurityTests.test_expired_trusted_device_is_not_accepted`, `AccountSecurityTests.test_user_cannot_revoke_another_accounts_device` |
+| Configuração exige senha e confirmação de código TOTP | `AccountSecurityTests.test_setup_requires_password_then_valid_totp_confirmation` |
+| Cinco falhas resultam em bloqueio persistente e visível a outro cliente | `AccountSecurityTests.test_fifth_wrong_password_locks_shared_account_and_sends_recovery_email`, `AccountSecurityTests.test_five_invalid_totp_codes_lock_login_and_request_recovery` |
+| Token de liberação é armazenado como hash, de uso único e não autentica | `AccountSecurityTests.test_recovery_token_is_hashed_one_time_and_does_not_authenticate`, `AccountSecurityTests.test_expired_recovery_token_is_rejected` |
+| Eventos não armazenam segredo/código | `AccountSecurityTests.test_security_events_never_have_secret_or_code_fields` |
+| Desktop exige TOTP e token vinculado a dispositivo revogável | `DesktopTwoFactorTests.test_desktop_api_requires_totp_and_binds_token_to_revocable_device` |
+
+**Status de execução desta entrega:** os testes foram adicionados e incluídos nos comandos, mas não foram executados nesta sessão. O ambiente disponível não possui Django e dependências do projeto, e a instalação não pôde ser obtida por indisponibilidade de rede/DNS. Só marque os casos como aprovados após executá-los localmente com `pip install -r requirements.txt` e as verificações obrigatórias.
+
+## 8. Interpretação e limites de cobertura
 
 A matriz do item 3 inclui **todos os módulos de teste automatizados encontrados nesta versão do ZIP**: Core, API Desktop, Magalu, TPB, LTV, CPA, ROI e parser Desktop. Como Magalu e Desktop possuem pacotes de testes que não estão em `INSTALLED_APPS`, a suíte completa usa rótulos explícitos; o comando padrão `python manage.py test` sozinho não garante a execução desses pacotes. As suítes testam os comportamentos indicados na tabela, não comprovam todos os cenários possíveis de cada módulo nem substituem um teste de aceitação operacional com serviços externos reais.
 
 Ao adicionar uma funcionalidade, inclua o teste novo na suíte apropriada, atualize esta matriz e disponibilize o comando isolado correspondente. Não declare cobertura de um fluxo se ele não tiver um teste executável.
 
-## 8. Regras para dados de teste
+## 9. Regras para dados de teste
 
 - Use usuários, produtos, contas e credenciais fictícios.
 - Não use tokens de produção, cookies pessoais ou banco de produção nos testes.

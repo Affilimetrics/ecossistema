@@ -44,6 +44,8 @@ ROI_INBOX_DIR = config('ROI_INBOX_DIR', default=str(BASE_DIR / 'data' / 'inbox')
 # Integração de tráfego pago (Meta Ads). O token da Meta usa uma chave Fernet
 # exclusiva, independente de SECRET_KEY e CREDENTIAL_ENCRYPTION_KEY.
 TOKEN_ENCRYPTION_KEY = config('TOKEN_ENCRYPTION_KEY', default='')
+# Chave Fernet exclusiva para segredos TOTP; não reutilize as outras chaves.
+TOTP_ENCRYPTION_KEY = config('TOTP_ENCRYPTION_KEY', default='')
 META_APP_ID = config('META_APP_ID', default='')
 META_APP_SECRET = config('META_APP_SECRET', default='')
 META_API_VERSION = config('META_API_VERSION', default='v25.0')
@@ -175,14 +177,21 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# E-mail usado para recuperação de bloqueio de login.
+# Em desenvolvimento, o backend padrão imprime no console. Em produção,
+# configure SMTP e forneça as credenciais apenas por variáveis de ambiente.
+EMAIL_BACKEND = config(
+    'EMAIL_BACKEND',
+    default=('django.core.mail.backends.console.EmailBackend' if DEBUG else 'django.core.mail.backends.smtp.EmailBackend'),
+)
+EMAIL_HOST = config('EMAIL_HOST', default='')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=False, cast=bool)
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='AffiliMetrics <no-reply@localhost>')
 
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/home/'

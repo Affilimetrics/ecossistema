@@ -59,7 +59,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QDialog, QVBoxLayout, QHBoxLayout,
     QFormLayout, QLabel, QLineEdit, QPushButton, QMessageBox, QStackedWidget,
     QFrame, QGridLayout, QTableWidget, QTableWidgetItem, QHeaderView,
-    QComboBox, QSpinBox, QPlainTextEdit, QCheckBox, QGroupBox, QScrollArea,
+    QComboBox, QSpinBox, QPlainTextEdit, QCheckBox, QGroupBox, QScrollArea, QInputDialog,
 )
 
 from api_client import APIClient, APIError
@@ -131,9 +131,24 @@ class LoginDialog(QDialog):
         layout.addLayout(buttons)
 
     def _login(self):
+        username = self.username_input.text().strip()
+        password = self.password_input.text()
         try:
             client = APIClient(self.url_input.text().strip())
-            data = client.login(self.username_input.text().strip(), self.password_input.text())
+            try:
+                data = client.login(username, password)
+            except APIError as challenge:
+                if challenge.code != "two_factor_required":
+                    raise
+                code, accepted = QInputDialog.getText(
+                    self,
+                    "Verificação em duas etapas",
+                    "Digite o código de seis dígitos do aplicativo autenticador:",
+                    QLineEdit.Password,
+                )
+                if not accepted:
+                    return
+                data = client.login(username, password, totp_code=code.strip())
         except APIError as exc:
             QMessageBox.warning(self, "Não foi possível entrar", str(exc))
             return

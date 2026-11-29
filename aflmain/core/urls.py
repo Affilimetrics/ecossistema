@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from . import desktop_api
+from . import security_views
 
 
 urlpatterns = [
@@ -37,9 +38,17 @@ urlpatterns = [
         views.login,
         name="login"
     ),
+    path("login/segundo-fator/", security_views.login_two_factor, name="login_two_factor"),
+    path("login/recuperar/", security_views.request_login_recovery, name="security_recovery_request"),
+    path("login/recuperar/<uidb64>/<token>/", security_views.confirm_login_recovery, name="security_recovery_confirm"),
 
     path("cadastro/", views.cadastro, name="cadastro"),
     path("perfil/", views.perfil, name="perfil"),
+    path("perfil/seguranca/", security_views.security_settings, name="security_settings"),
+    path("perfil/seguranca/totp/iniciar/", security_views.start_totp_setup, name="security_totp_start"),
+    path("perfil/seguranca/totp/confirmar/", security_views.confirm_totp_setup, name="security_totp_confirm"),
+    path("perfil/seguranca/totp/desativar/", security_views.disable_totp, name="security_totp_disable"),
+    path("perfil/seguranca/dispositivos/<int:device_id>/revogar/", security_views.revoke_trusted_device, name="security_device_revoke"),
     path("perfil/excluir/", views.excluir_conta, name="excluir_conta"),
     path("desenvolvimento/testes/", views.painel_testes, name="painel_testes"),
     path("desenvolvimento/testes/executar/", views.executar_testes_pela_interface, name="executar_testes"),

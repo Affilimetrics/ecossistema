@@ -321,3 +321,125 @@ class ProgressoColeta(models.Model):
 
     def __str__(self):
         return f"{self.owner} · {self.marketplace} · {self.tipo_alvo}:{self.alvo} → p.{self.proxima_pagina}"
+
+
+class AccountSecuritySettings(models.Model):
+    """Configurações de segundo fator da conta principal do Django."""
+
+    owner = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="security_settings",
+    )
+    # O conteúdo é Fernet ciphertext. A chave fica fora do banco, em TOTP_ENCRYPTION_KEY.
+    totp_secret_encrypted = models.TextField(blank=True, default="")
+    totp_enabled = models.BooleanField(default=False)
+    totp_pending_expires_at = models.DateTimeField(null=True, blank=True)
+    totp_last_counter = models.BigIntegerField(null=True, blank=True)
+    # Invalida tokens do aplicativo desktop emitidos antes de uma alteração de segurança.
+    security_version = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Segurança de {self.owner}"
+
+
+class TrustedDevice(models.Model):
+    DEVICE_TYPES = (("BROWSER", "Navegador"), ("DESKTOP", "Aplicativo desktop"))
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="trusted_devices",
+    )
+    device_type = models.CharField(max_length=12, choices=DEVICE_TYPES, default="BROWSER")
+    label = models.CharField(max_length=120, default="Dispositivo confiável")
+    # Somente o SHA-256 do token aleatório é persistido; o token bruto fica no cookie/token assinado.
+    token_hash = models.CharField(max_length=64, unique=True)
+    user_agent = models.CharField(max_length=512, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(db_index=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_used_at", "-created_at"]
+        indexes = [
+            models.Index(fields=["owner", "revoked_at"], name="core_trusted_owner_rev_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.label} ({self.owner_id})"
+
+
+class LoginThrottle(models.Model):
+    # Digest keyed do usuário conhecido ou identificador desconhecido. Não armazena o e-mail informado.
+    key_hash = models.CharField(max_length=64, unique=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="login_throttles",
+    )
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Tentativas de autenticação ({self.key_hash[:10]})"
+
+
+class AccountRecoveryToken(models.Model):
+    PURPOSES = (("UNLOCK", "Liberação de bloqueio de login"),)
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="security_recovery_tokens",
+    )
+    purpose = models.CharField(max_length=12, choices=PURPOSES, default="UNLOCK")
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Recuperação {self.purpose} ({self.owner_id})"
+
+
+class SecurityEvent(models.Model):
+    EVENT_TYPES = (
+        ("LOGIN_FAILED", "Falha de login"),
+        ("LOGIN_LOCKED", "Login bloqueado"),
+        ("LOGIN_SUCCEEDED", "Login concluído"),
+        ("TOTP_SETUP_STARTED", "Configuração de TOTP iniciada"),
+        ("TOTP_ENABLED", "TOTP ativado"),
+        ("TOTP_DISABLED", "TOTP desativado"),
+        ("TOTP_FAILED", "Falha de verificação TOTP"),
+        ("RECOVERY_EMAIL_SENT", "E-mail de recuperação enviado"),
+        ("RECOVERY_EMAIL_FAILED", "Falha no envio de recuperação"),
+        ("RECOVERY_COMPLETED", "Bloqueio liberado por e-mail"),
+        ("DEVICE_TRUSTED", "Dispositivo confiável cadastrado"),
+        ("DEVICE_REVOKED", "Dispositivo confiável revogado"),
+    )
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="security_events",
+    )
+    event_type = models.CharField(max_length=32, choices=EVENT_TYPES, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.event_type} ({self.owner_id or 'sem conta'})"
