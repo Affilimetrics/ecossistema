@@ -1,9 +1,10 @@
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
-from django.db.models import Sum, Count, F, Value, CharField
+from django.db.models import Sum, Count, F, Q, Value, CharField
 from django.db.models.functions import TruncMonth, Coalesce
 from django.utils import timezone
+from core.metrics import percentage, quantize_decimal, safe_ratio
 from ltv.models import Acquisition, Commission
 
 ZERO = Decimal("0.00")
@@ -14,18 +15,39 @@ def money(value):
     return value if value is not None else ZERO
 
 
-def dashboard_metrics(user):
+def dashboard_metrics(user, *, marketplace=None, product=None, campaign=None, channel=None, niche=None):
+    """Métricas de vida inteira; filtros dimensionais são opcionais.
+
+    Os filtros usam FKs explícitas (ou a FK equivalente da aquisição quando a
+    comissão não possui a dimensão). Nenhuma correspondência por nome é feita.
+    """
     now = timezone.now()
     acquisitions = Acquisition.objects.filter(user=user)
     commissions = Commission.objects.filter(user=user)
+    if marketplace:
+        acquisitions = acquisitions.filter(marketplace_id=marketplace)
+        commissions = commissions.filter(Q(marketplace_id=marketplace) | Q(marketplace__isnull=True, acquisition__marketplace_id=marketplace))
+    if product:
+        acquisitions = acquisitions.filter(product_id=product)
+        commissions = commissions.filter(Q(product_id=product) | Q(product__isnull=True, acquisition__product_id=product))
+    if campaign:
+        acquisitions = acquisitions.filter(campaign_id=campaign)
+        commissions = commissions.filter(Q(campaign_id=campaign) | Q(campaign__isnull=True, acquisition__campaign_id=campaign))
+    if channel:
+        acquisitions = acquisitions.filter(channel_id=channel)
+        commissions = commissions.filter(Q(channel_id=channel) | Q(channel__isnull=True, acquisition__channel_id=channel))
+    if niche:
+        acquisitions = acquisitions.filter(product__category=niche)
+        commissions = commissions.filter(Q(product__category=niche) | Q(product__isnull=True, acquisition__product__category=niche))
     approved = commissions.filter(status="approved")
     pending = commissions.filter(status="pending")
     acquisition_count = acquisitions.count()
     approved_total = money(approved.aggregate(total=Sum("amount"))["total"])
     attributed_approved = approved.filter(acquisition__isnull=False)
+    attributed_count = attributed_approved.count()
     attributed_total = money(attributed_approved.aggregate(total=Sum("amount"))["total"])
     pending_total = money(pending.aggregate(total=Sum("amount"))["total"])
-    average = (attributed_total / acquisition_count).quantize(Decimal("0.01")) if acquisition_count else ZERO
+    average = safe_ratio(attributed_total, acquisition_count) if acquisition_count else ZERO
 
     this_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     previous_end = this_start - timedelta(microseconds=1)
@@ -33,7 +55,7 @@ def dashboard_metrics(user):
     current_total = money(attributed_approved.filter(sale_date__gte=this_start).aggregate(total=Sum("amount"))["total"])
     previous_total = money(attributed_approved.filter(sale_date__gte=previous_start, sale_date__lte=previous_end).aggregate(total=Sum("amount"))["total"])
     if previous_total > 0:
-        growth = ((current_total - previous_total) / previous_total * Decimal("100")).quantize(Decimal("0.1"))
+        growth = quantize_decimal(percentage(current_total - previous_total, previous_total), places=1)
     else:
         growth = None
 
@@ -65,11 +87,22 @@ def dashboard_metrics(user):
     channel_rows = dimension_rows("channel", "Sem canal")
     marketplace_rows = dimension_rows("marketplace", "Sem marketplace")
     campaign_rows = dimension_rows("campaign", "Sem campanha")
+    niche_rows = (
+        attributed_approved
+        .annotate(dimension=Coalesce(
+            F("product__category"), F("acquisition__product__category"),
+            Value("Sem nicho"), output_field=CharField(),
+        ))
+        .values("dimension")
+        .annotate(total=Sum("amount"), commission_count=Count("id"), acquisition_count=Count("acquisition", distinct=True))
+        .order_by("-total")[:10]
+    )
 
     return {
         "acquisition_count": acquisition_count,
         "approved_total": approved_total,
         "attributed_total": attributed_total,
+        "attributed_count": attributed_count,
         "pending_total": pending_total,
         "average_ltv": average,
         "approved_count": approved.count(),
@@ -86,6 +119,8 @@ def dashboard_metrics(user):
         "marketplace_values": [float(r["total"] or 0) for r in marketplace_rows],
         "campaign_labels": [r["dimension"] for r in campaign_rows],
         "campaign_values": [float(r["total"] or 0) for r in campaign_rows],
+        "niche_labels": [r["dimension"] for r in niche_rows],
+        "niche_values": [float(r["total"] or 0) for r in niche_rows],
     }
 
 
@@ -114,7 +149,7 @@ def cohort_matrix(user, limit=18):
             for acq in eligible:
                 cutoff = acq.acquired_at + timedelta(days=days)
                 total += sum((amount for sale_date, amount in by_acq.get(acq.pk, []) if acq.acquired_at <= sale_date <= cutoff), ZERO)
-            row[f"d{days}"] = (total / len(eligible)).quantize(Decimal("0.01"))
+            row[f"d{days}"] = safe_ratio(total, len(eligible))
             row[f"d{days}_n"] = len(eligible)
         rows.append(row)
     return rows
@@ -150,7 +185,7 @@ def build_projection(user, horizon_months=12, minimum_sample=5):
     actual_total = ZERO
     for acq in target:
         actual_total += sum((v for dt, v in by_acq.get(acq.pk, []) if acq.acquired_at <= dt <= now), ZERO)
-    actual_per_acq = (actual_total / len(target)).quantize(Decimal("0.01"))
+    actual_per_acq = safe_ratio(actual_total, len(target))
     labels = ["Hoje"]
     observed = [float(actual_per_acq)]
     projected = [None]
@@ -177,7 +212,7 @@ def build_projection(user, horizon_months=12, minimum_sample=5):
         margin = 1.96 * (cumulative_variance ** 0.5)
         labels.append(f"Mês {bucket + 1} (parcial)" if bucket == current_age and fraction < 1 else f"Mês {bucket + 1}")
         observed.append(None)
-        projected.append(float(accumulated.quantize(Decimal("0.01"))))
+        projected.append(float(quantize_decimal(accumulated)))
         confidence_low.append(float(max(Decimal("0"), accumulated - Decimal(str(margin)))))
         confidence_high.append(float(accumulated) + margin)
     return {"available": True, "cohort": latest_month, "cohort_size": len(target), "labels": labels, "observed": observed, "projected": projected, "confidence_low": confidence_low, "confidence_high": confidence_high, "method": "Média histórica por faixa de idade da aquisição; intervalo aproximado de 95% sobre a média."}

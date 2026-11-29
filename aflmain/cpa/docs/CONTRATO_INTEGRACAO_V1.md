@@ -6,7 +6,7 @@
 
 CPA Manager, ROI Manager e LTV Manager estão instalados no mesmo projeto Django Scallora, compartilham autenticação central e banco de dados físico. Cada ferramenta, entretanto, conserva modelos, tabelas, regras e rotas namespaced próprios. Não há serviço, banco, settings ou servidor separado para cada uma.
 
-A integração entre a Home e cada módulo é feita por serviços internos, com uma fonte de dados por métrica: CPA usa `cpa.analytics.build_dashboard_data`; ROI usa `financeiro.services.indicadores.dashboard_metrics`; LTV usa `ltv.analytics.metrics.dashboard_metrics`. A Home não persiste cópias dos valores.
+A Home usa a fachada `core.analytics.build_metrics_snapshot`, que chama os agregadores `cpa.analytics.build_dashboard_data`, `financeiro.services.indicadores.dashboard_metrics` e `ltv.analytics.metrics.dashboard_metrics`. Helpers de fórmula comuns estão em `core.metrics`; a fachada não une nem persiste cópias dos domínios.
 
 ## 2. O que não é sincronizado
 
@@ -21,7 +21,7 @@ Qualquer sincronização futura precisa usar IDs externos estáveis, origem, con
 
 ### `GET /cpa/api/v1/metrics/`
 
-Requer sessão Django válida ou `Authorization: Bearer <token>` emitido na tela **CPA Manager → Integrações**. Retorna `schema_version=1.0`, `currency=BRL`, período, totais (`spend`, `clicks`, `conversions`, `impressions`, `cpc`, `cpa`, `conversion_rate_percent`), série diária e campanhas agregadas. `id` interno de campanha é omitido da resposta por conta; `integration_key` e `external_id` podem ser usados no mapeamento explícito.
+Requer sessão Django válida ou `Authorization: Bearer <token>` emitido na tela **CPA Manager → Integrações**. Retorna `schema_version=1.0`, `currency=BRL`, período, totais (`spend`, `clicks`, `conversions`, `impressions`, `cpc`, `cpa`, `click_to_conversion_rate_percent`, `conversion_rate_percent`), série diária e campanhas agregadas. `click_to_conversion_rate_percent` é o nome descritivo atual; `conversion_rate_percent` permanece como campo legado para compatibilidade e tem a mesma fórmula (conversões/cliques × 100). Nenhum dos dois representa conversões/visitantes. `id` interno de campanha é omitido da resposta por conta; `integration_key` e `external_id` podem ser usados no mapeamento explícito.
 
 Parâmetros opcionais: `start=YYYY-MM-DD` e `end=YYYY-MM-DD`. Padrão: últimos 30 dias. Intervalo máximo: 10 anos. Respostas são `private, no-store`. O token determina o usuário da consulta; não existe parâmetro que permita selecionar outra conta.
 
@@ -34,3 +34,10 @@ A API é read-only. Tokens são gerados aleatoriamente, guardados como hash, rev
 ## 5. Limites e próximos passos
 
 Não implementados no CPA Manager: conectores OAuth próprios, webhooks, sincronização automática, atribuição individual, múltiplas moedas, ROAS, lucro líquido, rate limiting avançado e auditoria completa das chamadas. A Central transversal `/integracoes/` não gera sincronização entre os domínios nesta entrega. Não enviar dados pessoais de consumidores.
+
+
+## 6. Serviço central de métricas — Issue 06
+
+O serviço `core.metrics` fornece `safe_ratio`, `percentage`, `roi_percentage` e `quantize_decimal` com Decimal/ROUND_HALF_UP. `core.analytics.build_metrics_snapshot` agrega as fontes por domínio e devolve fórmulas, status e escopos. `conversion_rate_percent` no contrato CPA continua significando conversões por clique (não por visitante); usar o novo campo `click_to_conversion_rate_percent` em novos consumidores.
+
+O ROI central é o cálculo local do ROI Manager, não lucro líquido consolidado. O serviço não soma gasto CPA às despesas ROI. Checkout e conversão por visitante aguardam eventos individuais; reembolso aguarda regra formal. Testes Django dessa Issue foram adicionados, mas permanecem não executados nesta preparação sem Django instalado. Veja `../docs/TESTES.md` seção 13.

@@ -35,7 +35,7 @@ ROI Manager é um app Django interno chamado `financeiro`, com namespace públic
 
 `financeiro/services/roi.py:calculate_result` implementa: `profit = approved_commissions - investment`; `roi = profit / investment × 100`, apenas quando investimento > 0. `pending` permanece indicador independente e não integra lucro ou receita realizada. O status é `insufficient`, `negative`, `break_even` ou `positive` conforme investimento e banda de equilíbrio de 5 pontos percentuais. Use `Decimal` para valores monetários.
 
-`financeiro/services/indicadores.py:dashboard_metrics(user, start, end, marketplace, campaign)` agrega somas no banco, aplicando filtros às três bases. A Home chama a mesma função sem filtros (histórico completo), assim como o dashboard ROI no período default. Não introduzir métrica paralela ou snapshots derivados.
+`financeiro/services/indicadores.py:dashboard_metrics(user, start, end, marketplace, campaign, product, niche)` agrega somas no banco e retorna contagens de cobertura. O dashboard ROI continua consumindo o serviço do domínio; a Home chama `core.analytics.build_metrics_snapshot`, que por sua vez chama este agregador e aplica o escopo histórico padrão. A fachada identifica ausência de dados, cobertura insuficiente e denominador zero; no dashboard ROI os cards também usam os estados explícitos: comissões/despesas sem linhas aparecem como `—`, resultado requer comissão aprovada e despesa, e investimento zero deixa ROI indefinido, não ponto de equilíbrio. Não criar cálculo paralelo em view/template.
 
 ## 5. Importação e auditoria
 
@@ -55,7 +55,7 @@ O processo automático (`financeiro/management/commands/executar_automacoes.py`)
 
 A sidebar global em `core/templates/core/_sidebar.html` lista o app como **Avançado → ROI Manager** e mantém o disclosure aberto quando o namespace é `roi`. A base interna fornece caminho de volta ao Workspace e links para TPB, LTV e CPA.
 
-`core.views.home` chama `roi_dashboard_metrics(request.user)`, importado de `financeiro.services.indicadores`. O card em `core/templates/core/home.html` lê `roi_metrics`; o dashboard completo renderiza o retorno da mesma função. Não mover os cálculos para templates nem criar tabela separada para a Home. O resumo é histórico completo e deve ser rotulado como tal.
+`core.views.home` chama `core.analytics.build_metrics_snapshot(request.user)`. Os cards financeiros da Home leem `metrics_snapshot.metrics` para investimento, resultado operacional e ROI, respeitando os estados `available`, `no_data`, `undefined` e `insufficient_data`. O dashboard ROI continua usando `financeiro.services.indicadores.dashboard_metrics` para seus gráficos e detalhamento. Não criar tabela-resumo nem repetir fórmulas no template.
 
 ## 8. Automação
 
@@ -77,7 +77,7 @@ Verificar: autenticação central, todos os links namespaced, isolamento entre u
 
 ## 11. Eficiência e observabilidade
 
-`dashboard_metrics` executa `SUM` no banco para comissões aprovadas, pendentes e despesas; não carrega todas as linhas financeiras para agregá-las em Python. A Home chama essa mesma função sem filtros e o dashboard ROI usa a mesma função com os filtros informados. O comando `executar_automacoes` é um processo explícito e separado: não é iniciado dentro da requisição web nem pelo `runserver`. Configure `ROI_INBOX_DIR` para um diretório persistente e com acesso restrito quando a importação automática por pasta for habilitada. Não apontar a pasta de entrada para uma pasta pública de estáticos.
+`dashboard_metrics` executa `SUM` no banco para comissões aprovadas, pendentes e despesas e retorna contagens de registros. A fachada central agrega os resultados sem materializar linhas financeiras. Os filtros dimensionais ROI usam as FKs do domínio e o nicho de `financeiro.Product.category`; não há correspondência automática com categorias CPA, core ou LTV. O comando `executar_automacoes` é um processo explícito e separado: não é iniciado dentro da requisição web nem pelo `runserver`. Configure `ROI_INBOX_DIR` para um diretório persistente e com acesso restrito quando a importação automática por pasta for habilitada. Não apontar a pasta de entrada para uma pasta pública de estáticos.
 
 ## 12. Limites que devem ser preservados
 
@@ -99,3 +99,8 @@ O ROI Manager mantém `Expense` e `Commission` como modelos próprios. A Issue 0
 - A proveniência é escopada ao usuário e removida junto dos metadados genéricos quando o registro financeiro relacionado é excluído. Não há backfill histórico nesta migration.
 
 A implementação compartilhada e a matriz de testes estão em `../docs/MODELO_CANONICO_DADOS.md` e `../docs/TESTES.md` (Issue 04). A validação Django/migration precisa ser executada no ambiente com as dependências instaladas antes de considerar a issue homologada.
+
+
+## 14. Serviço central de métricas — Issue 06
+
+`financeiro.services.indicadores.dashboard_metrics` continua sendo o agregador do domínio ROI, retorna a contagem de comissões aprovadas/pendentes e despesas, aceita filtro de nicho via `Product.category` e expõe `profit_status`/`roi_status` (`no_data`, `insufficient_data`, `available`, `undefined`). A tela não mostra resultado operacional ou ROI como zero quando falta fonte; exige ao menos uma comissão aprovada e uma despesa registrada para marcar cobertura completa. `core.analytics.build_metrics_snapshot` chama esse serviço e não soma CPA/LTV. O resultado local é aprovado − despesas, e ROI é resultado/investimento × 100. Não declarar isso como lucro líquido global até DEC-02. Para métricas de venda, `sale_value` só é usado se todas as comissões aprovadas no filtro têm ID homogêneo (`order_id` ou `transaction_id`) e valor preenchido. O investimento usa apenas `Expense`, nunca gasto de mídia agregado no CPA.

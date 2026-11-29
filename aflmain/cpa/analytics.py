@@ -3,16 +3,12 @@ from decimal import Decimal
 
 from django.db.models import Sum
 from django.utils import timezone
+from django.db.models import Count
 
+from core.metrics import percentage, safe_ratio
 from .models import PerformanceRecord
 
 ZERO = Decimal("0.00")
-
-
-def safe_ratio(numerator, denominator):
-    if not denominator:
-        return None
-    return (Decimal(numerator) / Decimal(denominator)).quantize(Decimal("0.01"))
 
 
 def aggregate_metrics(records):
@@ -21,6 +17,8 @@ def aggregate_metrics(records):
         clicks=Sum("clicks"),
         conversions=Sum("conversions"),
         impressions=Sum("impressions"),
+        record_count=Count("id"),
+        impressions_records=Count("impressions"),
     )
     spend = totals["spend"] or ZERO
     clicks = totals["clicks"] or 0
@@ -31,14 +29,19 @@ def aggregate_metrics(records):
         "clicks": clicks,
         "conversions": conversions,
         "impressions": impressions,
+        "record_count": totals["record_count"] or 0,
+        "impressions_records": totals["impressions_records"] or 0,
         "cpc": safe_ratio(spend, clicks),
         "cpa": safe_ratio(spend, conversions),
-        "conversion_rate": (Decimal(conversions) * 100 / Decimal(clicks)).quantize(Decimal("0.01")) if clicks else None,
-        "ctr": (Decimal(clicks) * 100 / Decimal(impressions)).quantize(Decimal("0.01")) if impressions else None,
+        # Compatibilidade histórica: este campo mede conversões por clique,
+        # não conversões por visitante (a base CPA não possui visitantes).
+        "conversion_rate": percentage(conversions, clicks),
+        "click_to_conversion_rate": percentage(conversions, clicks),
+        "ctr": percentage(clicks, impressions) if totals["record_count"] and totals["impressions_records"] == totals["record_count"] else None,
     }
 
 
-def build_dashboard_data(user, start_date=None, end_date=None, *, include_details=True):
+def build_dashboard_data(user, start_date=None, end_date=None, *, include_details=True, platform_id=None, channel_id=None):
     """Agrega métricas no banco; limita o volume transferido ao Python.
 
     CPC/CPA usam razão entre somas, nunca média dos custos individuais.
@@ -49,6 +52,10 @@ def build_dashboard_data(user, start_date=None, end_date=None, *, include_detail
     qs = PerformanceRecord.objects.filter(
         user=user, date__gte=start_date, date__lte=end_date
     )
+    if platform_id:
+        qs = qs.filter(campaign__platform_id=platform_id)
+    if channel_id:
+        qs = qs.filter(campaign__channel_id=channel_id)
 
     totals = aggregate_metrics(qs)
     if not include_details:
@@ -60,7 +67,7 @@ def build_dashboard_data(user, start_date=None, end_date=None, *, include_detail
             "totals": totals,
             "daily": [],
             "campaigns": [],
-            "record_count": None,
+            "record_count": totals["record_count"],
         }
 
     daily_data = {

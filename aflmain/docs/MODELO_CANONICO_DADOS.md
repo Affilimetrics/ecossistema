@@ -155,7 +155,7 @@ Na validação do Commit 4, o usuário informou que `showmigrations` marcou `cor
 ## 10. Relação com as próximas issues
 
 - **Issue 05:** implementa a Central em `integrations/`; consulte a seção 11 abaixo. O domínio LTV continua sem sincronizador de comissões por API, e pedidos Magalu de seller não são comissões afiliadas.
-- **Issue 06:** deve definir fórmulas e semântica financeira usando dados suficientes e regras aprovadas; esta issue não implementa consolidação de métricas.
+- **Issue 06:** adicionou helpers de fórmula e a fachada `core.analytics.build_metrics_snapshot`; consulte a seção 12. A consolidação de lucro líquido entre domínios continua bloqueada por DEC-02.
 - **Issue 07 em diante:** dashboards, relatórios e recomendações não devem presumir eventos ou vínculos que as fontes atuais não fornecem.
 
 ---
@@ -198,3 +198,49 @@ A aplicação `integrations` centraliza o ciclo das conexões e as execuções d
 - Testes de integração são mocks; não representam aprovação operacional das APIs.
 
 Consulte `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md`, `docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md`, `docs/ROADMAP_ISSUES_COMMITS.md` e `docs/TESTES.md` para rastreabilidade/pendências.
+
+
+## 12. Serviço central de métricas — Issue 06
+
+A camada de métricas não cria um novo modelo de vendas/eventos. Ela lê os modelos existentes, preserva a separação das fontes e declara quando o dado é ausente ou incompleto.
+
+| Métrica | Origem e cálculo | Condição/limite |
+|---|---|---|
+| CPC / CPA | `cpa.PerformanceRecord`: soma gasto ÷ soma de cliques/conversões | CPA agrega campanha e data; conversão segue o objetivo configurado, não é necessariamente venda |
+| CTR | cliques ÷ impressões × 100 | indisponível se pelo menos um registro no recorte não informar impressões; denominador zero é `undefined` |
+| Conversões por clique | conversões agregadas ÷ cliques × 100 | indicador auxiliar do CPA, não é conversão por visitante |
+| Gasto de anúncios | soma de `cpa.PerformanceRecord.spend` | separado do investimento ROI; não somar sem conciliação |
+| Cliques totais | soma de `PerformanceRecord.clicks` | últimos 30 dias por padrão na Home; não são visitantes únicos; sem registro fica `no_data`, zero observado é preservado |
+| Conversões registradas | soma de `PerformanceRecord.conversions` | depende do objetivo da campanha; não prova venda ou comissão; sem registro no período fica `no_data`, zero com registro é preservado |
+| Investimento | soma de `financeiro.Expense.amount` | nunca soma `cpa.PerformanceRecord.spend` automaticamente |
+| ROI local | `financeiro.Commission` aprovada menos `financeiro.Expense`, sobre investimento | regra histórica do ROI Manager; não representa lucro líquido global e exige cobertura de comissão aprovada + despesa |
+| LTV | `ltv.Commission.amount` aprovada e atribuída ÷ `ltv.Acquisition` | não converte agregados CPA, nem comissão sem atribuição em valor atribuído |
+| Faturamento/ticket | `financeiro.Commission.sale_value` e ID de pedido/transação | só é disponível se todas as linhas aprovadas do recorte tiverem a mesma família de chave externa e valor de venda; fica restrito ao domínio ROI |
+| Vendas identificadas | linhas de comissão com chave de identidade estável homogênea | não usa `core.Produto.vendas_count` como venda individual |
+| Links ativos | `core.Afiliado.status='OK'` e URL não vazia | não prova conversões ou comissão |
+| Checkout / conversão por visitante | não há modelo transversal de evento | `insufficient_data`; não inferir visitante a partir de clique |
+| Reembolso | status `refunded` existe em alguns domínios | fórmula por quantidade ou valor não foi definida na planilha; `insufficient_data` |
+
+### 12.1 Estados e cálculo
+
+`core.metrics` expõe `safe_ratio`, `percentage`, `roi_percentage` e `quantize_decimal`, todos baseados em `Decimal` e arredondamento `ROUND_HALF_UP`. A fachada central retorna status:
+
+- `available`: origem e fórmula suficientes;
+- `no_data`: nenhuma linha de origem no recorte;
+- `undefined`: origem existe, mas denominador é zero;
+- `insufficient_data`: campos, identidade, cobertura ou regra de negócio não bastam.
+
+`core.analytics.build_metrics_snapshot` recebe filtros por domínio, retorna a definição/fórmula e os três snapshots de origem. A Home passa a consumir essa fachada. Os dashboards CPA/ROI/LTV usam os mesmos helpers de cálculo nos seus serviços de domínio.
+
+### 12.2 Filtros e limitações de escopo
+
+- CPA: datas, plataforma e canal; não há dimensão de produto/nicho no modelo PerformanceRecord.
+- ROI: datas, marketplace, campanha, produto e `Product.category` (nicho).
+- LTV: histórico completo e dimensões marketplace, campanha, produto, canal e categoria de produto.
+- Os campos de nicho/categoria não possuem chave canônica entre `core.Produto`, `financeiro.Product` e `ltv.Product`. Não unir rótulos por texto.
+- CPA e ROI usam `DateField`; LTV usa `DateTimeField`. `TIME_ZONE` do Django rege a timezone ativa; o fuso individual do perfil não é aplicado pelas métricas.
+- Os modelos financeiros atuais não são universalmente multi-moeda. A camada assume BRL apenas nos fluxos já limitados a BRL e não converte outras moedas.
+
+### 12.3 Validação
+
+Não foram criadas migrations na Issue 06. Testes de fórmula/cobertura foram escritos em `core/test_metrics.py`; sua execução Django, o `manage.py check`, `makemigrations --check --dry-run` e benchmark de carga estão pendentes na máquina com as dependências. Ver `docs/TESTES.md` seção 13. `DEC-02` permanece aberta para aprovar o lucro líquido global e a semântica de venda, comissão, reembolso, câmbio e período.

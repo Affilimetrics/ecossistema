@@ -332,49 +332,38 @@ Consulte `docs/MODELO_CANONICO_DADOS.md` para inventário dos modelos, regras de
 ## Issue 06 --- Serviço central de métricas, fórmulas e semântica financeira
 
 **Prioridade:** P0\
-**Commit:**
-`feat(analytics): centralizar métricas e fórmulas financeiras`\
+**Commit:** `feat(analytics): centralizar métricas e fórmulas financeiras`\
 **Dependências:** Issues 04 e 05.\
-**Requisitos:** RF005, RF006, RF008, RF009, RF013; regras de negócio de
-fórmulas.
+**Requisitos:** RF005, RF006, RF008, RF009, RF013; regras de negócio de fórmulas.
 
-### Escopo
+**Situação em 27/11/2026:** `[-]` implementação adicionada; validação Django/runtime pendente e decisão `DEC-02` não aprovada. Não marcar como concluída/homologada até executar a suíte no ambiente do projeto e resolver as decisões financeiras.
 
--   [ ] Implementar taxa de checkout: `checkouts / cliques * 100`.
--   [ ] Implementar taxa de conversão: `conversões / visitantes * 100`.
--   [ ] Implementar ROI conforme especificação:
-    `lucro líquido / investimento * 100`.
--   [ ] Definir comportamento para denominador zero e ausência de dados.
--   [ ] Implementar CPC, CPA, LTV, CTR, ticket médio e taxa de reembolso
-    quando existirem dados de origem suficientes.
--   [ ] Definir semântica de faturamento bruto, custos, investimento,
-    comissão, reembolso e lucro líquido.
--   [ ] Implementar agregações por período, produto, marketplace e
-    nicho.
--   [ ] Padronizar precisão decimal, arredondamento, moeda e fuso
-    horário.
--   [ ] Criar testes de fórmula com casos de borda.
--   [ ] Expor serviços de métricas reutilizáveis para dashboard,
-    Produtos, Avançado, relatórios e alertas.
+### Escopo e rastreabilidade
+
+-   [?] Taxa de checkout: a fórmula da fonte é `checkouts / cliques × 100`, mas não existe entidade/evento de checkout transversal. O serviço retorna `insufficient_data`; não estimar checkout por clique/conversão.
+-   [?] Conversão por visitante: a fórmula da fonte é `conversões / visitantes × 100`, mas CPA armazena conversões/cliques agregados e não visitantes. O serviço não substitui visitantes por cliques.
+-   [-] ROI: o serviço reutiliza o resultado do ROI Manager (`comissões aprovadas − despesas registradas`, dividido pelo investimento), com escopo restrito ao próprio módulo e estados de cobertura. Não declara esse resultado como lucro líquido global. `DEC-02` continua pendente.
+-   [-] Denominador zero, ausência de fonte e dados incompletos têm estados distintos: `undefined`, `no_data` e `insufficient_data`.
+-   [-] CPC e CPA são razão entre somas; CTR exige impressões em todos os registros do recorte; LTV considera somente comissões aprovadas atribuídas; ticket médio e faturamento informado exigem ID estável homogêneo e `sale_value` em todas as linhas elegíveis.
+-   [?] Taxa de reembolso: a planilha exige a métrica, mas não define se é por quantidade ou valor. O serviço a deixa como `insufficient_data` até uma regra aprovada.
+-   [-] Gasto de anúncios CPA, investimento ROI, cliques, conversões, links ativos, vendas identificadas, faturamento informado e ticket médio estão expostos na fachada central como métricas distintas; não somar CPA, ROI e LTV entre si.
+-   [-] Filtros/escopos são explícitos e específicos por domínio: CPA (período, plataforma, canal), ROI (período, marketplace, campanha, produto, nicho), LTV (histórico, marketplace, campanha, produto, canal, nicho). Não há filtro único que prove correspondência entre taxonomias dos três módulos.
+-   [-] Razões e taxas usam `Decimal` e `ROUND_HALF_UP`; as agregações de origem são feitas no banco. Moeda permanece BRL no modelo atual; o fuso de métricas usa o `TIME_ZONE` do Django, não a preferência individual do perfil.
+-   [-] Testes de fórmula e casos de borda foram adicionados em `core/test_metrics.py` e catalogados em `run_tests.cmd metricas`; não foram executados nesta preparação porque Django não está instalado no ambiente.
+-   [-] A fachada `core.analytics.build_metrics_snapshot` é consumida pela Home inclusive nos cards de LTV, gasto de anúncios, CPA, conversões/cliques, investimento, resultado operacional e ROI. Os dashboards CPA/ROI/LTV mantêm os agregadores próprios, mas respeitam a cobertura: ausência de registros = `—`/`no_data`; zero com registro real continua zero; ROI exige comissão aprovada e despesa para resultado completo; LTV exige comissão aprovada atribuída. Avançado, Produtos, relatórios e alertas devem reutilizar a fachada nas issues correspondentes.
 
 ### Critérios de aceite
 
--   [ ] Uma métrica apresenta o mesmo resultado em todas as telas para
-    os mesmos filtros.
--   [ ] Fórmulas têm documentação e testes automatizados.
--   [ ] Valores sem dados suficientes são identificados, não inventados.
--   [ ] Consultas pesadas usam agregações no banco e índices
-    apropriados.
+-   [-] As mesmas fórmulas base usam os helpers comuns; os consumidores futuros devem chamar a mesma fachada ou o serviço do domínio, sem duplicar cálculo.
+-   [-] Fórmulas, fontes, status e limitações estão documentados; os testes foram escritos, mas aguardam execução no ambiente com Django.
+-   [-] Valores sem dados suficientes são identificados, não inventados.
+-   [-] Totais e cobertura são calculados com agregações no banco; desempenho de filtros ainda depende de benchmark real.
 
-### Decisão obrigatória
+### Decisão obrigatória — `DEC-02`
 
--   [ ] Aprovar a composição de lucro líquido. A planilha define a
-    fórmula do ROI usando lucro líquido e investimento, mas não detalha
-    todos os componentes do lucro líquido.
+-   [?] Aprovar a composição de lucro líquido e dizer se a métrica deve incluir comissão, receita bruta, estorno/reembolso, despesas operacionais, custo de mídia e demais custos; definir também moeda-base, câmbio, período/data de referência e atribuição. A regra atual do ROI Manager é preservada apenas como resultado operacional local, não como decisão financeira global.
 
-------------------------------------------------------------------------
-
-# Etapa III --- Visão panorâmica e funcionalidades de negócio
+---
 
 ## Issue 07 --- Dashboard panorâmica, filtros globais e termômetro financeiro
 

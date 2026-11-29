@@ -31,6 +31,49 @@ class FrontendSmokeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'href="/static/roi/css/app.css"', html=False)
 
+    def test_dashboard_does_not_present_empty_financial_inputs_as_zero(self):
+        response = self.client.get(reverse("roi:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["profit_status"], "no_data")
+        self.assertEqual(response.context["roi_status"], "no_data")
+        self.assertContains(response, "Sem lançamentos no período")
+        self.assertContains(response, "Dados insuficientes")
+
+    def test_dashboard_marks_result_insufficient_when_expense_or_commission_is_missing(self):
+        from financeiro.models import Commission, Expense, Marketplace
+
+        marketplace, _ = Marketplace.objects.get_or_create(user=self.user, name="Magalu")
+        Commission.objects.create(
+            user=self.user, marketplace=marketplace, amount="50.00", status="approved"
+        )
+        response = self.client.get(reverse("roi:dashboard"))
+        self.assertEqual(response.context["profit_status"], "insufficient_data")
+        self.assertEqual(response.context["roi_status"], "insufficient_data")
+        self.assertContains(response, "—")
+
+        Commission.objects.filter(user=self.user).delete()
+        Expense.objects.create(user=self.user, description="Hospedagem", amount="10.00")
+        response = self.client.get(reverse("roi:dashboard"))
+        self.assertEqual(response.context["profit_status"], "insufficient_data")
+        self.assertEqual(response.context["roi_status"], "insufficient_data")
+
+    def test_zero_investment_is_undefined_not_break_even(self):
+        from financeiro.models import Commission, Expense, Marketplace
+
+        marketplace, _ = Marketplace.objects.get_or_create(user=self.user, name="Magalu")
+        Commission.objects.create(
+            user=self.user, marketplace=marketplace, amount="0.00", status="approved"
+        )
+        # save() não executa validators automaticamente; zero é inserido
+        # apenas para verificar o estado matemático de borda no dashboard.
+        Expense.objects.create(user=self.user, description="Custo zero de teste", amount="0.00")
+        response = self.client.get(reverse("roi:dashboard"))
+        self.assertEqual(response.context["profit_status"], "available")
+        self.assertEqual(response.context["roi_status"], "undefined")
+        self.assertContains(response, "Investimento zero: ROI indefinido")
+        self.assertContains(response, "Dados insuficientes")
+        self.assertNotContains(response, "Ponto de equilíbrio")
+
     def test_authenticated_pages_render(self):
         routes = [
             "roi:dashboard", "roi:automation", "roi:expenses", "roi:commissions",

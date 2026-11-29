@@ -1,7 +1,7 @@
 # Plano e execução de testes — Scallora
 
 **Atualizado em:** 27/11/2026  
-**Escopo desta revisão:** Issues 01, 02 e 03 do roadmap — cadastro, perfil, autenticação, TOTP, dispositivos confiáveis, bloqueio de tentativas, recuperação de acesso, metas, preferências e onboarding.
+**Escopo desta revisão:** Issues 01 a 06 — conta, segurança, onboarding, proveniência, Central de Integrações e serviço central de métricas. O status de cada teste é separado entre implementado, executado e homologado.
 
 ## 1. Framework adotado
 
@@ -30,8 +30,10 @@ run_tests.cmd core.test_authentication.LoginTests
 run_tests.cmd core.test_security
 run_tests.cmd core.test_profile.ProfileTests
 run_tests.cmd core.test_onboarding
+run_tests.cmd metricas
 run_tests.cmd core.test_profile.AccountDeletionTests
 run_tests.cmd core.test_test_runner
+run_tests.cmd metricas
 run_tests.cmd all
 ```
 
@@ -95,6 +97,7 @@ run_tests.cmd core.test_security
 run_tests.cmd core.test_profile
 run_tests.cmd core.test_onboarding
 run_tests.cmd core.test_test_runner
+run_tests.cmd metricas
 run_tests.cmd all
 ```
 
@@ -270,3 +273,40 @@ run_tests.cmd all
 - Eventos individuais clique/visitante/conversão/venda e atribuição CPA/ROI/LTV.
 - Conversão multi-moeda, regras financeiras e conciliação de comissões.
 - Requisições de revogação remota; o botão remove apenas credenciais locais.
+
+
+## 13. Matriz de testes — Issue 06: métricas e semântica financeira
+
+| Critério / cenário | Teste adicionado | Status nesta preparação |
+|---|---|---|
+| Percentuais usam duas casas e arredondamento `ROUND_HALF_UP` | `CentralMetricFormulaTests.test_percentage_uses_half_up_and_two_decimal_places` | Implementado; Django não executado |
+| Razões tratam numerador/denominador ausente e denominador zero | `CentralMetricFormulaTests.test_ratio_rejects_missing_or_zero_denominator` | Implementado; Django não executado |
+| ROI aplica lucro operacional / investimento × 100 e admite resultado negativo | `CentralMetricFormulaTests.test_roi_uses_net_profit_over_investment` | Implementado; Django não executado |
+| CPA, ROI e LTV mantêm fontes e somas separadas | `MetricsSnapshotTests.test_snapshot_keeps_cpa_roi_and_ltv_as_separate_sources` | Implementado; Django não executado |
+| Checkout/visitantes não são inferidos a partir de cliques | `MetricsSnapshotTests.test_missing_visitors_and_checkouts_are_not_inferred_from_clicks` | Implementado; Django não executado |
+| CTR não é calculado quando algum registro não possui impressões | `MetricsSnapshotTests.test_ctr_is_not_calculated_if_any_record_lacks_impressions` | Implementado; Django não executado |
+| Receita/ticket/vendas exigem ID estável homogêneo e `sale_value` completo | `MetricsSnapshotTests.test_sales_metrics_require_stable_id_and_sale_value_for_every_approved_row` | Implementado; Django não executado |
+| Link ativo exige `status=OK` e URL não vazia | `MetricsSnapshotTests.test_active_links_require_confirmed_status_and_nonempty_url` | Implementado; Django não executado |
+| Ausência de fonte (`no_data`) é diferente de denominador zero (`undefined`) | `MetricsSnapshotTests.test_zero_denominator_is_undefined_but_an_empty_source_is_no_data` | Implementado; Django não executado |
+| ROI não é divulgado como completo sem lançamentos aprovados e despesas | `MetricsSnapshotTests.test_roi_is_not_reported_as_complete_when_a_financial_input_is_missing` | Implementado; Django não executado |
+| LTV sem comissão aprovada atribuída não é apresentado como zero | `MetricsSnapshotTests.test_ltv_requires_at_least_one_attributed_approved_commission` | Implementado; Django não executado |
+| Taxa de reembolso não recebe fórmula inventada | `MetricsSnapshotTests.test_refund_rate_is_not_guessed_without_approved_formula` | Implementado; Django não executado |
+| Filtro de nicho no ROI limita comissões, despesas e métricas de venda | `MetricsSnapshotTests.test_roi_niche_filter_limits_both_commissions_and_expenses` | Implementado; Django não executado |
+| Cards da Home usam gasto CPA, conversões e estados centralizados, preservando zero real e distinguindo ausência | `MetricsSnapshotTests.test_home_kpis_expose_ad_spend_and_conversion_states` | Implementado; Django não executado |
+| Dashboard ROI diferencia ausência de qualquer lançamento de zero observado e não divulga resultado/ROI com cobertura incompleta | `FrontendSmokeTests.test_dashboard_does_not_present_empty_financial_inputs_as_zero`, `FrontendSmokeTests.test_dashboard_marks_result_insufficient_when_expense_or_commission_is_missing`, `FrontendSmokeTests.test_zero_investment_is_undefined_not_break_even` | Implementado; Django não executado |
+| Dashboard CPA mostra ausência sem registros e preserva zero quando existe PerformanceRecord | `MetricsTests.test_empty_dashboard_distinguishes_missing_data_from_zero`, `MetricsTests.test_dashboard_preserves_observed_zero_values_when_records_exist` | Implementado; Django não executado |
+| Dashboard, relatórios e análise LTV não exibem LTV zero sem comissão aprovada atribuída | `LTVViewTests.test_ltv_is_not_displayed_as_zero_without_attributed_approved_commission`, `LTVViewTests.test_ltv_reports_and_analysis_keep_missing_values_unavailable` | Implementado; Django não executado |
+
+**Execução recomendada:**
+
+```bat
+run_tests.cmd metricas
+run_tests.cmd cpa
+run_tests.cmd roi
+run_tests.cmd ltv
+run_tests.cmd all
+```
+
+**Resultado desta preparação:** os arquivos Python alterados passaram por compilação sintática. A suíte `metricas` e as suítes Django relacionadas **NÃO EXECUTADAS neste ambiente**, pois Django não está instalado. `manage.py check`, `makemigrations --check --dry-run`, testes de banco e benchmark de filtros também **NÃO EXECUTADOS**. Não considerar os testes adicionados como aprovados até executá-los localmente.
+
+**Fora do que os testes provam:** checkout/visitantes/reembolso, conciliação entre CPA/ROI/LTV, moeda estrangeira, fuso horário por usuário, API real, performance em carga e definição final de lucro líquido continuam pendentes de dados, decisões ou ambiente próprios.

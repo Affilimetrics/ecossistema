@@ -26,6 +26,24 @@ class MetricsTests(TestCase):
     def test_dashboard_requires_login(self):
         response = Client().get("/cpa/")
         self.assertEqual(response.status_code, 302)
+
+    def test_empty_dashboard_distinguishes_missing_data_from_zero(self):
+        self.client.force_login(self.user)
+        response = self.client.get("/cpa/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["data"]["record_count"], 0)
+        self.assertContains(response, "Sem registros no período")
+
+    def test_dashboard_preserves_observed_zero_values_when_records_exist(self):
+        PerformanceRecord.objects.create(
+            user=self.user, campaign=self.campaign, date=date.today(),
+            spend=Decimal("0.00"), clicks=0, conversions=0,
+        )
+        self.client.force_login(self.user)
+        response = self.client.get("/cpa/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["data"]["record_count"], 1)
+        self.assertContains(response, "Total registrado no período")
     def test_cross_account_campaign_reference_is_rejected(self):
         other = get_user_model().objects.create_user(username="other_owner", password="StrongPass123!")
         foreign_campaign = Campaign.objects.create(user=other, name="Private campaign")

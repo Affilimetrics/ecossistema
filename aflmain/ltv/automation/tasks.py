@@ -2,6 +2,7 @@ from decimal import Decimal
 from django.db.models import Sum
 from django.utils import timezone
 from ltv.analytics.metrics import ZERO
+from core.metrics import safe_ratio
 from ltv.models import Acquisition, Commission, LTVSnapshot, AutomationRun, AutomationSettings
 
 
@@ -12,7 +13,7 @@ def run_user_maintenance(user):
         attributed = Commission.objects.filter(user=user, status="approved", acquisition__isnull=False).aggregate(total=Sum("amount"))["total"] or ZERO
         pending = Commission.objects.filter(user=user, status="pending").aggregate(total=Sum("amount"))["total"] or ZERO
         acquisitions = Acquisition.objects.filter(user=user).count()
-        average = (attributed / acquisitions).quantize(Decimal("0.01")) if acquisitions else ZERO
+        average = safe_ratio(attributed, acquisitions) if acquisitions else ZERO
         LTVSnapshot.objects.update_or_create(
             user=user, snapshot_date=timezone.localdate(),
             defaults={"approved_total": approved, "pending_total": pending,

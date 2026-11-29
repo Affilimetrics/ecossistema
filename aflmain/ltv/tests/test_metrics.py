@@ -70,6 +70,27 @@ class LTVViewTests(TestCase):
         self.assertContains(response, "/static/ltv/css/variables.css")
         self.assertContains(response, "Ainda não há comissões aprovadas")
 
+    def test_ltv_is_not_displayed_as_zero_without_attributed_approved_commission(self):
+        self.client.login(username="view-user", password="SafePassword123!")
+        Acquisition.objects.create(
+            user=self.user, external_reference="acq-no-approved-commission",
+            acquired_at=timezone.now(), attribution_method="external_id",
+        )
+        response = self.client.get(reverse("ltv:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["metrics"]["attributed_count"], 0)
+        self.assertContains(response, "Aguardando comissão aprovada atribuída")
+        self.assertContains(response, '<strong class="kpi-value">—</strong>', html=False)
+
+    def test_ltv_reports_and_analysis_keep_missing_values_unavailable(self):
+        self.client.login(username="view-user", password="SafePassword123!")
+        routes = [reverse("ltv:reports"), reverse("ltv:analysis")]
+        for route in routes:
+            with self.subTest(route=route):
+                response = self.client.get(route)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "—")
+
     def test_user_cannot_see_another_users_acquisitions(self):
         other = User.objects.create_user(username="other-view", password="SafePassword123!")
         Acquisition.objects.create(user=other, external_reference="secret-reference")

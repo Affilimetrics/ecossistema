@@ -48,10 +48,8 @@ from ads_manager.models import ConnectedAccount, AdAccount, Campaign
 from ads_manager.services.campaign_sync import synchronize_campaigns
 from ads_manager.services.meta import MetaAPIError
 from ads_manager.services.encryption import TokenEncryptionError
-from ltv.analytics.metrics import dashboard_metrics as ltv_dashboard_metrics
-from cpa.analytics import build_dashboard_data as cpa_build_dashboard_data
+from .analytics import build_metrics_snapshot
 from cpa.models import Campaign as CPACampaign
-from financeiro.services.indicadores import dashboard_metrics as roi_dashboard_metrics
 
 
 
@@ -143,14 +141,13 @@ def home(request):
         ultima_execucao and (ultima_execucao.categorias or ultima_execucao.keywords)
     )
     produto_chefe = obter_produto_chefe_usuario(request.user)
-    # O resumo da Home e o dashboard Avançado > LTV Manager consultam
-    # as mesmas tabelas e a mesma função de métricas, sem duplicar snapshots.
-    ltv_metrics = ltv_dashboard_metrics(request.user)
-    # CPA usa os mesmos 30 dias padrão do painel CPA; agregações calculadas no banco.
-    cpa_metrics = cpa_build_dashboard_data(request.user, include_details=False)
+    # A Home consome a fachada central; cada domínio mantém seu escopo e
+    # fonte de verdade (CPA 30 dias, ROI/LTV histórico completo).
+    metrics_snapshot = build_metrics_snapshot(request.user)
+    ltv_metrics = metrics_snapshot["domains"]["ltv"]
+    cpa_metrics = metrics_snapshot["domains"]["cpa"]
+    roi_metrics = metrics_snapshot["domains"]["roi"]
     cpa_active_campaigns_count = CPACampaign.objects.filter(user=request.user, is_active=True).count()
-    # ROI usa a mesma função e o mesmo escopo padrão do dashboard ROI (todo o histórico).
-    roi_metrics = roi_dashboard_metrics(request.user)
 
     # A visão geral e a aba Avançado > Tráfego Pago usam o mesmo snapshot
     # persistido de campanhas e a mesma conta selecionada na sessão.
@@ -197,6 +194,7 @@ def home(request):
         "cpa_metrics": cpa_metrics,
         "cpa_active_campaigns_count": cpa_active_campaigns_count,
         "roi_metrics": roi_metrics,
+        "metrics_snapshot": metrics_snapshot,
     })
 
 

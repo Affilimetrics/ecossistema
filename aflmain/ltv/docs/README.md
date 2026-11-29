@@ -31,7 +31,7 @@ O LTV mantém sua navegação interna para dashboard, análise, coortes, aquisi�
 
 ## Dados compartilhados com a Home
 
-A Home principal exibe um resumo do LTV médio, comissões aprovadas, aquisições e comissões pendentes. O resumo não possui tabela, cache ou fórmula paralela: ele usa `ltv.analytics.metrics.dashboard_metrics(request.user)`, a mesma função chamada pela dashboard completa `/ltv/dashboard/`.
+A Home principal exibe LTV médio, comissões aprovadas, aquisições e comissões pendentes. O LTV médio usa `metrics.ltv` da fachada `core.analytics.build_metrics_snapshot` e só aparece quando o estado é `available`; os totais e contagens vêm de `domains.ltv`, fornecido pelo agregador `ltv.analytics.metrics.dashboard_metrics`. Os helpers compartilhados de razão/percentual estão em `core.metrics`.
 
 Os dados pertencem ao usuário autenticado. Todos os registros operacionais são filtrados por `user`; formulários limitam as relações ao proprietário e views de edição/exclusão verificam o mesmo vínculo. A instalação inicial também cria dimensões padrão para usuários já existentes por meio da migration `0002_seed_existing_users`.
 
@@ -87,3 +87,7 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 - `ltv/static/ltv/`: CSS e JavaScript isolados no namespace estático `ltv/`.
 - `docs/modelo_importacao_comissoes.csv`: modelo de cabeçalho de importação.
 - `docs/INTEGRACOES_EXTERNAS.md`: contrato de extensão para conectores futuros.
+
+## Consistência de exibição — Issue 06
+
+**Regra de exibição:** o dashboard, relatórios e análises mostram LTV médio somente quando há pelo menos uma aquisição e uma comissão aprovada atribuída. Sem comissão atribuída, o valor é `—` (não R$ 0,00 presumido); com uma comissão atribuída cujo valor efetivo seja zero, o zero observado é mantido. Totais de comissões aprovadas/pendentes também mostram `—` quando não existe registro naquele status.

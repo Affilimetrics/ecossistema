@@ -161,3 +161,8 @@ A importação confirmada de `cpa.PerformanceRecord` registra proveniência em `
 - Não converter automaticamente cliques/conversões CPA em aquisição LTV, venda ou comissão ROI. Atributos semelhantes não constituem evidência de atribuição.
 
 A implementação transversal, as limitações do inventário e os testes encontram-se em `../../docs/MODELO_CANONICO_DADOS.md` e `../../docs/TESTES.md` (Issue 04). Executar as verificações Django e testes de importação antes da homologação.
+
+
+## 13. Métricas centralizadas — Issue 06
+
+CPC/CPA e conversões por clique usam `core.metrics.safe_ratio`/`percentage` com Decimal e ROUND_HALF_UP. `conversion_rate` permanece como chave Python legada e `conversion_rate_percent` como campo API legado; a semântica é conversões/cliques, não conversões/visitantes. O campo recomendado é `click_to_conversion_rate`/`click_to_conversion_rate_percent`. CTR só fica disponível com impressões preenchidas em todos os registros do recorte. A Home usa `core.analytics.build_metrics_snapshot`, que chama este módulo em totais sem detalhamento. No dashboard do CPA, gasto, cliques e conversões são exibidos como ausentes (`—`) quando não há `PerformanceRecord` no período; se houver registro com valor zero, o zero observado é preservado. Checkout e visitantes não existem como eventos nesta base. Consulte `../docs/BIBLIA_RECONSTRUCAO.md` seção 24.

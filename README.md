@@ -6,9 +6,11 @@ O projeto Django principal está em [`aflmain/`](aflmain/).
 - Arquitetura geral e reconstrução: [`aflmain/docs/BIBLIA_RECONSTRUCAO.md`](aflmain/docs/BIBLIA_RECONSTRUCAO.md)
 - Mapa de integração e operação dos quatro módulos avançados e da Central de Integrações: [`aflmain/docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md`](aflmain/docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md)
 - Central de Integrações e capacidades por provedor: [`aflmain/integrations/README.md`](aflmain/integrations/README.md).
+- Inventário da revisão documental Commit 6: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md).
 - Inventário da revisão documental Commit 5: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md).
 - Implementação do desktop: [`aflmain/docs/IMPLEMENTACAO_DESKTOP.md`](aflmain/docs/IMPLEMENTACAO_DESKTOP.md)
 - Modelo canônico e proveniência: [`aflmain/docs/MODELO_CANONICO_DADOS.md`](aflmain/docs/MODELO_CANONICO_DADOS.md)
+- Serviço central de métricas e fórmulas — Issue 06: seção 24 da Bíblia e seção 12 do modelo canônico.
 - Elicitação de requisitos fonte e divergências: [`aflmain/docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md`](aflmain/docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md) (planilha original preservada em `aflmain/docs/fontes/`).
 - Impedimentos, soluções e estado pós-Issue 05: [`aflmain/docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md`](aflmain/docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md).
 - Renomeação e compatibilidade Scallora: [`aflmain/docs/RENOMEACAO_SCALLORA.md`](aflmain/docs/RENOMEACAO_SCALLORA.md)
@@ -40,3 +42,10 @@ A Issue 04 adiciona identidade e proveniência transversal sem unificar os model
 - Nenhuma chamada de API externa foi homologada com credenciais reais nesta execução: **NÃO TESTADA, EXIGE API**. Testes automatizados existentes mockam respostas externas.
 - Configure `CREDENTIAL_ENCRYPTION_KEY`, variáveis OAuth Magalu/Mercado Livre e credenciais Amazon conforme `aflmain/.env.example`. Leia a seção 23 da Bíblia e a matriz da Issue 05 antes de ativar.
 - A mensagem de commit prevista é `feat(integrations): centralizar conexões e sincronizações`. O ZIP não contém `.git`; portanto, nenhum commit Git foi criado.
+
+
+## Commit 06 — Serviço central de métricas (27/11/2026)
+
+A Issue 06 adiciona `core.metrics` (fórmulas Decimal e arredondamento) e `core.analytics.build_metrics_snapshot` (fachada de métricas por domínio). A Home passa a consumir a fachada. CPC, CPA, CTR, conversões por clique, investimento, ROI Manager local, LTV atribuído, links ativos e métricas de venda com identidade suficiente são expostos com fórmula/status. Checkout, conversão por visitante e taxa de reembolso permanecem `insufficient_data` por ausência de eventos ou definição formal. ROI não é lucro líquido consolidado; `DEC-02` continua pendente.
+
+Os testes da Issue 06 foram adicionados em `core/test_metrics.py` e à suíte `run_tests.cmd metricas`, porém não foram executados nesta preparação, porque o ambiente não tem Django instalado. Execute `run_tests.cmd metricas`, as suítes CPA/ROI/LTV e `run_tests.cmd all` antes de promover. Commit previsto: `feat(analytics): centralizar métricas e fórmulas financeiras`. O ZIP não contém `.git`; nenhum commit Git real foi criado.

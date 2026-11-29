@@ -15,6 +15,7 @@ ALL_TEST_LABELS = [
     "core.test_profile",
     "core.test_onboarding",
     "core.test_data_provenance",
+    "core.test_metrics",
     "core.tests",
     "core.test_advanced_tools",
     "core.test_desktop_api",
@@ -53,6 +54,11 @@ TEST_SUITES = {
         "title": "Perfil e preferências",
         "description": "Dados pessoais, e-mail, metas, fuso, preferências, senha e foto de perfil.",
         "labels": ["core.test_profile.ProfileTests"],
+    },
+    "metricas": {
+        "title": "Fórmulas e métricas centralizadas",
+        "description": "Fórmulas decimais, ausência versus zero observado e regressão dos dashboards CPA, ROI e LTV.",
+        "labels": ["core.test_metrics", "cpa.tests.test_analytics", "ltv.tests.test_metrics", "financeiro.tests.test_frontend", "financeiro.tests.test_roi"],
     },
     "dados": {
         "title": "Modelo canônico e proveniência de dados",

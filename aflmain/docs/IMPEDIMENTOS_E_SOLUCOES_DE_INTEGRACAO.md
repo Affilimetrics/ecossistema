@@ -435,3 +435,34 @@ A planilha fonte permanece imutável. O documento `docs/ELICITACAO_REQUISITOS_FO
 | CPF/idade | parecer de privacidade/base legal e fornecedor autorizado | fluxo seguro e auditado, sem persistir CPF sem necessidade |
 
 **Princípio de encerramento:** impedimento só muda para resolvido depois de evidência real, teste automatizado/operacional e documentação. “API codificada”, “token recebido” ou “mock aprovado” não equivalem a conector homologado.
+
+
+## 10. Atualização pós-Commit 06 — métricas, fórmulas e semântica financeira
+
+### 10.1 O que foi implementado no código
+
+- `core.metrics` centraliza razões/percentuais/ROI e arredondamento Decimal `ROUND_HALF_UP`.
+- `core.analytics.build_metrics_snapshot` consolida leituras da CPA, ROI, LTV e catálogo, mantendo cada origem separada. A Home consome essa fachada.
+- CPC, CPA, CTR (com cobertura total de impressões), conversões por clique, cliques totais, gasto de anúncios CPA, investimento do ROI, resultado/ROI do ROI Manager, LTV atribuído, links ativos e métricas de venda/ticket condicionalmente identificadas são expostos com status e fórmula.
+- Home e dashboards de domínio distinguem ausência de linhas de origem de zero observado. CPA usa `record_count`; ROI expõe `profit_status`/`roi_status` e não apresenta resultado operacional como completo sem comissão aprovada e despesa; LTV não exibe média sem aquisição e comissão aprovada atribuída. Relatórios e análise LTV seguem a mesma regra.
+- Filtros são específicos por domínio. CPA: data/plataforma/canal; ROI: data/marketplace/campanha/produto/nicho; LTV: marketplace/campanha/produto/canal/nicho.
+- Fórmulas repetidas em CPA, ROI e LTV passaram a usar helpers comuns para percentuais/razões. A API CPA mantém a chave legada `conversion_rate_percent` por compatibilidade e inclui a chave descritiva `click_to_conversion_rate_percent`; ambas são conversões por clique, não por visitante.
+
+### 10.2 Impedimentos que permanecem
+
+| Ponto | Estado após Issue 06 | Condição de encerramento |
+|---|---|---|
+| Checkout / visitantes | **Não implementado; exige fonte de evento**. Os modelos só têm cliques/conversões agregados CPA e aquisições LTV; não existe evento universal de checkout/visitante | API/exportação com IDs estáveis e timestamps, definição de identidade e retenção; então implementar ingestão e testes |
+| Taxa de reembolso | **Não implementada; exige decisão de regra**. A planilha não define taxa por quantidade ou por valor | Aprovar numerador/denominador, statuses, janela e tratamento de reembolso parcial em DEC-02 |
+| Lucro líquido consolidado | **Não implementado; exige decisão de produto/financeiro**. O ROI Manager mantém comissão aprovada − despesas; isso não abrange necessariamente mídia, custos operacionais, estorno ou receita bruta | Aprovar composição, período, origem e regra de atribuição em DEC-02 |
+| Moedas | **BRL-only nos fluxos atuais; multi-moeda não implementada** | Adicionar `currency` aos registros necessários, definir moeda-base, fonte/instante de câmbio e testes |
+| Timezone por usuário | **Não aplicado aos agregadores**. CPA/ROI usam datas e LTV timestamps sob timezone ativa do Django; perfil possui preferência separada | Definir conversão de datas e usar timezone de perfil com testes de borda DST/período |
+| Atribuição CPA/ROI/LTV | **Não implementada por inferência**. Fachada mantém domínios separados | ID transacional comum + regra formal + vínculo auditável; sem correspondência por valor/data/nome |
+| Produto/nicho unificado | **Parcial por domínio**. Filtros existem, mas as categorias pertencem a tabelas distintas | Chave de taxonomia/mapeamento aprovada; não unir strings por semelhança |
+| Benchmark de filtros | **Não testado, exige ambiente de carga**. As somas são agregadas no banco, mas não há prova do alvo de 2 segundos | Massa representativa, hardware/carga e métricas de latência/erro |
+
+### 10.3 Validação desta entrega
+
+Os testes de fórmula e integração de snapshot foram adicionados, inclusive denominador zero, fontes vazias, cobertura de impressões, IDs homogêneos, filtros de nicho e ausência de entradas financeiras. Testes de regressão de tela também cobrem ausência versus zero observado em CPA/ROI/LTV e LTV sem comissão atribuída. Os arquivos Python alterados passaram pela compilação sintática. A suíte Django, `manage.py check`, `makemigrations --check --dry-run` e benchmarks **NÃO EXECUTADOS neste ambiente porque Django não está instalado**. Não são testes de API; não há endpoint externo necessário para validar o helper matemático, mas os dados reais e as regras financeiras ainda precisam da validação do projeto.
+
+`DEC-02` permanece aberta. A Issue 06 está implementada parcialmente e não deve ser marcada como concluída/homologada até validar a suíte e obter a decisão financeira. Consulte `docs/TESTES.md` seção 13 e `docs/BIBLIA_RECONSTRUCAO.md` seção 24.

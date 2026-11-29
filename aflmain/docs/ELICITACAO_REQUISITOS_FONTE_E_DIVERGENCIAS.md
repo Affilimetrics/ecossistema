@@ -43,6 +43,27 @@ O texto/objetivo abaixo resume cada linha da planilha, sem transformar lacunas e
 - **RF017:** a ação automática implementada nesta entrega é limitada a Amazon Associates / Creators API para produtos cujo ASIN possa ser identificado e cuja API retorne `detailPageURL` com o Partner Tag exato. Não representa suporte universal nem confirmação de elegibilidade para comissão. Mercado Livre e Shopee possuem instruções para geração manual nos portais oficiais; Magalu não possui fluxo automático validado nesta entrega. A gravação automática de links externos de Mercado Livre/Shopee não foi implementada.
 - RF005/RF006/RF007/RF008/RF009/RF013 não são concluídos por esta Issue: os registros importados/sincronizados ainda não significam que a plataforma forneça eventos individuais ou que as fórmulas financeiras estejam aprovadas. Permanecem no escopo das Issues 06/07 e decisões associadas.
 
+
+
+### 2.2 Relação da Issue 06 com a fonte original
+
+A Issue 06 implementa a camada de fórmulas a partir dos campos realmente existentes, sem alterar a planilha fonte:
+
+| Requisito / regra fonte | Implementação atual | Lacuna que permanece |
+|---|---|---|
+| RF005 — comparação de vendas e cliques | Serviço central expõe cliques agregados CPA e vendas identificadas no ROI quando há ID e `sale_value` suficientes | Não há evento individual ou fonte comum para comparar/atribuir cliques e vendas entre domínios; gráfico comparativo pertence à Issue 07 |
+| RF006 — produto mais rentável/conversão `conversões ÷ visitantes × 100` | Fórmula registrada; conversões por clique é nomeada como auxiliar e separada | Não há visitantes individuais; cálculo por visitante e classificação do produto mais rentável não são fabricados nesta Issue |
+| RF008 — custo/meta/lucro no termômetro | Investimento e resultado operacional do ROI Manager são expostos em escopo local | Termômetro e cor são Issue 07; lucro líquido global aguarda DEC-02 |
+| RF009 — faturamento bruto, quantidade vendida, lucro, links, conversão | Links ativos, vendas identificadas, valor de venda informado e resultado ROI local são expostos quando há cobertura | Sem pedido/ID/valor completo o faturamento e quantidade ficam insuficientes; conversão por visitante indisponível |
+| RF013 — ROI, checkout, conversão, investimento, vendidos, lucro, faturamento, links, CPC/CPA, cliques e reembolso | Fachada central lista fontes/fórmulas/status; CPC, CPA, cliques, investimento, links e subconjunto de vendas são calculados | Checkout e visitantes não existem como eventos; reembolso não tem fórmula aprovada; lucro líquido global aguarda DEC-02; tela Avançado é Issue 09 |
+| Regra de negócio sem ID — checkout = checkouts/cliques × 100 | Fórmula preservada no catálogo | Sem entidade/evento de checkout; `insufficient_data` |
+| Regra de negócio sem ID — conversão = conversões/visitantes × 100 | Fórmula preservada no catálogo | Sem visitante individual; não usar clique como substituto; `insufficient_data` |
+| Regra de negócio sem ID — ROI = lucro líquido/investimento × 100 | ROI Manager mantém cálculo operacional local com Decimal | A definição do lucro líquido global e sua composição não foi aprovada; `DEC-02` |
+
+A fachada `core.analytics.build_metrics_snapshot` conserva três escopos: CPA (últimos 30 dias por padrão, filtros de data/plataforma/canal), ROI (histórico completo por padrão, filtros de data/marketplace/campanha/produto/nicho) e LTV (histórico completo por padrão, filtros dimensionais). Isso não é um filtro universal, porque as chaves/taxonomias dos módulos não são equivalentes.
+
+Todos os resultados têm estado explícito: `available`, `no_data`, `undefined` ou `insufficient_data`. Os valores sem cobertura não viram zero. O cálculo em BRL não significa que o modelo seja multi-moeda; o fuso de métricas usa a timezone ativa do Django e ainda não aplica `PerfilUsuario.timezone`.
+
 ## 3. Requisitos não funcionais na fonte
 
 | ID na planilha | Nome/objetivo registrado | Situação/observação |

@@ -33,7 +33,7 @@ O LTV mantém sua navegação interna para dashboard, análise, coortes, aquisi�
 
 ## Dados compartilhados com a Home
 
-A Home principal exibe um resumo do LTV médio, comissões aprovadas, aquisições e comissões pendentes. O resumo não possui tabela, cache ou fórmula paralela: ele usa `ltv.analytics.metrics.dashboard_metrics(request.user)`, a mesma função chamada pela dashboard completa `/ltv/dashboard/`.
+A Home principal exibe LTV médio, comissões aprovadas, aquisições e comissões pendentes. O LTV médio usa `metrics.ltv` de `core.analytics.build_metrics_snapshot(request.user)` e só aparece quando seu status é `available`; as contagens e totais de domínio vêm de `domains.ltv`, calculado por `ltv.analytics.metrics.dashboard_metrics`. A dashboard LTV continua chamando o agregador do domínio. Ambos usam os helpers `core.metrics` para razões e percentuais.
 
 Os dados pertencem ao usuário autenticado. Todos os registros operacionais são filtrados por `user`; formulários limitam as relações ao proprietário e views de edição/exclusão verificam o mesmo vínculo. A instalação inicial também cria dimensões padrão para usuários já existentes por meio da migration `0002_seed_existing_users`.
 
@@ -89,3 +89,10 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 - `ltv/static/ltv/`: CSS e JavaScript isolados no namespace estático `ltv/`.
 - `docs/modelo_importacao_comissoes.csv`: modelo de cabeçalho de importação.
 - `docs/INTEGRACOES_EXTERNAS.md`: contrato de extensão para conectores futuros.
+
+
+## Métricas centrais — Issue 06
+
+O LTV observado permanece `comissões aprovadas atribuídas / aquisições cadastradas`; pendentes e aprovações sem vínculo não entram no numerador. `ltv.analytics.metrics.dashboard_metrics` expõe `attributed_count` para a fachada distinguir aquisições sem qualquer comissão atribuída de um LTV efetivo. No snapshot central, aquisições sem comissão aprovada atribuída ficam `insufficient_data`, não LTV zero. Razões, médias de coorte e snapshots utilizam `core.metrics.safe_ratio` e `quantize_decimal`. O período padrão do LTV continua histórico completo; os timestamps são agregados com a timezone ativa do Django e ainda não com o fuso por usuário.
+
+**Regra de exibição:** o dashboard, relatórios e análises mostram LTV médio somente quando há pelo menos uma aquisição e uma comissão aprovada atribuída. Sem comissão atribuída, o valor é `—` (não R$ 0,00 presumido); com uma comissão atribuída cujo valor efetivo seja zero, o zero observado é mantido. Totais de comissões aprovadas/pendentes também mostram `—` quando não existe registro naquele status.

@@ -62,11 +62,11 @@ O `config/`, `manage.py`, settings, urls, autenticação e templates de signup i
 
 ### `cpa/`
 
-CPA Manager: campanhas, dimensões, métricas de mídia, importações e API somente leitura. Autenticação central; namespace `cpa`; resumo Home por `cpa.analytics.build_dashboard_data`.
+CPA Manager: campanhas, dimensões, métricas de mídia, importações e API somente leitura. Autenticação central; namespace `cpa`; Home pela fachada `core.analytics.build_metrics_snapshot`, que usa `cpa.analytics.build_dashboard_data` como fonte CPA.
 
 ### `financeiro/`
 
-ROI Manager: investimentos, comissões, produtos, campanhas, auditoria e automações locais. Namespace `roi`; resumo Home pela função `financeiro.services.indicadores.dashboard_metrics`.
+ROI Manager: investimentos, comissões, produtos, campanhas, auditoria e automações locais. Namespace `roi`; Home pela fachada `core.analytics.build_metrics_snapshot`, que chama `financeiro.services.indicadores.dashboard_metrics` e aplica estados de disponibilidade.
 
 ### Desktop
 
@@ -266,7 +266,7 @@ O módulo conserva sua navegação interna e sua identidade visual, mas usa uma 
 
 ### 14.2 Integração da Home e fonte de dados
 
-`core.views.home` importa `dashboard_metrics` como `ltv_dashboard_metrics` e inclui o resultado em `ltv_metrics`. `core/templates/core/home.html` exibe LTV médio, comissões aprovadas, aquisições e pendências. `ltv.views.dashboard` chama a mesma função para a dashboard completa. O par de telas não deve criar tabelas de resumo próprias, duplicar métricas nem usar cache divergente.
+`core.views.home` chama `core.analytics.build_metrics_snapshot(request.user)` e passa o snapshot central ao template. O card de LTV usa `metrics_snapshot.metrics.ltv`, exibindo valor somente quando o estado é `available`; os totais e contagens de comissões/aquisições vêm de `domains.ltv`. `ltv.views.dashboard` continua usando `ltv.analytics.metrics.dashboard_metrics` para gráficos e análises do domínio. Não duplicar fórmulas ou manter cache divergente.
 
 A função está em `ltv/analytics/metrics.py`. As métricas derivam de `Acquisition` e `Commission` filtradas pelo usuário autenticado. LTV médio é comissão aprovada e atribuída dividida pelo total de aquisições cadastradas, conforme a regra do módulo; o total aprovado inclui comissões aprovadas mesmo sem atribuição, enquanto `attributed_total` exclui as não atribuídas. Pendentes permanecem em indicador separado.
 
@@ -338,11 +338,11 @@ Não anunciar conectores de marketplaces como ativos: a entrega contém apenas o
 
 ## 15. CPA Manager — reconstrução integrada
 
-`cpa/` é app Django no projeto principal; `cpa.apps.CpaConfig` em `INSTALLED_APPS`, URL prefix `/cpa/`, namespace `cpa`. Não copiar settings, banco, login ou cadastro do ZIP independente. O app usa autenticação principal, modelos por usuário, templates `cpa/templates/cpa/`, assets `cpa/static/cpa/`. `0002_seed_existing_users` cria defaults de platform/channel para usuários existentes em lotes idempotentes; o signal usa `bulk_create` para novos usuários. API: `/cpa/api/v1/metrics/` com sessão/Bearer token. Home e CPA dashboard usam a mesma função `build_dashboard_data`; a Home ativa `include_details=False` e consulta somente totais, enquanto a tela completa agrega por dia/campanha no banco. Testes: `python manage.py test cpa core.test_advanced_tools`. Documentação completa: `cpa/README.md` e `cpa/docs/BIBLIA_RECONSTRUCAO.md`.
+`cpa/` é app Django no projeto principal; `cpa.apps.CpaConfig` em `INSTALLED_APPS`, URL prefix `/cpa/`, namespace `cpa`. Não copiar settings, banco, login ou cadastro do ZIP independente. O app usa autenticação principal, modelos por usuário, templates `cpa/templates/cpa/`, assets `cpa/static/cpa/`. `0002_seed_existing_users` cria defaults de platform/channel para usuários existentes em lotes idempotentes; o signal usa `bulk_create` para novos usuários. API: `/cpa/api/v1/metrics/` com sessão/Bearer token. A Home chama `core.analytics.build_metrics_snapshot`, que consulta `build_dashboard_data(include_details=False)` e usa seus valores/estados para os cards; a tela CPA agrega por dia/campanha no banco. Testes: `python manage.py test cpa core.test_advanced_tools core.test_metrics`. Documentação completa: `cpa/README.md` e `cpa/docs/BIBLIA_RECONSTRUCAO.md`.
 
 ## 16. ROI Manager — reconstrução integrada
 
-`financeiro/` é o app ROI, com namespace `/roi/` e `roi:`. Usa sessão, usuário e banco do ecossistema. O schema está em `financeiro/migrations/0001_initial.py`; dimensões são criadas idempotentemente por `ensure_user_defaults`. Templates `financeiro/templates/roi/`, assets `financeiro/static/roi/`. A Home e o dashboard usam `financeiro.services.indicadores.dashboard_metrics`. `ROI_INBOX_DIR` configura pasta base de importações locais; comando `python manage.py executar_automacoes [--loop --interval 900]` roda fora do web worker. Testes: `python manage.py test financeiro core.test_advanced_tools`. Documentação: `financeiro/README.md` e `financeiro/BIBLIA_RECONSTRUCAO.md`.
+`financeiro/` é o app ROI, com namespace `/roi/` e `roi:`. Usa sessão, usuário e banco do ecossistema. O schema está em `financeiro/migrations/0001_initial.py`; dimensões são criadas idempotentemente por `ensure_user_defaults`. Templates `financeiro/templates/roi/`, assets `financeiro/static/roi/`. O dashboard usa `financeiro.services.indicadores.dashboard_metrics`; a Home chama a fachada `core.analytics.build_metrics_snapshot`, que expõe os indicadores ROI com estados de cobertura. `ROI_INBOX_DIR` configura pasta base de importações locais; comando `python manage.py executar_automacoes [--loop --interval 900]` roda fora do web worker. Testes: `python manage.py test financeiro core.test_advanced_tools core.test_metrics`. Documentação: `financeiro/README.md` e `financeiro/BIBLIA_RECONSTRUCAO.md`.
 
 ## 17. Rotas avançadas integradas
 
@@ -360,7 +360,7 @@ Os quatro módulos aparecem no disclosure global **Avançado**. As interfaces in
 
 ## 18. Fronteiras entre CPA, ROI e LTV
 
-CPA, ROI e LTV partilham usuário, sessão, banco e processo Django, mas não compartilham automaticamente eventos financeiros. CPA registra campanhas/gastos/cliques/conversões; ROI registra despesas e comissões agregadas para resultado operacional; LTV registra aquisições e comissões com regras de atribuição/lifetime value. Não tratar conversão como comissão ou receita; não copiar linha entre apps sem conciliação e identificadores estáveis. Home agrega via serviços de domínio individuais e não persiste snapshots paralelos.
+CPA, ROI e LTV partilham usuário, sessão, banco e processo Django, mas não compartilham automaticamente eventos financeiros. CPA registra campanhas/gastos/cliques/conversões; ROI registra despesas e comissões agregadas para resultado operacional; LTV registra aquisições e comissões com regras de atribuição/lifetime value. Não tratar conversão como comissão ou receita; não copiar linha entre apps sem conciliação e identificadores estáveis. A Home consulta `core.analytics.build_metrics_snapshot`, que chama os agregadores de cada domínio, expõe status/fórmulas/escopos e não persiste snapshots paralelos.
 
 
 ## 19. Conta, autenticação e perfil — Issue 01 do roadmap
@@ -559,3 +559,56 @@ Modelo baixável: `integrations/static/integrations/modelo_importacao_historica.
 `integrations.tests` contém casos com mocks: login/escopo do dashboard, catálogo de capabilities, validação de URL Amazon, importação BRL/ID externo e reimportação idempotente, armazenamento cifrado, sync Magalu com payload simulado e separação entre pedido seller e comissão. `desktop_app.tests.test_ml_output` tem três testes de parser decimal/centavos. Nesta preparação, `compileall` passou e os três testes `unittest` do Desktop passaram. Os testes Django e migrations **não foram executados** por ausência de Django neste ambiente. APIs externas **NÃO TESTADAS, EXIGEM API/credenciais autorizadas**.
 
 **Commit previsto:** `feat(integrations): centralizar conexões e sincronizações`. O ZIP não contém `.git`; não foi criado commit real.
+
+
+## 24. Serviço central de métricas e fórmulas — Issue 06
+
+### 24.1 Arquivos e fronteiras
+
+- `core/metrics.py`: helpers independentes de ORM (`as_decimal`, `quantize_decimal`, `safe_ratio`, `percentage`, `roi_percentage`) e catálogo `METRIC_DEFINITIONS`. Usa `Decimal` e `ROUND_HALF_UP`; razões têm duas casas por padrão.
+- `core/analytics.py`: fachada `build_metrics_snapshot(user, ...)`, que chama agregadores oficiais e retorna `domains`, `metrics`, `definitions` e `scopes`. A Home a consome em `core.views.home`; não criar cálculos paralelos em view/template.
+- `cpa/analytics.py`: agregação SQL dos totais CPA, CPC, CPA, cliques, conversões, impressões, CTR e taxa auxiliar conversões/cliques. A série é agrupada no banco.
+- `financeiro/services/indicadores.py` e `financeiro/services/roi.py`: totais financeiros ROI e fórmula já usada no módulo; os indicadores informam contagens, filtro de nicho e os estados `profit_status`/`roi_status`, sem expor resultado/ROI como disponível quando falta comissão aprovada ou despesa.
+- `ltv/analytics/metrics.py`: LTV observado, dimensões e coortes; filtros de marketplace/produto/campanha/canal/nicho; expõe `attributed_count` para distinguir aquisição sem comissão atribuída.
+
+### 24.2 Status das métricas
+
+| Status | Significado | Regra |
+|---|---|---|
+| `available` | há fonte suficiente e cálculo definido | valor pode ser mostrado |
+| `no_data` | não há linha de origem no recorte | valor é `None`, não zero presumido |
+| `undefined` | há origem, mas o denominador é zero | valor é `None`; não dividir |
+| `insufficient_data` | há alguma origem, mas falta cobertura, identidade, campo ou regra | valor é `None`; explicar o motivo |
+
+### 24.3 Métricas disponíveis e restrições
+
+- CPA: CPC = gasto / cliques; CPA = gasto / conversões; CTR = cliques / impressões × 100; conversões por clique = conversões / cliques × 100. CPC/CPA usam razão entre somas. CTR só é disponível quando todos os registros do recorte têm impressões.
+- Cliques totais: soma dos `PerformanceRecord.clicks` no escopo do CPA. Não equivale a visitantes únicos.
+- Investimento: soma de `financeiro.Expense` no escopo do ROI. Não soma o gasto agregado do CPA automaticamente.
+- ROI local: usa o resultado já adotado no ROI Manager — comissão aprovada menos despesas, dividido pelo investimento. A fachada exige ao menos uma comissão aprovada e uma despesa no recorte para considerar os dados completos. Não declarar o resultado como lucro líquido global antes da `DEC-02`.
+- LTV médio: comissões aprovadas atribuídas divididas pelo número de aquisições do escopo LTV. Comissão pendente ou aprovada sem aquisição não entra no numerador. Sem comissões aprovadas atribuídas, a fachada informa `insufficient_data`, não LTV zero.
+- Faturamento bruto informado e ticket médio: usam `financeiro.Commission.sale_value` apenas se todas as comissões aprovadas no recorte tiverem `order_id` homogêneo ou `transaction_id` homogêneo e `sale_value`. É um subconjunto do ROI Manager, não faturamento universal da plataforma.
+- Vendas identificadas: contagem de linhas de comissão que satisfazem a regra de identidade homogênea. Não contar `core.Produto.vendas_count` como evento individual ou somá-lo com pedidos externos.
+- Links ativos: contagem de `core.Afiliado` com `status='OK'` e URL não vazia; não prova venda, clique ou comissão.
+- Checkout, conversão por visitante e taxa de reembolso ficam `insufficient_data`: não existe evento universal de checkout/visitante e a planilha não escolhe se reembolso é taxa por quantidade ou por valor.
+
+### 24.4 Escopos, moeda e tempo
+
+- CPA: últimos 30 dias por padrão; filtros disponíveis por datas, plataforma e canal. O modelo não possui chave de marketplace/produto/nicho própria.
+- ROI: histórico completo por padrão; permite período, marketplace, campanha, produto e nicho do cadastro de produto financeiro.
+- LTV: histórico completo por padrão; filtros de marketplace, campanha, produto, canal e categoria/nicho do produto LTV.
+- Essas dimensões pertencem a taxonomias diferentes. Não aplicar um filtro de nicho CPA por aproximação nem presumir que `core.Produto.categoria`, `financeiro.Product.category` e `ltv.Product.category` são iguais.
+- A camada atual opera em BRL. Nem todos os modelos persistem `currency`; não somar valores estrangeiros, converter moeda ou inferir câmbio.
+- `TIME_ZONE` do Django está configurado no projeto, mas o `PerfilUsuario.timezone` ainda não é ativado nos agregadores. CPA/ROI usam datas (`DateField`); LTV usa timestamps (`DateTimeField`) e a timezone ativa do Django. Relatórios multi-fuso/per-user precisam de decisão e teste próprios.
+
+### 24.5 Consumo nos dashboards de domínio
+
+A fachada central é consumida pela Home. Os dashboards próprios continuam usando os agregadores oficiais de cada domínio, mas devem respeitar a cobertura da fonte: CPA mostra `—` para gasto/cliques/conversões quando não há `PerformanceRecord` no período e preserva zero real quando há registro; ROI usa `profit_status` e `roi_status` retornados por `financeiro.services.indicadores.dashboard_metrics`; LTV só mostra LTV médio se existir aquisição e ao menos uma comissão aprovada atribuída. Comissões aprovadas/pendentes também aparecem como `—` quando não há registros. Não mover regras de domínio para os templates nem criar um agregado universal paralelo.
+
+### 24.6 Estado e validação
+
+A Issue 06 não adicionou migration. A validação sintática dos arquivos Python alterados passou. Os testes Django da Issue 06, incluindo regressão visual CPA/ROI/LTV, `manage.py check`, detecção de migration e benchmark de desempenho **NÃO EXECUTADOS** nesta preparação porque Django não está instalado no ambiente. Execute `run_tests.cmd metricas`, `run_tests.cmd cpa`, `run_tests.cmd roi`, `run_tests.cmd ltv` e `run_tests.cmd all` no ambiente local com dependências.
+
+**Decisão ainda aberta:** `DEC-02` precisa aprovar a composição formal de lucro líquido, comissão versus valor bruto de venda, reembolso/estorno, custos abrangidos, atribuição, moeda-base e data/fuso de referência. O código mantém o cálculo histórico do ROI Manager apenas dentro do próprio domínio e não o promove a uma verdade financeira global.
+
+**Commit previsto:** `feat(analytics): centralizar métricas e fórmulas financeiras`. O pacote recebido não contém `.git`; não foi criado commit Git real.

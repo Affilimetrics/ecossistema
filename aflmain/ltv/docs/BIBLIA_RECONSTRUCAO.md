@@ -416,7 +416,7 @@ Não expor `accounts/login/`, `accounts/register/` ou `accounts/logout/` que exi
 
 ### 17.3 Resumo único na Home
 
-`core.views.home` executa `ltv.analytics.metrics.dashboard_metrics(request.user)` e passa o resultado em `ltv_metrics`. A Home exibe LTV médio, comissões aprovadas, aquisições e pendências. `ltv.views.dashboard` executa exatamente a mesma função. Não duplicar nem manter valores em cache diferente entre a Home e o dashboard LTV.
+`core.views.home` chama `core.analytics.build_metrics_snapshot(request.user)` e passa o snapshot central ao template. O card de LTV usa `metrics_snapshot.metrics.ltv`, exibindo valor somente quando o estado é `available`; os totais e contagens de comissões/aquisições vêm de `domains.ltv`. `ltv.views.dashboard` continua usando `ltv.analytics.metrics.dashboard_metrics` para gráficos e análises do domínio. Não duplicar fórmulas ou manter cache divergente.
 
 ### 17.4 Migrações e provisionamento
 
@@ -438,3 +438,10 @@ A manutenção gera snapshots analíticos, não faz coleta automática de pedido
 ### 17.7 Rotas namespaced
 
 Os nomes internos devem sempre incluir o namespace `ltv:` em `reverse`, redirects e templates. Nomes globais como `home`, `login`, `logout` e rotas TPB (`ads_manager:*`) continuam sendo resolvidos no projeto principal. Não reutilizar nomes sem namespace nos templates LTV, pois podem conflitar com `core`.
+
+
+## 15. Serviço comum de métricas — Issue 06
+
+O LTV mantém seu agregador em `ltv.analytics.metrics.dashboard_metrics`, mas razões, percentuais, médias de coorte e snapshots devem usar `core.metrics` (`safe_ratio`, `percentage`, `quantize_decimal`). A fachada da Home é `core.analytics.build_metrics_snapshot`; não substituir aquisição/comissão LTV por agregados de CPA ou ROI. A fachada requer pelo menos uma comissão aprovada atribuída para expor LTV como disponível. LTV sem esse dado é `insufficient_data`, não valor zero presumido. Categorias/nichos são as do produto LTV; não associar automaticamente com categorias `core.Produto` ou `financeiro.Product`. Consulte `../../docs/BIBLIA_RECONSTRUCAO.md` seção 24.
+
+**Regra de exibição:** o dashboard, relatórios e análises mostram LTV médio somente quando há pelo menos uma aquisição e uma comissão aprovada atribuída. Sem comissão atribuída, o valor é `—` (não R$ 0,00 presumido); com uma comissão atribuída cujo valor efetivo seja zero, o zero observado é mantido. Totais de comissões aprovadas/pendentes também mostram `—` quando não existe registro naquele status.

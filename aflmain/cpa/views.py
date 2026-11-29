@@ -16,6 +16,7 @@ from .forms import CampaignForm, PerformanceRecordForm, ImportUploadForm, Integr
 from .models import Campaign, PerformanceRecord, ImportBatch, Platform, Channel, IntegrationToken
 from .services.importer import read_rows, json_safe_rows, imported_dimension
 from core.data_provenance import record_provenance, create_data_relationship
+from core.metrics import safe_ratio
 
 
 @login_required
@@ -72,8 +73,8 @@ def campaign_delete(request, pk):
 def record_list(request):
     records = list(PerformanceRecord.objects.filter(user=request.user).select_related("campaign", "campaign__platform")[:300])
     for record in records:
-        record.cpc = (record.spend / record.clicks).quantize(Decimal("0.01")) if record.clicks else None
-        record.cpa = (record.spend / record.conversions).quantize(Decimal("0.01")) if record.conversions else None
+        record.cpc = safe_ratio(record.spend, record.clicks)
+        record.cpa = safe_ratio(record.spend, record.conversions)
     return render(request, "cpa/record_list.html", {"records": records, "count": PerformanceRecord.objects.filter(user=request.user).count()})
 
 @login_required
@@ -321,7 +322,7 @@ def api_metrics(request):
         for row in data["campaigns"]
     ]
     campaign_rows = [{**row, "spend": money(row["spend"]), "cpc": money(row["cpc"]), "cpa": money(row["cpa"])} for row in campaign_rows]
-    payload = {"schema_version": "1.0", "currency": "BRL", "period": {"start": start.isoformat(), "end": end.isoformat()}, "totals": {"spend": str(totals["spend"]), "clicks": totals["clicks"], "conversions": totals["conversions"], "impressions": totals["impressions"], "cpc": str(totals["cpc"]) if totals["cpc"] is not None else None, "cpa": str(totals["cpa"]) if totals["cpa"] is not None else None, "conversion_rate_percent": str(totals["conversion_rate"]) if totals["conversion_rate"] is not None else None}, "daily": daily_rows, "campaigns": campaign_rows}
+    payload = {"schema_version": "1.0", "currency": "BRL", "period": {"start": start.isoformat(), "end": end.isoformat()}, "totals": {"spend": str(totals["spend"]), "clicks": totals["clicks"], "conversions": totals["conversions"], "impressions": totals["impressions"], "cpc": str(totals["cpc"]) if totals["cpc"] is not None else None, "cpa": str(totals["cpa"]) if totals["cpa"] is not None else None, "click_to_conversion_rate_percent": str(totals["click_to_conversion_rate"]) if totals["click_to_conversion_rate"] is not None else None, "conversion_rate_percent": str(totals["conversion_rate"]) if totals["conversion_rate"] is not None else None}, "daily": daily_rows, "campaigns": campaign_rows}
     response = JsonResponse(payload)
     response["Cache-Control"] = "private, no-store"
     return response

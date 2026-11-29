@@ -17,12 +17,14 @@ Os quatro destinos aparecem na seção recolhível **Avançado** de `core/templa
 
 ## 3. Home e fonte de verdade
 
-A Home não cria tabelas de resumo nem mantém cópias independentes dos indicadores:
+A Home não cria tabelas de resumo nem mantém cópias independentes dos indicadores. `core.views.home` chama `core.analytics.build_metrics_snapshot(request.user)` e obtém os recortes/domínios pela chave `domains`:
 
-- **TPB:** usa as mesmas entidades e a sincronização/cache compartilhados pelo módulo de tráfego pago para a conta selecionada.
-- **LTV:** chama `ltv.analytics.metrics.dashboard_metrics` (alias `ltv_dashboard_metrics`).
-- **CPA:** chama `cpa.analytics.build_dashboard_data` (alias `cpa_build_dashboard_data`), com período padrão de 30 dias e `include_details=False`; assim a Home consulta só os totais, enquanto o painel usa a mesma função com séries e campanhas detalhadas.
-- **ROI:** chama `financeiro.services.indicadores.dashboard_metrics` (alias `roi_dashboard_metrics`), no histórico completo sem filtros; a dashboard ROI usa a mesma função com filtros opcionais.
+- **TPB:** usa as entidades e a sincronização/cache compartilhados pelo módulo de tráfego pago para a conta selecionada; não é incorporado ao cálculo financeiro CPA/ROI/LTV nesta Issue 06.
+- **LTV:** a fachada chama `ltv.analytics.metrics.dashboard_metrics`; a função continua responsável por atribuição, coortes e agregações do domínio LTV.
+- **CPA:** a fachada chama `cpa.analytics.build_dashboard_data` com o período padrão de 30 dias e `include_details=False`; totais são agregados no banco.
+- **ROI:** a fachada chama `financeiro.services.indicadores.dashboard_metrics`; o padrão é histórico completo, com filtros opcionais por data, marketplace, campanha, produto e nicho.
+
+A fachada expõe fórmulas, status, unidade, moeda e limitações em `metrics`, além dos recortes em `scopes`. Os dashboards dos módulos continuam usando seus agregadores de origem; os helpers de Decimal/razão/percentual estão centralizados em `core.metrics`. A tela Avançado, relatórios e alertas devem consumir a mesma fachada nas respectivas issues, sem copiar fórmulas em templates.
 
 Cada app continua dono dos seus próprios modelos e regras. Não converter clique/conversão CPA em comissão, não criar aquisição LTV a partir de evento agregado, nem duplicar despesas/comissões ROI. Integrações futuras exigem IDs externos estáveis, mapeamento explícito, regra contábil/atribuição e logs auditáveis.
 
@@ -108,3 +110,14 @@ A Central de Integrações é uma área transversal, separada das quatro ferrame
 **Mapa efetivo nesta versão:** Amazon Creators API/GetItems para link; Magalu OAuth + leitura de pedidos seller; Mercado Livre OAuth + identidade `/users/me`; Shopee sem API conectada. Todas as APIs da entrega estão **NÃO TESTADAS, EXIGEM API/credenciais reais**. O importador histórico aceita o formato Scallora (CSV/XLSX), ID externo e BRL; não interpreta automaticamente relatórios nativos.
 
 A Central não sincroniza comissões para CPA/ROI/LTV, não cria evento individual, não gera WebSocket nem revoga consentimento no portal. Veja `MODELO_CANONICO_DADOS.md` seção 11, `ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md` e `IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md`.
+
+
+## 12. Métricas centralizadas — Issue 06 (27/11/2026)
+
+`core.metrics` é a única biblioteca de fórmulas decimais reutilizável; `core.analytics.build_metrics_snapshot` é a fachada de leitura. Os status são `available`, `no_data`, `undefined` e `insufficient_data`. Ver `docs/BIBLIA_RECONSTRUCAO.md` seção 24 e `docs/MODELO_CANONICO_DADOS.md` seção 12 para a matriz fórmula → campo → limitação.
+
+**Escopos não equivalentes:** CPA (últimos 30 dias por padrão, data/plataforma/canal); ROI (histórico completo, data/marketplace/campanha/produto/nicho); LTV (histórico completo e dimensões do próprio LTV). Não existe taxonomia de categoria/nicho compartilhada entre todos os módulos.
+
+**Semântica que permanece local ou indisponível:** ROI da fachada é o cálculo atual do ROI Manager, não lucro líquido consolidado; investimento usa apenas `financeiro.Expense`; o gasto CPA não é somado automaticamente. Checkout e conversão por visitante não podem ser calculados sem eventos; reembolso não tem fórmula aprovada; venda/ticket exige ID homogêneo e `sale_value` completo. `DEC-02`, moeda multi-currency e timezone individual continuam pendentes.
+
+Os testes foram adicionados, mas a suíte Django não foi executada nesta preparação porque o ambiente não tem Django instalado. Não há homologação de performance de 2 segundos; exige massa e ambiente de carga. A Issue 06 ainda está em andamento, apesar da implementação no código.

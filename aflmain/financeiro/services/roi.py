@@ -1,5 +1,6 @@
 from decimal import Decimal
 from dataclasses import dataclass
+from core.metrics import roi_percentage
 
 ZERO = Decimal("0.00")
 
@@ -15,7 +16,7 @@ class FinancialResult:
 def calculate_result(commissions, pending, investment, break_even_band=Decimal("5")):
     commissions, pending, investment = map(Decimal, (commissions, pending, investment))
     profit = commissions - investment
-    roi = ((profit / investment) * Decimal("100")) if investment > 0 else None
+    roi = roi_percentage(profit, investment) if investment > 0 else None
     if investment == 0:
         status = "insufficient"
     elif roi < 0:

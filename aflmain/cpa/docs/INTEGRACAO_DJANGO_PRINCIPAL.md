@@ -15,9 +15,9 @@ Não inclua `cpa/config`, `manage.py`, settings, WSGI/ASGI ou `db.sqlite3` do pa
 
 ## Dados e integração entre ferramentas
 
-O banco principal contém as tabelas do app `cpa`. Todos os modelos pertencem a `settings.AUTH_USER_MODEL`. As telas da Home e do CPA usam `build_dashboard_data(user)`; a agregação é executada no banco por data e campanha. A Home mostra o resumo dos últimos 30 dias.
+O banco principal contém as tabelas do app `cpa`. Todos os modelos pertencem a `settings.AUTH_USER_MODEL`. O dashboard CPA usa `build_dashboard_data(user)`; a agregação é executada no banco por data e campanha. A Home chama a fachada `core.analytics.build_metrics_snapshot`, que solicita totais CPA (`include_details=False`) com janela padrão de 30 dias.
 
-O endpoint `GET /cpa/api/v1/metrics/` retorna `schema_version=1.0`, moeda BRL, período, totais, série diária e métricas por campanha. Requer sessão Django válida ou `Authorization: Bearer <token>`. Os tokens são gerados na tela **Integrações**, exibidos uma vez, armazenados por hash e revogáveis.
+O endpoint `GET /cpa/api/v1/metrics/` retorna `schema_version=1.0`, moeda BRL, período, totais, série diária e métricas por campanha. `click_to_conversion_rate_percent` é a chave descritiva; `conversion_rate_percent` é alias legado para a mesma taxa conversões/cliques, não visitantes. Requer sessão Django válida ou `Authorization: Bearer <token>`. Os tokens são gerados na tela **Integrações**, exibidos uma vez, armazenados por hash e revogáveis.
 
 CPA, ROI e LTV compartilham autenticação e banco, mas não compartilham automaticamente registros financeiros nem atribuição. O integrador futuro deve usar `integration_key` e `external_id` com mapeamento explícito, nunca nomes/textos ou datas como chave. Uma conversão agregada no CPA não identifica uma comissão ou aquisição específica.
 

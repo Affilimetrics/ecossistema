@@ -23,11 +23,11 @@ Acesse **Avançado → ROI Manager** na sidebar do Workspace, ou `/roi/`. A tela
 
 ## Cálculo
 
-`ROI (%) = ((comissões aprovadas - investimento total) / investimento total) × 100`. Lucro é `comissões aprovadas - investimento total`. ROI não é calculado quando o investimento é zero. Pendências, cancelamentos e reembolsos não integram a receita realizada. O cálculo usa `Decimal`.
+`ROI (%) = ((comissões aprovadas - investimento total) / investimento total) × 100`. No estado atual, “resultado operacional do ROI Manager” é `comissões aprovadas - despesas registradas`; pendências, cancelamentos e reembolsos não integram a comissão aprovada. ROI exige investimento positivo. Isso é a regra local histórica do módulo, não uma definição aprovada de lucro líquido global: `DEC-02` continua pendente. O cálculo usa `Decimal`/`ROUND_HALF_UP` por helper compartilhado.
 
 ## Relação com CPA e LTV
 
-ROI registra a base financeira agregada para o cálculo de retorno. CPA registra gasto/desempenho de mídia e conversões. LTV mantém atribuição e lifetime value de aquisições/comissões. Os módulos compartilham o usuário e o banco físico, mas não sincronizam dados entre tabelas automaticamente. Não some ou copie uma linha de mídia do CPA para despesas do ROI sem processo de conciliação; não trate conversão de anúncio como comissão aprovada ou aquisição LTV. A Home e o dashboard ROI usam a mesma função `financeiro.services.indicadores.dashboard_metrics`.
+ROI registra a base financeira agregada para o cálculo de retorno. CPA registra gasto/desempenho de mídia e conversões. LTV mantém atribuição e lifetime value de aquisições/comissões. Os módulos compartilham o usuário e o banco físico, mas não sincronizam dados entre tabelas automaticamente. Não some ou copie uma linha de mídia do CPA para despesas do ROI sem processo de conciliação; não trate conversão de anúncio como comissão aprovada ou aquisição LTV. O dashboard ROI continua usando `financeiro.services.indicadores.dashboard_metrics`; a Home passa pela fachada `core.analytics.build_metrics_snapshot`, que chama esse agregador e preserva o resultado no domínio ROI. O filtro financeiro agora aceita também categoria/nicho do produto cadastrado.
 
 ## Banco e automação
 
@@ -76,3 +76,8 @@ Não execute scripts `.bat` do ZIP original nem use o `requirements.txt` indepen
 O ROI Manager não possui conector próprio direto com marketplaces nem sincronização automática com CPA/LTV ou atribuição individual de vendas. A Central transversal `/integracoes/` não envia pedidos seller Magalu para o ROI; pedidos seller não são comissões afiliadas. APIs externas estão não testadas e exigem credenciais reais. O importador/worker é local e CSV; não é serviço de nuvem. A operação usa BRL e não faz conversão cambial.
 
 Documentação técnica: `financeiro/BIBLIA_RECONSTRUCAO.md`.
+
+
+## Métricas centrais — Issue 06
+
+A fachada `core.analytics.build_metrics_snapshot` chama este serviço e devolve `investment`, `net_profit_roi`, `roi`, `gross_revenue`, `average_ticket` e `sales_count` com status. Investimento vem apenas de `financeiro.Expense`; gasto CPA nunca é somado automaticamente. Resultado/ROI só são tratados como completos quando há ao menos comissão aprovada e despesa no recorte; o dashboard ROI também aplica os estados `profit_status`/`roi_status` e não mostra `R$ 0,00` por ausência de registros. Faturamento/ticket/vendas exigem IDs de pedido ou transação homogêneos e `sale_value` em todas as comissões aprovadas do escopo. A métrica é limitada ao ROI Manager; não representa faturamento universal. Taxa de reembolso e lucro líquido global não estão definidos; consulte `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md` e DEC-02.

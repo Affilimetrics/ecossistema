@@ -16,7 +16,7 @@ Abra **Avançado → CPA Manager** na sidebar do Workspace. A rota principal é 
 
 - Cadastro e arquivamento de campanhas, com plataforma, canal, objetivo e identificadores externos.
 - Registro manual de desempenho diário: gasto, cliques, conversões e impressões opcionais.
-- CPC, CPA, taxa de conversão e CTR, com razões calculadas a partir das somas do período.
+- CPC, CPA, conversões por clique e CTR, com razões calculadas a partir das somas do período e helpers comuns em `core.metrics`.
 - Dashboard com filtro de datas, gráficos por dia, comparação por campanha e registros recentes.
 - Importação de CSV/XLSX com análise, prévia, validação por linha e confirmação transacional. O limite de origem é 10 MB e 2.000 linhas.
 - Exportação CSV e API somente leitura `GET /cpa/api/v1/metrics/`, com sessão ou Bearer token individual revogável.
@@ -25,14 +25,14 @@ Abra **Avançado → CPA Manager** na sidebar do Workspace. A rota principal é 
 
 - `CPC = gasto total / cliques totais`.
 - `CPA = gasto total / conversões totais`.
-- `Taxa de conversão = conversões totais / cliques totais × 100`.
+- `Conversões por clique = conversões totais / cliques totais × 100`. A tela evita chamar isso de conversão por visitante, pois o CPA não armazena visitantes. O contrato API mantém `conversion_rate_percent` como alias legado e inclui `click_to_conversion_rate_percent`.
 - `CTR = cliques totais / impressões totais × 100`, se as impressões estiverem disponíveis.
 
 Não se calcula média simples dos rácios diários. Denominador zero resulta em `—` na interface e `null` na API. Uma conversão pode ser lead, cadastro, compra ou outro objetivo. O CPA consolidado não deve ser interpretado como comissão aprovada nem como aquisição individual do LTV.
 
 ## Integração com a Home e demais módulos
 
-A Home chama `cpa.analytics.build_dashboard_data(request.user, include_details=False)`, a mesma função utilizada pela tela `/cpa/` sem esse parâmetro. O resumo mostra gasto, CPA, conversões/cliques e campanhas não arquivadas nos últimos 30 dias / estado atual conforme o respectivo indicador. Os valores não são gravados em tabela-resumo paralela.
+A Home chama `core.analytics.build_metrics_snapshot`, que chama `cpa.analytics.build_dashboard_data(request.user, include_details=False)` para o recorte padrão de 30 dias. Os cards de gasto de anúncios, CPA, conversões e cliques usam os valores e estados da fachada. A tela `/cpa/` segue usando o agregador do domínio com detalhamento; nenhum valor é persistido em tabela-resumo paralela.
 
 CPA, ROI Manager e LTV Manager compartilham identidade de usuário e banco principal, mas mantêm domínios de dados distintos. Não existe sincronização automática de desempenho do CPA com despesas do ROI ou comissões/aquisições do LTV. Não use nomes de campanha ou datas coincidentes como regra de atribuição.
 
@@ -74,3 +74,8 @@ Documentação técnica: `cpa/docs/BIBLIA_RECONSTRUCAO.md`.
 ## Compatibilidade com o módulo financeiro
 
 `Channel.user` utiliza `related_name="cpa_channels"`. Não remova esse nome: `financeiro.Channel` também pertence ao usuário e usa seu próprio relacionamento reverso. A migration `0003_channel_user_related_name` registra a alteração de metadados do relacionamento sem perda de dados.
+
+
+## Métricas centrais — Issue 06
+
+O CPA continua dono dos agregados de mídia; Home usa a fachada `core.analytics.build_metrics_snapshot` e `cpa.analytics.build_dashboard_data` continua responsável pelo dashboard/API do módulo. CTR só é calculado quando as impressões estão presentes em todos os registros do recorte. Denominador zero retorna `None` (status `undefined` na fachada). No dashboard, gasto, cliques e conversões só são mostrados como números quando há registros no período; zero em um registro real continua sendo zero. Não converter cliques em visitantes ou comissão.
