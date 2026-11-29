@@ -85,3 +85,10 @@ Consulte também:
 O método `IntegrationSyncRun.finish(status)` atualiza a execução persistida e, após commit, integra-se à Central de Notificações: status `failed` abre/agrupa um episódio de alerta por usuário/provedor/operação; status `success` resolve o episódio ativo. Estados `warning`, `preview` e `cancelled` não são falhas terminais para esse mecanismo. A falha do subsistema de notificação é registrada no log e não desfaz a execução de integração já persistida.
 
 O alerta não substitui o histórico `IntegrationSyncRun`, não envia e-mail e não testa a disponibilidade de um provedor sem uma operação efetivamente executada. A notificação é filtrada pelo usuário e fica acessível em `/notificacoes/`. APIs reais permanecem **NÃO TESTADAS, EXIGEM API**.
+
+
+## Uso no catálogo de produtos — Issue 11
+
+A tela Produtos chama o fluxo de geração de link Amazon já implementado nesta Central. O botão só aparece para produto do marketplace Amazon cuja URL HTTP(S) pertença à loja brasileira `amazon.com.br` (ou subdomínio) e contenha ASIN nos caminhos `/dp/` ou `/gp/product/`. URLs de busca, encurtadores e domínios não reconhecidos exigem ação manual no portal oficial. A operação ainda exige conexão válida e resposta oficial da Creators API contendo a URL de detalhe elegível e Partner Tag. O sistema não constrói links por concatenação nem afirma afiliação antes da resposta da plataforma.
+
+Para Mercado Livre, Magalu e Shopee, a Issue 11 não adiciona API nem automatiza portal por Selenium. A tela orienta geração manual onde a capacidade oficial não foi homologada. API Amazon real **NÃO TESTADA, EXIGE API/credenciais**; ver `docs/PRODUTOS_RF017_RF019.md` e `docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md` seção 15.

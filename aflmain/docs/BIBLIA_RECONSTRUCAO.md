@@ -749,3 +749,35 @@ A migration nova é `reports/migrations/0001_initial.py`, dependente de `AUTH_US
 Executar após instalar requirements: `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py showmigrations`, `python manage.py migrate --plan`, `python manage.py migrate`, `python manage.py showmigrations reports` e `run_tests.cmd relatorios`. Nesta preparação Django não está instalado; esses comandos e os testes Django estão **NÃO EXECUTADOS**. O smoke test do renderizador ReportLab gerou um PDF com assinatura `%PDF-1.4`, mas isso não verifica view, ORM ou migration.
 
 RNF017 — disponibilizar em até 30 segundos — permanece **NÃO TESTADO, EXIGE BENCHMARK** com massa, hardware, tamanho de relatório, concorrência e métrica definidos em `DEC-05`. Não declarar homologado até medir ponta a ponta.
+
+
+## 29. Produtos, afiliação e recomendações personalizadas — Issue 11 (29/11/2026)
+
+### 29.1 Módulo e rotas
+
+- `core/recommendations.py` contém o algoritmo `issue11-v1`; `core/README.md` documenta fronteiras e semântica.
+- `core.views.produtos_quentes_view` mantém `/produtos-quentes/` e `produtos_quentes`; menu/tela passam a usar Produtos.
+- A view é autenticada e limita catálogo, recomendação e afiliação ao `request.user`. O catálogo filtra por categoria/marketplace e pagina 24 por página.
+- `core/templates/core/produtos_quentes.html` separa recomendações do catálogo. Link em revisão continua visível, mas item com URL afiliada existente não entra nas recomendações.
+
+### 29.2 Modelo e migration
+
+`Produto` tem `descricao` opcional e `vendas_count` nullable. `NULL` é ausência de fonte; `0` é dado explícito. `ProdutoQuente` registra `assinatura_contexto` e `versao_algoritmo`. Migration `core.0014_issue11_product_catalog_personalization` adiciona esses campos e normaliza zeros legados para NULL em `RunPython`; reverse restaura zero, compatível com o schema antigo. Dependência: `core.0013_data_provenance_and_relationships`. Não editar migrations históricas.
+
+### 29.3 Score e cache
+
+O motor considera perfil (nicho, plataformas, metas), contexto do portfólio afiliado ativo, comissão potencial por venda, desconto, histórico e atualização. Pontos atuais: base 5; nicho até 30 (ou interseção textual até 18); plataforma preferida 20; semelhança com portfólio afiliado até 12; comissão potencial vs retorno até 20 e investimento até 10; percentual se preço ausente até 10; desconto até 15; queda de preço no histórico +10; frescor até 10. Total limitado a 100. Cada registro salva motivo e versão. A assinatura inclui perfil, catálogo, histórico e vínculos afiliados, TTL 6h. Os últimos dois preços são buscados por `Subquery` correlacionada para evitar N+1.
+
+Os pesos são proposta heurística. O catálogo próprio não revela popularidade externa; não usar a frase “em alta” como afirmação de tendência do mercado. `DEC-06` continua aberta para validar os pesos e definir fonte/critério de popularidade.
+
+### 29.4 Link e ingestão
+
+Amazon reaproveita `integrations:generate_amazon_link`, com validação de ASIN, conta, resposta oficial e Partner Tag. API real **NÃO TESTADA, EXIGE API/credenciais**. Magalu, Mercado Livre e Shopee não recebem gerador automático novo; uso manual no portal oficial.
+
+A API Desktop aceita opcionalmente `descricao`/`description` e `vendas_count`. Ausência preserva o dado; zero explícito é persistido. O coletor Magalu também escreve esses valores apenas quando a coleta os fornece. `vendas_count` é agregado, não venda transacional. Comissão calculada é potencial, não lucro.
+
+### 29.5 Rastreabilidade e validação
+
+`docs/PRODUTOS_RF017_RF019.md` guarda os pesos e as limitações; `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md` seção 10 liga RF006/RF017/RF019/RFXXX à implementação; `docs/TESTES.md` seção 18 lista 12 testes; `docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md` seção 15 registra pendências. RF006 segue sem conversão por visitante/lucro líquido; RFXXX não foi renomeado.
+
+Django não está instalado na preparação: `manage.py check`, `makemigrations --check`, `migrate --plan`, `migrate`, suíte Django e view/template real **NÃO EXECUTADOS**. Antes do deploy: backup, instalar requirements, conferir migrations e rodar `run_tests.cmd produtos`/`all`.

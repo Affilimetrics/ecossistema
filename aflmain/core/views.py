@@ -16,7 +16,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from urllib.parse import urlsplit
 from django.views.decorators.http import require_POST
-from .models import (Produto, Execucao, Oferta, LogExecucao, ConfiguracaoCanal,
+from .models import (Produto, Afiliado, Execucao, Oferta, LogExecucao, ConfiguracaoCanal,
                      ConfiguracaoAutomacao, TemplateOferta, AlertaSistema, ProdutoQuente, PerfilUsuario, OnboardingTutorial)
 from .forms import CadastroForm, PerfilForm, ExclusaoContaForm, OnboardingPreferencesForm, OnboardingExperienceForm
 from .test_runner import TEST_SUITES, executar_suite_isolada
@@ -34,6 +34,7 @@ from .security import (
 from .services import criar_oferta, enviar_oferta, obter_produto_chefe_usuario
 from .template_service import garantir_templates_nativos, keywords_sem_template, garantir_registros_keywords, atualizar_produtos_quentes, normalizar_chave
 from integrations.models import MarketplaceConnection
+from integrations.services.amazon_catalog import extract_amazon_asin
 from .marketing import desconto
 from .config_service import obter_config_automacao
 from .alerts import registrar_alerta_canal, resolver_alerta_canal, sincronizar_alertas_canais
@@ -952,22 +953,92 @@ def templates_oferta_view(request):
 
 @login_required
 def produtos_quentes_view(request):
+    """Catálogo do usuário + recomendações personalizadas sem repetir afiliados."""
+    from .recommendations import estimate_commission_per_sale
+
     atualizado = atualizar_produtos_quentes(request.user, forcar=request.GET.get("atualizar") == "1")
     categoria = (request.GET.get("categoria") or "").strip()
-    qs = ProdutoQuente.objects.filter(owner=request.user).select_related("produto", "produto__afiliado")
-    categorias = list(Produto.objects.filter(owner=request.user).values_list("categoria", flat=True).distinct().order_by("categoria"))
+    marketplace = (request.GET.get("marketplace") or "").strip().upper()
+
+    catalogo_qs = Produto.objects.filter(owner=request.user).select_related("afiliado")
+    recomendados_qs = ProdutoQuente.objects.filter(owner=request.user).select_related(
+        "produto", "produto__afiliado"
+    )
     if categoria:
-        qs = qs.filter(produto__categoria=categoria)
+        catalogo_qs = catalogo_qs.filter(categoria=categoria)
+        recomendados_qs = recomendados_qs.filter(produto__categoria=categoria)
+    if marketplace:
+        catalogo_qs = catalogo_qs.filter(marketplace__iexact=marketplace)
+        recomendados_qs = recomendados_qs.filter(produto__marketplace__iexact=marketplace)
+
+    categorias = list(
+        Produto.objects.filter(owner=request.user).values_list("categoria", flat=True)
+        .distinct().order_by("categoria")
+    )
+    marketplaces = list(
+        Produto.objects.filter(owner=request.user).values_list("marketplace", flat=True)
+        .distinct().order_by("marketplace")
+    )
     ultimo = ProdutoQuente.objects.filter(owner=request.user).order_by("-calculado_em").first()
-    itens = list(qs[:50])
-    for item in itens:
-        item.desconto_real = desconto(item.produto.preco_anterior, item.produto.preco_atual)
-        item.is_amazon = "amazon" in str(item.produto.marketplace or "").lower()
-    amazon_connected = MarketplaceConnection.objects.filter(user=request.user, provider="amazon", status="connected").exists()
+    recomendados = list(recomendados_qs.order_by("-score", "-calculado_em")[:50])
+    from django.core.paginator import Paginator
+    catalogo_paginador = Paginator(catalogo_qs.order_by("-atualizado_em", "nome"), 24)
+    catalogo_pagina = catalogo_paginador.get_page(request.GET.get("pagina_catalogo"))
+    catalogo = list(catalogo_pagina.object_list)
+
+    def preparar_produto(produto):
+        try:
+            affiliate = produto.afiliado
+        except Afiliado.DoesNotExist:
+            affiliate = None
+        produto.afiliado_atual = affiliate
+        produto.tem_link_afiliado = bool(affiliate and (affiliate.link_afiliado or "").strip())
+        produto.afiliacao_ativa = bool(
+            affiliate and affiliate.status == "OK" and produto.tem_link_afiliado
+        )
+        produto.is_amazon = "amazon" in str(produto.marketplace or "").lower()
+        produto.asin_amazon = extract_amazon_asin(produto.url_produto) if produto.is_amazon else None
+        produto.desconto_real = desconto(produto.preco_anterior, produto.preco_atual)
+        produto.comissao_potencial, produto.comissao_origem = estimate_commission_per_sale(produto)
+        produto.comissao_sem_base = bool(
+            produto.comissao_potencial is None
+            and produto.comissao_porcentagem
+            and produto.comissao_porcentagem > 0
+        )
+        produto.vendas_informadas = produto.vendas_count is not None
+        produto.descricao_exibicao = (produto.descricao or "").strip()
+        return produto
+
+    for item in recomendados:
+        preparar_produto(item.produto)
+    for produto in catalogo:
+        preparar_produto(produto)
+
+    perfil = PerfilUsuario.objects.filter(owner=request.user).first()
+    amazon_connected = MarketplaceConnection.objects.filter(
+        user=request.user, provider="amazon", status="connected"
+    ).exists()
+    afiliados_ativos = Afiliado.objects.filter(
+        produto__owner=request.user, status="OK"
+    ).exclude(link_afiliado__isnull=True).exclude(link_afiliado="").count()
+    catalogo_total = Produto.objects.filter(owner=request.user).count()
+
     return render(request, "core/produtos_quentes.html", {
-        "produtos_quentes": itens, "categorias": categorias, "categoria_atual": categoria,
-        "ranking_atualizado": atualizado, "ultima_atualizacao": ultimo.calculado_em if ultimo else None,
+        "produtos_quentes": recomendados,
+        "catalogo_produtos": catalogo,
+        "catalogo_total": catalogo_total,
+        "catalogo_filtrado_total": catalogo_pagina.paginator.count,
+        "catalogo_pagina": catalogo_pagina,
+        "recomendados_total": recomendados_qs.count(),
+        "afiliados_ativos": afiliados_ativos,
+        "categorias": categorias,
+        "marketplaces": marketplaces,
+        "categoria_atual": categoria,
+        "marketplace_atual": marketplace,
+        "ranking_atualizado": atualizado,
+        "ultima_atualizacao": ultimo.calculado_em if ultimo else None,
         "amazon_connected": amazon_connected,
+        "perfil_recomendacao": perfil,
     })
 
 

@@ -52,19 +52,29 @@ def salvar_produto_resultado(execucao_id, categoria, url_produto, dados, numero=
     comissao_valor = decimal_or_none(dados.get("comissao_valor")) or Decimal("0.00")
 
     with transaction.atomic():
+        product_defaults = {
+            "marketplace": dados.get("marketplace") or "MAGALU",
+            "categoria": categoria or "",
+            "nome": nome,
+            "preco_anterior": preco_anterior,
+            "preco_atual": preco_atual,
+            "imagem_url": dados.get("imagem_url") or "",
+            "comissao_porcentagem": comissao_porcentagem,
+            "comissao_valor": comissao_valor,
+        }
+        if str(dados.get("descricao") or "").strip():
+            product_defaults["descricao"] = str(dados["descricao"]).strip()[:5000]
+        if dados.get("vendas_count") not in (None, ""):
+            try:
+                sales_count = int(dados["vendas_count"])
+                if sales_count >= 0:
+                    product_defaults["vendas_count"] = sales_count
+            except (TypeError, ValueError):
+                pass
         produto, _ = Produto.objects.update_or_create(
             owner_id=owner_id,
             url_produto=url_produto,
-            defaults={
-                "marketplace": dados.get("marketplace") or "MAGALU",
-                "categoria": categoria or "",
-                "nome": nome,
-                "preco_anterior": preco_anterior,
-                "preco_atual": preco_atual,
-                "imagem_url": dados.get("imagem_url") or "",
-                "comissao_porcentagem": comissao_porcentagem,
-                "comissao_valor": comissao_valor,
-            },
+            defaults=product_defaults,
         )
         afiliado, _ = Afiliado.objects.update_or_create(
             produto=produto,

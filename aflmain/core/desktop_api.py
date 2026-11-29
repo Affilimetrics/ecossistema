@@ -135,12 +135,16 @@ def _produto_json(produto):
         "marketplace": produto.marketplace,
         "categoria": produto.categoria,
         "nome": produto.nome,
+        "descricao": produto.descricao,
         "url_produto": produto.url_produto,
         "link_afiliado": afiliado.link_afiliado if afiliado else "",
         "status_afiliado": afiliado.status if afiliado else "REVISAR",
         "preco_anterior": str(produto.preco_anterior) if produto.preco_anterior is not None else None,
         "preco_atual": str(produto.preco_atual) if produto.preco_atual is not None else None,
         "imagem_url": produto.imagem_url,
+        "comissao_porcentagem": str(produto.comissao_porcentagem),
+        "comissao_valor": str(produto.comissao_valor),
+        "vendas_count": produto.vendas_count,
         "desconto": str(produto.calcular_desconto_porcentagem()),
         "criado_em": produto.criado_em.isoformat() if produto.criado_em else None,
         "atualizado_em": produto.atualizado_em.isoformat() if produto.atualizado_em else None,
@@ -362,6 +366,15 @@ def desktop_ingest_product(request):
     name = str(data.get("nome", "")).strip()[:500]
     url = str(data.get("url_produto", "")).strip()
     category = str(data.get("categoria", "Busca desktop" )).strip()[:120]
+    description = str(data.get("descricao", data.get("description", "")) or "").strip()[:5000]
+    sales_count = None
+    if "vendas_count" in data and data.get("vendas_count") not in (None, ""):
+        try:
+            sales_count = int(data.get("vendas_count"))
+            if sales_count < 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return _error("vendas_count deve ser um inteiro maior ou igual a zero.")
     parsed = urlparse(url)
     allowed_hosts = ("mercadolivre.com.br", "mercadolibre.com", "meli.la")
     host_ok = bool(parsed.hostname) and any(parsed.hostname == host or parsed.hostname.endswith("." + host) for host in allowed_hosts)
@@ -378,17 +391,22 @@ def desktop_ingest_product(request):
     current_price = _price(data.get("preco_atual"))
     previous_price = _price(data.get("preco_anterior"))
     with transaction.atomic():
+        product_defaults = {
+            "marketplace": marketplace,
+            "categoria": category,
+            "nome": name,
+            "preco_atual": current_price,
+            "preco_anterior": previous_price,
+            "imagem_url": str(data.get("imagem_url", ""))[:3000],
+        }
+        if "descricao" in data or "description" in data:
+            product_defaults["descricao"] = description
+        if sales_count is not None:
+            product_defaults["vendas_count"] = sales_count
         product, _ = Produto.objects.update_or_create(
             owner=user,
             url_produto=url,
-            defaults={
-                "marketplace": marketplace,
-                "categoria": category,
-                "nome": name,
-                "preco_atual": current_price,
-                "preco_anterior": previous_price,
-                "imagem_url": str(data.get("imagem_url", ""))[:3000],
-            },
+            defaults=product_defaults,
         )
         affiliate_link = str(data.get("link_afiliado", "")).strip()
         affiliate, _ = Afiliado.objects.update_or_create(
@@ -405,7 +423,7 @@ def desktop_ingest_product(request):
             deduplication_key=build_deduplication_key(url_produto=product.url_produto),
             source_reference=product.url_produto[:500],
             import_batch_reference=f"desktop-execution:{execution.pk}",
-            payload={"marketplace": product.marketplace, "nome": product.nome, "categoria": product.categoria, "preco_atual": str(product.preco_atual or "")},
+            payload={"marketplace": product.marketplace, "nome": product.nome, "descricao_informada": bool(product.descricao), "categoria": product.categoria, "preco_atual": str(product.preco_atual or ""), "vendas_count": product.vendas_count},
         )
         if affiliate_link:
             record_provenance(

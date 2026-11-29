@@ -14,6 +14,7 @@ class Produto(models.Model):
     marketplace = models.CharField(max_length=40, default="MAGALU", db_index=True)
     categoria = models.CharField(max_length=120, db_index=True)
     nome = models.CharField(max_length=500, blank=True, default="")
+    descricao = models.TextField(blank=True, default="")
     url_produto = models.URLField(max_length=2000)
     preco_anterior = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     preco_atual = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
@@ -26,7 +27,8 @@ class Produto(models.Model):
     # Campos preparados para as próximas etapas da jornada: dropshipping e
     # e-commerce com estoque. Permanecem neutros enquanto essas fases não
     # estiverem ativas no produto.
-    vendas_count = models.PositiveIntegerField(default=0)
+    # None significa que a fonte ainda não informou vendas; zero é um zero observado.
+    vendas_count = models.PositiveIntegerField(null=True, blank=True, default=None)
     lucro_estimado = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
 
     criado_em = models.DateTimeField(auto_now_add=True)
@@ -271,6 +273,8 @@ class ProdutoQuente(models.Model):
     produto = models.OneToOneField(Produto, on_delete=models.CASCADE, related_name="ranking_quente")
     score = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     motivo = models.CharField(max_length=300, blank=True, default="")
+    assinatura_contexto = models.CharField(max_length=64, blank=True, default="")
+    versao_algoritmo = models.CharField(max_length=24, default="issue11-v1")
     calculado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:

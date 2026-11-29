@@ -57,3 +57,10 @@ A navegação inclui `/notificacoes/` (namespace `notifications`), protegida por
 ## Issue 09 — componente compartilhado de ajuda contextual
 
 A tela `/avancado/` inclui um catálogo RF013 responsivo. O componente `core/_metric_help.html` usa disclosure nativo `<details>/<summary>`, adequado para mouse, toque e teclado sem depender de JavaScript adicional. O CSS central fica em `core/static/core/metric-help.css`. Os principais painéis de Home/CPA/ROI/LTV/Insights usam o mesmo include; revisar todos os formulários, tabelas e novas telas técnicas como parte da manutenção contínua de RNF002.
+
+
+## Issue 11 — catálogo e recomendações de produtos
+
+A rota `/produtos-quentes/` mantém compatibilidade, mas o menu e a tela usam o nome **Produtos**. A interface possui contexto do perfil, filtros de categoria/marketplace, recomendações com score e justificativa, e catálogo paginado. As cards exibem valores reais do objeto `Produto`; descrição, preço, imagem, comissão e vendas são condicionais à fonte. `vendas_count=NULL` aparece como “Sem dado de vendas”; zero explícito aparece como 0. Comissão potencial não é lucro.
+
+A lista de recomendações usa somente produtos próprios sem link afiliado preenchido. Link `REVISAR` continua visível no catálogo, mas excluído da recomendação. A ação Amazon usa POST com CSRF para a view oficial existente; para outros marketplaces, a mensagem direciona para o portal/manual. A página não cria links nem vendas simuladas.

@@ -22,6 +22,11 @@ ALL_TEST_LABELS = [
     "core.test_desktop_api",
     "core.test_testing_portal",
     "core.test_test_runner",
+    "core.test_issue11_products",
+    "integrations.tests",
+    "notifications.tests",
+    "reports.tests",
+    "core.test_advanced_metrics",
     "magalu_bot.tests.test_afiliados",
     "ads_manager.tests",
     "ltv.tests.test_importer",
@@ -122,6 +127,11 @@ TEST_SUITES = {
         "title": "Ferramentas Desktop e Mercado Livre",
         "description": "Leitura e validação de resultados do parser desktop do Mercado Livre.",
         "labels": ["desktop_app.tests.test_ml_output"],
+    },
+    "produtos": {
+        "title": "Catálogo, afiliação e recomendações",
+        "description": "Catálogo por usuário, dados ausentes, personalização por nicho/plataformas/metas, exclusão de produtos já afiliados e fluxo Amazon controlado.",
+        "labels": ["core.test_issue11_products", "integrations.tests", "core.test_desktop_api"],
     },
     "all": {
         "title": "Suíte completa do projeto",

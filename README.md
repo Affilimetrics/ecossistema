@@ -10,6 +10,8 @@ O projeto Django principal está em [`aflmain/`](aflmain/).
 - Auditoria documental e técnica do Commit 8: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md).
 - Catálogo de métricas avançadas RF013 — Issue 09: [`aflmain/docs/METRICAS_AVANCADAS_RF013.md`](aflmain/docs/METRICAS_AVANCADAS_RF013.md).
 - Relatórios PDF configuráveis — Issue 10: [`aflmain/reports/README.md`](aflmain/reports/README.md) e [`aflmain/docs/RELATORIOS_PDF_RF018.md`](aflmain/docs/RELATORIOS_PDF_RF018.md).
+- Catálogo de produtos e recomendações personalizadas — Issue 11: [`aflmain/core/README.md`](aflmain/core/README.md) e [`aflmain/docs/PRODUTOS_RF017_RF019.md`](aflmain/docs/PRODUTOS_RF017_RF019.md).
+- Auditoria documental e técnica do Commit 11: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT11.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT11.md).
 - Auditoria documental e técnica do Commit 10: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT10.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT10.md).
 - Auditoria documental e técnica do Commit 9: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT09.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT09.md).
 - Inventário da revisão documental Commit 6: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md).
@@ -80,3 +82,15 @@ A rota `/avancado/` apresenta os 12 indicadores RF013 com nomes completos, expli
 A tela Avançado permite selecionar individualmente as métricas RF013 e emitir PDF por dia, semana, mês ou ano. Os valores são obtidos da mesma fachada de métricas da tela; o histórico/download é privado por usuário. O arquivo fica fora de mídia pública e pode ser gerado via requisição ou pela fila `python manage.py process_pdf_reports`. A migration `reports.0001_initial` é nova e aditiva.
 
 Nesta preparação, testes Django e comandos de migration não foram executados porque Django não está instalado. O renderizador ReportLab foi testado isoladamente. RNF017 (30 segundos) continua **NÃO TESTADO, EXIGE BENCHMARK** conforme `DEC-05`; consulte `aflmain/docs/RELATORIOS_PDF_RF018.md` e `aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT10.md`.
+
+## Issue 11 — Produtos e recomendações personalizadas (29/11/2026)
+
+A tela `/produtos-quentes/` mantém compatibilidade, mas passa a ser apresentada como **Produtos**, com catálogo paginado e recomendações de produtos da própria conta. O ranking leva em conta nicho, plataformas preferidas, metas, produtos com afiliação ativa, comissão potencial por venda, desconto, histórico e atualização. Não usa popularidade pública do marketplace nem representa previsão ou lucro. A afiliação automática permanece no fluxo oficial Amazon já existente; demais plataformas não recebem geração automática não comprovada. A migration `core.0014_issue11_product_catalog_personalization` normaliza `vendas_count` desconhecido para `NULL`, preservando zero quando informado explicitamente. Consulte `aflmain/docs/PRODUTOS_RF017_RF019.md`; a auditoria de todos os documentos está em `aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT11.md`.
+
+A validação Django/migration e a suíte `run_tests.cmd produtos` **NÃO EXECUTADAS** nesta preparação por ausência do Django. Amazon Creators API real **NÃO TESTADA, EXIGE API/credenciais**.
+
+## Issue 11 — Produtos e recomendações personalizadas (29/11/2026)
+
+A tela `/produtos-quentes/` mantém compatibilidade, mas passa a ser apresentada como **Produtos**, com catálogo paginado e recomendações de produtos da própria conta. O ranking leva em conta nicho, plataformas preferidas, metas, produtos com afiliação ativa, comissão potencial por venda, desconto, histórico e atualização. Não usa popularidade pública do marketplace nem representa previsão ou lucro. A afiliação automática permanece no fluxo oficial Amazon já existente; demais plataformas não recebem geração automática não comprovada. A migration `core.0014_issue11_product_catalog_personalization` normaliza `vendas_count` desconhecido para `NULL`, preservando zero quando informado explicitamente. Consulte `aflmain/docs/PRODUTOS_RF017_RF019.md`; a auditoria de todos os documentos está em `aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT11.md`.
+
+A validação Django/migration e a suíte `run_tests.cmd produtos` **NÃO EXECUTADAS** nesta preparação por ausência do Django. Amazon Creators API real **NÃO TESTADA, EXIGE API/credenciais**.

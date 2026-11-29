@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 import secrets
 from datetime import datetime
 
@@ -21,15 +20,13 @@ from core.models import Afiliado, Produto
 from integrations.forms import AmazonConnectionForm
 from integrations.models import AffiliateLinkAction, IntegrationSyncRun, IntegrationTutorial, MarketplaceConnection, MarketplaceRecord
 from integrations.services.imports import confirm_historical_file, preview_historical_file
+from integrations.services.amazon_catalog import extract_amazon_asin
 from integrations.services.providers import (
     IntegrationError, amazon_get_items, exchange_oauth_code,
     oauth_authorization_url, provider_capabilities, sync_magalu_seller_orders,
     issue_amazon_access_token, validate_affiliate_url, validate_connection, _now_expiry,
 )
 from ltv.models import ImportBatch
-
-
-ASIN_RE = re.compile(r"/(?:dp|gp/product)/([A-Z0-9]{10})(?:[/?]|$)", re.IGNORECASE)
 
 
 def _get_or_create_connection(user, provider):
@@ -321,15 +318,14 @@ def generate_amazon_affiliate_link(request, product_id):
         messages.error(request, "Conecte sua conta Amazon Associates / Creators API antes de gerar o link.")
         return redirect("integrations:dashboard")
 
-    match = ASIN_RE.search(product.url_produto or "")
-    if not match:
+    asin = extract_amazon_asin(product.url_produto)
+    if not asin:
         action.state = "manual_action_required"
         action.validation_note = "URL do produto sem ASIN reconhecível; não foi feita busca aproximada."
         action.save(update_fields=["state", "validation_note", "updated_at"])
         messages.error(request, "Não foi possível identificar um ASIN de 10 caracteres na URL deste produto.")
         return redirect("produtos_quentes")
 
-    asin = match.group(1).upper()
     action.state = "eligibility_unknown"
     action.external_reference = asin
     action.validation_note = "Elegibilidade e retorno do link dependem da resposta da Creators API."

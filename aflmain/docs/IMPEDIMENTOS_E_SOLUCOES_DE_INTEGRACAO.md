@@ -1,6 +1,6 @@
 # Scallora — Impedimentos de integração, requisitos afetados e soluções propostas
 
-**Documento atualizado após a implementação da Issue 05 — 27/11/2026**  
+**Documento iniciado após Issue 05 e atualizado até Issue 11 — 29/11/2026**  
 **Base técnica:** pacote do Commit 4, implementação da Issue 05, documentos internos revisados e planilha original preservada em `docs/fontes/Analise_de_Requisitos_AffiliMetrics_original.xlsx`.  
 **Objetivo:** registrar o que não pode ser integrado com segurança no estado atual, por que não pode, quais requisitos do roadmap são afetados e qual caminho viável pode remover cada impedimento.
 
@@ -530,3 +530,23 @@ Os testes de fórmula e integração de snapshot foram adicionados, inclusive de
 | Retenção/expurgo dos PDFs | Nenhuma política foi definida na planilha | Decisão de produto/privacidade pendente; não apagar arquivos automaticamente nem prometer prazo de retenção |
 
 **Migration:** `reports.0001_initial` é aditiva e cria apenas `reports.PDFReport`. `makemigrations --check`, `migrate --plan` e `migrate` **NÃO EXECUTADOS**, pois Django não está instalado nesta preparação.
+
+
+## 15. Atualização pós-Issue 11 — catálogo, afiliação e recomendações
+
+| Impedimento | Solução incluída | Estado / condição para encerramento |
+|---|---|---|
+| Descrição de produto não era persistida por todos os coletores | Campo opcional `Produto.descricao`; Desktop e Magalu persistem quando recebido | Implementação local; validar payloads reais e não supor que todas as origens fornecem descrição |
+| `vendas_count` usava default `0`, sem prova de vendas zero | Campo passa a nullable; migration converte zeros legados para `NULL`; ingestão preserva 0 explicitamente recebido | Implementação adicionada; homologar data migration em cópia do banco e confirmar origens que realmente informam vendas |
+| “Lucro com venda” não tem semântica/fonte aprovada no catálogo | Exibir comissão potencial por venda, rotulada como estimada/informada; não renomear para lucro | **Pendente**: requer custo, comissão efetiva, estorno/reembolso e regra de lucro por venda; não substituir `DEC-02` |
+| Produtos “em alta” não têm API/popularidade comprovada | Recomendações sobre catálogo próprio, com justificativa e pesos versionados | **Parcial**: fonte não define algoritmo ou pesos; `DEC-06` requer aprovação dos pesos e fonte externa caso “em alta” signifique tendência geral de mercado |
+| Perfil e produtos afiliados precisam influenciar o ranking | Nicho, plataformas, metas e categorias/marketplaces com afiliação ativa entram no score | Heurística local implementada; ponderação não aprovada pelo documento de requisitos; avaliar com usuários em homologação |
+| Excluir usuário já afiliado sem retirar produto do catálogo | Qualquer `link_afiliado` não vazio impede recomendação; catálogo apresenta estados ativo/revisão | Implementação; links antigos/inválidos precisam revisão de estado, não apagar sem decisão |
+| Link automático universal entre marketplaces | Amazon usa fluxo oficial previamente implementado; demais plataformas permanecem manuais | `DEC-04` continua aberto; Amazon real **NÃO TESTADA, EXIGE API**; não criar link por concatenação de URL |
+| Produto mais rentável e conversão por visitante (RF006) | Issue 11 não tenta simular esse ranking; mantém lacuna separada | **Pendente**: exige eventos de visitantes/conversões e lucro líquido por produto; `DEC-02` e `RF006` permanecem |
+| Catálogo pode exceder limite de exibição | Paginação de 24 itens e contagem filtrada | Implementação local; testar a view/ORM com Django |
+| Cache poderia conservar recomendação obsoleta após novo link/histórico | Assinatura inclui perfil, catálogo, histórico e vínculos afiliados; versão do algoritmo | Implementação estática; suíte Django pendente |
+
+**Migration:** `core.0014_issue11_product_catalog_personalization` adiciona descrição e campos do ranking, altera `vendas_count` para nullable e faz backfill reversível de zero legado para `NULL`. A revisão do grafo/modelo foi estática. Django não está instalado nesta preparação: `check`, `makemigrations --check`, `migrate --plan`, `migrate` e testes estão **NÃO EXECUTADOS**. Antes do deploy, fazer backup e homologar em cópia do banco.
+
+**Decisões que seguem abertas:** `DEC-01` (ID RFXXX e referência RF017), `DEC-02` (lucro líquido), `DEC-04` (capacidade oficial de afiliado por provedor) e `DEC-06` (pesos e significado/fonte de produto “em alta”). A planilha fonte não foi alterada.

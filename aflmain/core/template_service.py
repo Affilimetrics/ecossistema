@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from django.utils import timezone
-from datetime import timedelta
-from django.db import transaction
-from .models import TemplateOferta, Produto, ProdutoQuente
+from .models import TemplateOferta
+from .recommendations import atualizar_produtos_quentes
 from .marketing import desconto
 from magalu_bot.config.config import CATEGORIAS_PRINCIPAIS
 
@@ -88,40 +86,3 @@ def garantir_registros_keywords(owner, keywords):
                 owner=owner, tipo="KEYWORD", chave=chave,
                 defaults={"chamadas": [], "ativo": False, "nativo": False},
             )
-
-
-def _score(produto):
-    pct = desconto(produto.preco_anterior, produto.preco_atual)
-    score = float(pct) * 2.0
-    motivos=[]
-    if pct:
-        motivos.append(f"{pct}% de desconto")
-    idade_h=(timezone.now()-produto.atualizado_em).total_seconds()/3600
-    frescor=max(0, 50-(idade_h/24)*2)
-    score += frescor
-    if idade_h <= 48:
-        motivos.append("coletado recentemente")
-    hist=list(produto.historico_precos.order_by('-registrado_em').values_list('preco', flat=True)[:2])
-    if len(hist)>=2 and hist[0] is not None and hist[1] is not None and hist[0] < hist[1]:
-        score += 25
-        motivos.append("preço caiu desde a coleta anterior")
-    if produto.preco_atual:
-        score += 5
-    return round(score,2), ", ".join(motivos) or "link afiliado recente e válido"
-
-
-@transaction.atomic
-def atualizar_produtos_quentes(owner, forcar=False):
-    ultimo=ProdutoQuente.objects.filter(owner=owner).order_by('-calculado_em').first()
-    if ultimo and not forcar and ultimo.calculado_em >= timezone.now()-timedelta(days=5):
-        return False
-    ProdutoQuente.objects.filter(owner=owner).delete()
-    produtos=Produto.objects.filter(owner=owner, afiliado__status="OK", afiliado__link_afiliado__isnull=False).exclude(afiliado__link_afiliado="").select_related('afiliado').prefetch_related('historico_precos')
-    ranking=[]
-    for p in produtos:
-        score,motivo=_score(p)
-        ranking.append((score,p,motivo))
-    ranking.sort(key=lambda x:x[0], reverse=True)
-    for score,p,motivo in ranking[:100]:
-        ProdutoQuente.objects.create(owner=owner, produto=p, score=score, motivo=motivo)
-    return True

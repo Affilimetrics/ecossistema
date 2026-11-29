@@ -10,7 +10,7 @@
     <a class="nav-link {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'home' %}"><i class="bi bi-grid-1x2-fill"></i><span class="nav-label">Visão geral</span></a>
     <a class="nav-link {% if request.resolver_match.namespace == 'notifications' %}active{% endif %}" href="{% url 'notifications:list' %}"><i class="bi bi-bell"></i><span class="nav-label">Notificações</span>{% if notification_unread_count %}<span class="badge rounded-pill text-bg-danger ms-auto">{{ notification_unread_count }}</span>{% endif %}</a>
     <a class="nav-link {% if request.resolver_match.url_name == 'coleta_geral' %}active{% endif %}" href="{% url 'coleta_geral' %}"><i class="bi bi-radar"></i><span class="nav-label">Coleta geral</span></a>
-    <a class="nav-link {% if request.resolver_match.url_name == 'produtos_quentes' %}active{% endif %}" href="{% url 'produtos_quentes' %}"><i class="bi bi-fire"></i><span class="nav-label">Produtos quentes</span></a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'produtos_quentes' %}active{% endif %}" href="{% url 'produtos_quentes' %}"><i class="bi bi-box-seam"></i><span class="nav-label">Produtos</span></a>
     <a class="nav-link {% if request.resolver_match.url_name == 'ofertas' or request.resolver_match.url_name == 'templates_oferta' %}active{% endif %}" href="{% url 'templates_oferta' %}"><i class="bi bi-tags"></i><span class="nav-label">Ofertas e templates</span></a>
   </nav>
 

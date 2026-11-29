@@ -39,3 +39,13 @@ A API aplica o mesmo bloqueio persistente de cinco falhas por dez minutos usado 
 ## Atualização da marca Scallora
 
 A versão atual usa `ScalloraDesktop` no Windows Credential Manager, `QSettings("Scallora", "Desktop")` e `%LOCALAPPDATA%\Scallora` para o perfil local Mercado Livre. O namespace do token desktop também foi atualizado no servidor, então faça login novamente após instalar esta versão. Credenciais e perfil do navegador na pasta antiga não são migrados nem apagados automaticamente. Consulte `../docs/RENOMEACAO_SCALLORA.md`.
+
+
+## Metadados opcionais do catálogo — Issue 11
+
+A API autenticada `POST /api/desktop/products/ingest/` continua aceitando somente o fluxo permitido para Mercado Livre e pode receber, opcionalmente:
+
+- `descricao` ou `description`: texto de até 5.000 caracteres;
+- `vendas_count`: inteiro maior ou igual a zero, quando a origem realmente fornecer a contagem.
+
+Se os campos não forem enviados, o backend preserva valores previamente conhecidos e não transforma ausência em zero. `vendas_count=0` é um zero explícito; ausência permanece `null` no JSON de resposta. O endpoint não infere volume de vendas a partir de anúncios, pedidos ou preços.

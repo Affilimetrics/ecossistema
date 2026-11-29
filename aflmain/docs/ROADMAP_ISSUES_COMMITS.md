@@ -537,38 +537,42 @@ A migration aditiva `reports.0001_initial` cria `reports.PDFReport`. O app usa `
 ## Issue 11 --- Produtos, afiliação e recomendações personalizadas
 
 **Prioridade:** P2\
-**Commit:**
-`feat(products): completar catálogo e recomendações personalizadas`\
+**Status:** `[-]` Implementação adicionada em 29/11/2026; homologação Django, migration e API Amazon pendentes.\
+**Commit:** `feat(products): completar catálogo e recomendações personalizadas`\
 **Dependências:** Issues 03, 04, 05 e 06.\
-**Requisitos:** RF006, RF017, RF019 e RFXXX.
+**Requisitos:** RF006, RF017, RF019 e RFXXX (identificador provisório, sem renumeração).
 
-### Escopo
+### Implementação incorporada nesta entrega
 
--   [ ] Exibir produtos com imagem, descrição, preço, lucro com venda,
-    marketplace e vendas quando esses dados existirem.
--   [ ] Permitir afiliação pela tela Produtos somente quando a
-    plataforma oferecer fluxo oficial.
--   [ ] Personalizar recomendações com nicho, plataformas preferidas,
-    metas e investimento.
--   [ ] Considerar histórico e produtos já afiliados.
--   [ ] Excluir da recomendação produtos aos quais o usuário já está
-    afiliado.
--   [ ] Exibir justificativa simples da recomendação.
--   [ ] Distinguir lucro observado de lucro potencial estimado.
--   [ ] Não fabricar vendas, taxas de conversão ou links afiliados
-    ausentes na fonte.
+- [x] Reorganizar `/produtos-quentes/` como tela **Produtos**, mantendo a URL e o nome reverso antigos por compatibilidade.
+- [x] Separar catálogo do proprietário e recomendações; catálogo com paginação de 24 registros por página e filtros por categoria/marketplace.
+- [x] Exibir imagem, nome, descrição, preço, marketplace, estado do link e vendas somente quando há dado fornecido.
+- [x] Diferenciar vendas desconhecidas (`NULL`) de zero observado; normalizar zeros legados que eram apenas o default para `NULL` por migration reversível.
+- [x] Criar `core.recommendations` com score explicável/versionado e justificativa em cada recomendação.
+- [x] Considerar nicho, plataformas preferidas, metas de retorno/investimento, categorias e marketplaces dos produtos com afiliação ativa, comissão potencial, desconto, histórico de preço e atualização recente.
+- [x] Excluir das recomendações produtos com qualquer link afiliado preenchido, inclusive link aguardando revisão; manter esses produtos no catálogo com estado próprio.
+- [x] Mostrar comissão potencial estimada por venda sem chamá-la de lucro, retorno realizado ou lucro líquido.
+- [x] Reaproveitar o fluxo Amazon Creators API existente, exigindo ASIN, conta conectada e resposta oficial válida; não criar links fictícios para outros provedores.
+- [x] Estender ingestão Desktop e persistência Magalu para aceitar descrição e vendas somente quando explicitamente recebidas.
+- [x] Adicionar testes Django à suíte `produtos` e ao executor global.
+- [x] Atualizar README, Bíblia, modelo canônico, elicitação, matriz de testes, impedimentos, integração Desktop/marketplaces e auditoria documental.
 
-### Critérios de aceite
+### Limites preservados / aceite pendente
 
--   [ ] Recomendações são específicas do usuário.
--   [ ] Produtos já afiliados são excluídos conforme a regra.
--   [ ] Dados estimados são rotulados como estimativas.
--   [ ] A afiliação só é confirmada após resposta válida da plataforma.
--   [ ] Catálogo funciona com os marketplaces efetivamente conectados.
+- [ ] RF006 integral: o ranking do produto mais rentável e taxa de conversão por visitante exigem lucro líquido comparável e eventos de visitantes/conversões; a tela Produtos não substitui esse requisito da Visão Panorâmica.
+- [?] A fonte não define pesos, sinais ou fonte de “produtos em alta”. O score atual é heurístico e baseado somente no catálogo do próprio usuário; popularidade de mercado requer fonte oficial/decisão em `DEC-06`.
+- [?] RFXXX segue ID provisório até `DEC-01`; não foi renomeado como RF020.
+- [?] RF017 automático continua tecnicamente limitado ao fluxo Amazon já existente. Outros marketplaces exigem capacidades/APIs oficiais e validação de elegibilidade (`DEC-04`); no estado atual a afiliação é manual no portal respectivo.
+- [ ] Homologar migration, testes de views/ORM/template e API Desktop em ambiente Django.
+- [ ] Testar Amazon Creators API real com credenciais e produtos elegíveis (**NÃO TESTADA, EXIGE API**).
+
+### Migration e comandos
+
+Migration aditiva `core.0014_issue11_product_catalog_personalization`: adiciona `Produto.descricao`, altera `Produto.vendas_count` para nullable/default `None`, adiciona assinatura/versão no `ProdutoQuente` e converte `vendas_count=0` legado para `NULL` (reverse restaura `0`). A migration depende de `core.0013_data_provenance_and_relationships`; nenhuma migration histórica foi editada. A revisão estática não substitui `makemigrations --check` ou execução real.
+
+Antes do deploy, backup do banco; executar `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py showmigrations`, `python manage.py migrate --plan`, `python manage.py migrate`, `python manage.py showmigrations core`, `run_tests.cmd produtos` e `run_tests.cmd all`. Nesta preparação Django não está instalado (`ModuleNotFoundError`); todos esses comandos/testes Django estão **NÃO EXECUTADOS**. Consulte `docs/PRODUTOS_RF017_RF019.md`, `docs/TESTES.md` seção 18 e `docs/AUDITORIA_DOCUMENTAL_COMMIT11.md`.
 
 ------------------------------------------------------------------------
-
-# Etapa IV --- Requisitos transversais, produção e homologação
 
 ## Issue 12 --- Qualidade de produção: desempenho, WebSocket, segurança, responsividade e disponibilidade
 

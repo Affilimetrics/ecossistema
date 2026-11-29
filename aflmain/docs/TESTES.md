@@ -1,7 +1,7 @@
 # Plano e execução de testes — Scallora
 
 **Atualizado em:** 29/11/2026  
-**Escopo desta revisão:** Issues 01 a 10 — conta, segurança, onboarding, proveniência, integrações, métricas, dashboards, notificações, Avançado e relatórios PDF. O status de cada teste é separado entre implementado, executado e homologado.
+**Escopo desta revisão:** Issues 01 a 11 — conta, segurança, onboarding, proveniência, integrações, métricas, dashboards, notificações, Avançado, relatórios PDF e catálogo/recomendações de produtos. O status de cada teste é separado entre implementado, executado e homologado.
 
 ## 1. Framework adotado
 
@@ -426,3 +426,29 @@ python manage.py migrate
 **RNF017:** o limite de 30 segundos permanece **NÃO TESTADO, EXIGE BENCHMARK**. `DEC-05` ainda não define massa, tamanho de relatório, hardware, concorrência nem percentil de latência. O smoke test ReportLab apenas confirmou que um PDF válido pode ser renderizado; não mede consulta ORM nem tempo ponta a ponta.
 
 **Worker:** `REPORTS_PROCESS_INLINE=True` por padrão. Com `False`, agendar `python manage.py process_pdf_reports --limit 25 --requeue-stale-minutes 60`. O comando, o volume privado e o backup precisam ser homologados no ambiente de produção.
+
+
+## 18. Matriz de testes — Issue 11: catálogo e recomendações personalizadas
+
+| Cenário | Teste adicionado | Estado nesta preparação |
+|---|---|---|
+| Comissão fixa ou estimada pelo preço × percentual; ausência permanece ausente | `RecommendationServiceTests.test_commission_per_sale_is_estimated_only_with_price_and_rate` | Adicionado; Django não executado |
+| Score explica nicho, plataforma e metas | `test_personalized_score_explains_niche_platform_and_goals` | Adicionado; Django não executado |
+| Categorias/marketplaces do portfólio afiliado ativo entram no contexto | `test_recommendation_uses_owned_active_affiliate_portfolio_as_context` | Adicionado; Django não executado |
+| Produtos com link `OK` ou `REVISAR` e produtos de outro dono não entram no ranking | `test_recommendations_exclude_valid_affiliate_links_and_other_users` | Adicionado; Django não executado |
+| Mudança de nicho/plataformas invalida assinatura de cache | `test_profile_change_invalidates_recommendation_cache` | Adicionado; Django não executado |
+| Inclusão de link pendente invalida cache e remove recomendação | `test_pending_affiliate_link_invalidates_cache_and_removes_product` | Adicionado; Django não executado |
+| Alteração de histórico de preços invalida cache e pontua queda observada | `test_price_history_change_invalidates_cache` | Adicionado; Django não executado |
+| Tela autenticada exibe somente catálogo do próprio usuário | `ProductCatalogViewTests.test_products_page_shows_owned_catalog_and_not_other_users_products` / `test_products_page_requires_login` | Adicionado; Django não executado |
+| Página distingue vendas sem fonte de zero informado | `test_missing_sales_are_displayed_as_missing_not_zero` | Adicionado; Django não executado |
+| Catálogo pagina e mantém total/contagem de itens | `test_catalog_is_paginated_without_losing_total_count` | Adicionado; Django não executado |
+| API Desktop salva descrição e zero explícito | `DesktopCatalogMetadataTests.test_desktop_ingest_preserves_description_and_explicit_zero_sales` | Adicionado; Django não executado |
+| API Desktop não inventa venda quando campo ausente | `test_desktop_ingest_does_not_turn_missing_sales_into_zero` | Adicionado; Django não executado |
+
+**Total de casos da Issue 11:** 15 métodos no arquivo `core/test_issue11_products.py`. O executor `run_tests.cmd produtos` inclui o módulo novo, `integrations.tests` e `core.test_desktop_api`; o executor global e a página de suítes incluem o módulo Issue 11. Testes Django ainda **NÃO EXECUTADOS** por ausência do pacote Django nesta preparação.
+
+**Migrations:** `core.0014_issue11_product_catalog_personalization` é aditiva e depende de `core.0013_data_provenance_and_relationships`. A operação `RunPython` converte zeros herdados de `vendas_count` em `NULL`, porque o valor antigo era somente o default e não havia fonte de escrita; o reverse restaura o zero. Executar `makemigrations --check --dry-run`, `migrate --plan` e `migrate` no ambiente da aplicação. Nesta preparação, Django não está instalado; `manage.py check`, `makemigrations --check`, `showmigrations`, `migrate --plan`, `migrate` e todos os testes Django estão **NÃO EXECUTADOS**.
+
+**APIs:** o fluxo Amazon Creators API real **NÃO TESTADO, EXIGE API/credenciais**. Os demais marketplaces não têm fluxo automático novo nesta issue; testes de integração mockados não provam disponibilidade/eligibilidade real.
+
+**Limites:** os testes não provam popularidade de mercado, vendas efetivas, visitantes, conversão, lucro líquido nem a aprovação dos pesos do score. Esses dados/decisões seguem `DEC-01`, `DEC-02`, `DEC-04` e `DEC-06`.

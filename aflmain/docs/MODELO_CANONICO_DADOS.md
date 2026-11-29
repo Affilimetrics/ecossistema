@@ -17,7 +17,7 @@ A migration é aditiva. Não cria vendas, visitantes, cliques ou conversões ind
 
 | Domínio | Modelo existente | O que representa hoje | Limite observado |
 |---|---|---|---|
-| Catálogo | `core.Produto` | Produto coletado, marketplace, URL, categoria, preços e campos de comissão | `vendas_count` é um contador agregado; não identifica vendas individuais |
+| Catálogo | `core.Produto` | Produto coletado, marketplace, URL, categoria, descrição opcional, preços e campos de comissão | `vendas_count` é agregado (`NULL` sem fonte; 0 observado); não identifica vendas individuais |
 | Afiliação | `core.Afiliado` | Link afiliado/status associado ao produto por `OneToOneField` | É o estado atual do link por produto; não é um histórico de cliques |
 | Tráfego pago | `ads_manager.ConnectedAccount`, `AdAccount`, `Campaign` | Conexão com provedor, conta de anúncio e campanhas sincronizadas | A integração operacional atual é Meta Ads; as opções de provedor em `choices` não significam conectores ativos |
 | CPA | `cpa.Campaign`, `cpa.PerformanceRecord` | Campanha e desempenho por data: gasto, cliques, conversões e impressões opcionais | `PerformanceRecord` é agregado diário, não evento de clique, visitante ou conversão individual |
@@ -29,7 +29,7 @@ A migration é aditiva. Não cria vendas, visitantes, cliques ou conversões ind
 Na versão auditada não foram encontrados modelos canônicos próprios para `Click`, `Visitor`, `Conversion` ou `Sale` que representem cada evento individual em todos os módulos. Portanto:
 
 - Cliques e conversões do CPA permanecem contagens agregadas no `PerformanceRecord`, por campanha e data.
-- `Produto.vendas_count` permanece contador agregado, sem `sale_id` ou detalhe transacional por venda.
+- `Produto.vendas_count` permanece contador agregado, sem `sale_id` ou detalhe transacional por venda; após Issue 11, `NULL` significa ausência de fonte e `0` é uma observação explícita.
 - `ltv.Acquisition` e `ltv.Commission` são objetos do domínio LTV; não devem ser renomeados para visitante/venda sem evidência semântica.
 - `financeiro.Commission.sale_value` não autoriza criar uma venda separada nem somar o valor de venda à comissão.
 - A camada `DataRelationship` já reserva tipos para relações futuras (clique, visitante, conversão e venda), mas nenhum evento será criado enquanto a origem não fornecer registros e chaves suficientes.
@@ -314,3 +314,42 @@ O arquivo é salvo por `reports.storage.PrivateReportStorage` em `REPORTS_PRIVAT
 A migration `reports.0001_initial` é aditiva e depende de `AUTH_USER_MODEL`; não altera tabelas de métricas ou as migrations históricas. Para execução síncrona, `REPORTS_PROCESS_INLINE=True`. Para processamento fora da requisição, definir `False` e agendar `process_pdf_reports`; o estado `queued/processing/ready/failed` e o contador de tentativas ficam persistidos. Jobs `processing` parados por mais de 60 minutos podem ser reenfileirados pelo comando.
 
 Não há entidade de valor financeiro persistido no relatório: o PDF registra um retrato no momento da geração. Uma nova tentativa recalcula pelo snapshot corrente com os mesmos recortes; se os dados de origem mudarem entre tentativas, o conteúdo pode mudar. RNF017 ainda não foi aferido sem cenário aprovado em `DEC-05`.
+
+
+## 17. Catálogo de produtos e recomendação — Issue 11
+
+### 17.1 Campos e semântica
+
+| Campo | Modelo | Semântica após Issue 11 | Origem / limitação |
+|---|---|---|---|
+| `descricao` | `core.Produto` | Texto opcional do item | Coletor Desktop/Magalu ou outra fonte que o informe; campo vazio não significa descrição confirmada vazia na origem |
+| `vendas_count` | `core.Produto` | `NULL` = não informado; `0` = zero explícito; positivo = contagem agregada informada | Não é evento `Sale`, não tem ID/valor individual e não é somado a commissions ou pedidos |
+| `comissao_valor` | `core.Produto` | Valor potencial de comissão por venda, quando informado | Não é comissão paga, lucro realizado nem valor total de vendas |
+| `comissao_porcentagem` | `core.Produto` | Percentual informado pela coleta | Estimativa por venda requer preço atual conhecido; arredondamento em centavos |
+| `ProdutoQuente.score` | `core.ProdutoQuente` | Pontuação heurística 0–100 usada para ordenar recomendação | Não é classificação pública, probabilidade, previsão ou métrica financeira |
+| `ProdutoQuente.motivo` | `core.ProdutoQuente` | Explicação textual dos sinais que contribuíram no score | Persistida para transparência; não é justificativa de performance comprovada |
+| `assinatura_contexto` / `versao_algoritmo` | `core.ProdutoQuente` | Identificam os parâmetros/contexto e a versão do cálculo | Permitem invalidar o ranking quando perfil, catálogo, histórico de preço ou portfólio afiliado muda |
+
+### 17.2 Escopo de dados e ownership
+
+O catálogo e o ranking consideram exclusivamente `Produto.owner == request.user`. `ProdutoQuente.owner` também é filtrado pelo proprietário. A afiliação é representada pelo `OneToOne` `core.Afiliado`. Qualquer URL de afiliado não vazia exclui o produto da recomendação, mesmo com status `REVISAR`; o catálogo continua exibindo o registro e o estado. O contexto de portfólio usa produtos com link e status `OK`.
+
+O catálogo pagina em 24 itens e os filtros por categoria e marketplace atuam somente nos registros do usuário. A rota histórica `/produtos-quentes/` e o nome de URL `produtos_quentes` são preservados; apenas a apresentação de navegação é renomeada para Produtos.
+
+### 17.3 Algoritmo e interpretação
+
+`core.recommendations` usa a versão `issue11-v1`. Componentes: base 5; nicho/categoria exata até 30 ou sobreposição textual até 18; plataforma preferida 20; correspondência de categoria/marketplace com portfólio afiliado ativo até 12 (8 + 4); comissão potencial comparada proporcionalmente à meta de retorno até 20 e à meta de investimento até 10; se preço não existir, percentual informado pode pontuar até 10; desconto observado até 15; queda observada em histórico de preço +10; atualização recente até 10. Resultado limitado a 100. A assinatura de cache considera perfil, catálogo, histórico e vínculos de afiliado.
+
+Pesos ainda são heurísticos e a planilha não os define. A ordenação usa o catálogo do próprio usuário, não consulta “em alta” nos marketplaces nem mede popularidade externa. `DEC-06` permanece aberta para aprovar pesos e fonte/popularidade; não apresentar score como previsão, lucro, ROI ou garantia de conversão.
+
+### 17.4 Afiliação e proveniência
+
+A geração automática de link permanece limitada ao fluxo Amazon Creators API já existente: exige ASIN extraível, conexão da conta, resposta válida com `detailPageURL` e Partner Tag exato. A ação não é homologada sem API real. Mercado Livre, Magalu e Shopee não ganham endpoints automáticos por esta Issue; seus links são gerados manualmente no canal oficial disponível. Nenhuma URL é inventada.
+
+A ingestão Desktop `/api/desktop/products/ingest/` aceita `descricao` (até 5.000 caracteres) e `vendas_count` inteiro não negativo de forma opcional. Quando ausente, não sobrescreve o valor já persistido; zero explícito é preservado. O serializador responde com ambos os campos e comissão informada. A persistência Magalu escreve descrição e contagem somente quando o payload realmente as contém.
+
+### 17.5 Migration e validação
+
+`core.0014_issue11_product_catalog_personalization` adiciona `Produto.descricao`, altera `vendas_count` para `PositiveIntegerField(null=True, blank=True, default=None)`, adiciona assinatura/versão em `ProdutoQuente` e converte zeros legados para `NULL`. O reverse converte `NULL` em zero, reproduzindo a semântica antiga. Nenhuma migration anterior foi modificada. A conferência estática da migration não substitui execução `makemigrations --check`, `migrate --plan` e `migrate`; nesta preparação Django não está instalado e esses comandos estão **NÃO EXECUTADOS**.
+
+RF006 integral (produto mais rentável e conversão por visitante) não é satisfeito por esta tela: exige lucro líquido e visitantes/conversões identificados. RFXXX continua provisório (`DEC-01`). Comissão por venda é potencial/estimada, não lucro observado.

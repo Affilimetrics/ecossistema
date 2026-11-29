@@ -1,5 +1,16 @@
 # Scallora — Ecossistema de Automação para Afiliados
 
+## Atualização 29/11/2026 — Issue 11: catálogo de produtos e recomendações personalizadas
+
+- `/produtos-quentes/` mantém sua URL histórica, mas o item de navegação passa a se chamar **Produtos**. A tela separa o catálogo completo da lista de recomendações personalizadas e pagina o catálogo em 24 itens.
+- O motor `core.recommendations` calcula um score explicável usando nicho, plataformas preferidas, metas de retorno/investimento, produtos com afiliação ativa da própria conta, comissão potencial por venda, desconto, histórico de preços e atualização recente. O score serve apenas para ordenar os produtos cadastrados pelo usuário; não é probabilidade, previsão de vendas, popularidade externa nem lucro.
+- Produtos com qualquer link afiliado preenchido são excluídos das recomendações, inclusive quando o link aguarda revisão. Permanecem no catálogo, com estado separado entre link ativo (`OK` + URL) e link em revisão.
+- A tela exibe descrição, preço, marketplace e vendas somente quando recebidos da origem. `vendas_count=NULL` significa ausência de fonte; `0` significa zero informado. A migration `core.0014_issue11_product_catalog_personalization` converte os zeros legados que eram apenas o default para `NULL`.
+- A comissão exibida é **comissão potencial por venda**, derivada de valor fixo informado ou preço atual × percentual. Não é lucro líquido nem rendimento esperado. `RFXXX` permanece como ID provisório e `DEC-01` continua aberto.
+- A geração automática de link permanece limitada ao fluxo oficial Amazon Creators API já implementado, por ASIN e Partner Tag retornados. Mercado Livre, Magalu e Shopee não ganham geração automática nesta issue; a afiliação deve ser feita no portal oficial quando não houver endpoint comprovado.
+- O catálogo Desktop aceita opcionalmente `descricao` e `vendas_count`; ausência dos campos preserva o dado anterior e não cria zeros. O coletor Magalu também persiste esses campos apenas quando a origem os fornece.
+- A suíte `run_tests.cmd produtos` foi adicionada. Django não está instalado no ambiente de empacotamento; `check`, `makemigrations --check`, `migrate --plan`, `migrate` e testes Django ficam **NÃO EXECUTADOS**. A Creators API real permanece **NÃO TESTADA, EXIGE API/credenciais**. Consulte `docs/PRODUTOS_RF017_RF019.md` e `docs/AUDITORIA_DOCUMENTAL_COMMIT11.md`.
+
 ## Atualização 29/11/2026 — Issue 10: Relatórios PDF configuráveis
 
 - O app `reports` adiciona geração de PDF a partir da tela `/avancado/`, com seleção individual das 12 métricas RF013 e recortes por dia, semana, mês ou ano.
@@ -1464,3 +1475,13 @@ Auditoria documental e implementação do Commit 7: `docs/AUDITORIA_DOCUMENTAL_C
 - `reports.storage.PrivateReportStorage`: nega URL pública e rejeita diretórios que se sobreponham a `MEDIA_ROOT`/`STATIC_ROOT`.
 
 Em produção, monte `REPORTS_PRIVATE_ROOT` em volume persistente com permissões restritas e configure backup desse diretório junto do banco. Para processamento fora da requisição, defina `REPORTS_PROCESS_INLINE=False` e agende o comando acima. O download nunca deve usar `FileField.url` nem expor `private_reports` por servidor estático.
+
+## Issue 11 — Produtos e recomendações personalizadas (29/11/2026)
+
+A Issue 11 separa a lista de produtos registrados das recomendações: `/produtos-quentes/` continua compatível, mas agora apresenta catálogo paginado e ranking personalizado. O serviço `core.recommendations` considera nicho, plataformas, metas, correspondência com produtos de afiliação ativa, comissão potencial, desconto, histórico de preços e frescor dos dados. Os pesos são heurísticos e ficam rastreáveis em `docs/PRODUTOS_RF017_RF019.md`; não consultam popularidade externa nem projetam vendas ou lucro.
+
+Produtos com link afiliado preenchido (inclusive status `REVISAR`) não entram nas recomendações. Comissão potencial por venda não é lucro líquido; vendas não informadas ficam `NULL`, enquanto zero explícito é preservado. A migration `core.0014_issue11_product_catalog_personalization` adiciona descrição, torna vendas nullable, registra versão/assinatura do ranking e normaliza zeros legados para ausência.
+
+A geração automática de link continua exclusivamente no fluxo Amazon Creators API já existente e requer ASIN, conexão, resposta oficial e Partner Tag válido. Para Magalu, Mercado Livre e Shopee, esta issue não inventa links: use os portais oficiais, conforme a capacidade real de cada plataforma. O RF006 (produto mais rentável e conversão por visitante) segue fora de conclusão enquanto faltarem lucro líquido e visitantes identificados.
+
+Django e suas dependências não estavam instalados na preparação; `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate` e a suíte Django estão **NÃO EXECUTADOS**. API Amazon real **NÃO TESTADA, EXIGE API**. Faça backup, instale `requirements.txt`, confira migrations e execute `run_tests.cmd produtos` e `run_tests.cmd all`.

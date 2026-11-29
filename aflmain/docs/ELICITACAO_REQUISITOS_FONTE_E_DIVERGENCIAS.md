@@ -163,7 +163,7 @@ O texto da planilha permanece imutável. O dashboard não converte registros CPA
 
 O e-mail não é enviado para meta alcançada nem falha de conexão. A decisão sobre o limite (global, por usuário ou por tipo) permanece aberta em DEC-06; o pacote adotou temporariamente a interpretação mais restritiva: máximo um por usuário, somando ocorrências de prejuízo.
 
-### 2.3 Implementação da Issue 09 — RF013 e ajuda contextual
+### 2.4 Implementação da Issue 09 — RF013 e ajuda contextual
 
 A RF013 da planilha foi preservada na ordem original e mapeada para a página `/avancado/`. O catálogo exibe ROI, taxa de checkout, taxa de conversão, valor investido, quantidade de produtos vendidos, lucro líquido, faturamento bruto, links ativos, CPC, CPA, cliques e taxa de reembolso. A fonte contém nomes completos para ROI/CPC/CPA e a regra de negócio sem ID exige ajuda `?`/`i` para termos técnicos, incluindo LTV, Checkout, Conversion Rate e Ticket Médio.
 
@@ -182,3 +182,27 @@ A tela usa `core.analytics.build_metrics_snapshot` e `core.panorama.parse_dashbo
 | RNF017 | PDF da tela Avançado deve ser gerado e disponibilizado em até 30 segundos | Geração síncrona padrão para relatórios leves; modo de fila via management command | **Não testado, exige benchmark**. `DEC-05` ainda precisa definir massa, hardware, tamanho do relatório, concorrência e métrica de latência |
 
 A planilha fonte não define limite de quantidade de métricas, volume de dados, tamanho do PDF, hardware, percentil de latência, concorrência ou política de retenção. A implementação não inventa esses parâmetros nem declara a RNF017 concluída. A fonte original foi preservada byte a byte.
+
+
+## 10. Rastreabilidade da Issue 11 — Produtos, afiliação e recomendações
+
+A planilha original foi relida nesta entrega; as cinco abas permanecem preservadas byte a byte. Para produtos, os textos-fonte relevantes são:
+
+| Requisito/regra fonte | Implementação da Issue 11 | Lacuna / status correto |
+|---|---|---|
+| RF006 — identificar na Visão Panorâmica o produto mais rentável; exibir nome, foto, preço, plataforma e conversão `conversões ÷ visitantes × 100` | A tela Produtos melhora catálogo e recomendação, mas não redefine o ranking de rentabilidade na Home | **Não concluído por esta Issue**: requer lucro líquido comparável por produto e eventos/visitantes identificados; `DEC-02` e fonte de eventos seguem pendentes |
+| RF017 — afiliação imediata pela tela Produtos com geração automática do link | Ação Amazon usa a rota oficial existente `integrations:generate_amazon_link`; requer ASIN, conta conectada e retorno oficial válido | **Parcial por provedor**: para Magalu, Mercado Livre e Shopee não há API de geração automática validada; usar portal oficial manual. Dependências `RF03, RF08` foram preservadas literalmente; confirmar em `DEC-01` |
+| RFXXX — imagem/descrição, preço, lucro com venda, marketplace e vendas | Tela exibe imagem, descrição opcional, preço, marketplace, comissão potencial e vendas quando informadas | ID segue provisório. Comissão potencial não substitui “lucro com venda”; vendas `NULL` não são zero. Não existe fórmula/fonte de lucro por venda aprovada |
+| RF019 — recomendações personalizadas conforme metas/preferências e produtos já afiliados; excluir itens já afiliados | Motor usa perfil, metas, plataformas, catálogo afiliado ativo como contexto, descontos e histórico de preços; exclui qualquer produto com link já preenchido | A planilha não fixa pesos nem fonte dos “produtos em alta”. Implementação é recomendação heurística sobre catálogo próprio; popularidade de mercado depende de `DEC-06` e fonte confiável |
+
+### 10.1 Interpretação de dados e decisões
+
+- A expressão original “lucro com venda” não é igual a `comissao_valor` nem a preço × `comissao_porcentagem`. A interface rotula esses valores como **comissão potencial por venda**; não declara lucro líquido.
+- Antes da Issue 11, `vendas_count` era `PositiveIntegerField(default=0)` e não havia escritor de produção no catálogo. Para os registros legados, o zero vinha do default, não de coleta comprovada. `core.0014` converte somente esses zeros antigos para `NULL`; contagem zero explícita recebida de agora em diante continua `0`.
+- Recomendações são calculadas no escopo `owner`, não por comparação com outros usuários. Produtos com link afiliado preenchido não entram no ranking, ainda que status esteja em revisão.
+- A categoria/plataforma dos produtos afiliados ativos compõe contexto para sugerir semelhanças; não se interpreta essa composição como preferência explícita do usuário nem como prova de resultado histórico.
+- O algoritmo `issue11-v1` define pesos para obter uma ordenação inicial. A planilha não aprova os pesos; `DEC-06` continua aberta. A tela não busca trending score/popularidade externa.
+
+### 10.2 Testes e homologação
+
+Doze testes específicos foram adicionados em `core/test_issue11_products.py`; `run_tests.cmd produtos` executa a nova suíte e regressão local de integração/API Desktop. Django não está instalado nesta preparação; a suíte, renderização da view, `check`, `makemigrations --check`, `migrate --plan` e `migrate` estão **NÃO EXECUTADOS**. A Amazon Creators API real está **NÃO TESTADA, EXIGE API/credenciais**.
