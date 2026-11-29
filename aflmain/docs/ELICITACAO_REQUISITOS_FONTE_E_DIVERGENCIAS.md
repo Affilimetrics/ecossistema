@@ -1,0 +1,112 @@
+# Elicitação de requisitos — leitura da fonte original e divergências
+
+**Fonte primária preservada em:** `docs/fontes/Analise_de_Requisitos_AffiliMetrics_original.xlsx`  
+**Nome original na biblioteca:** `Analise_de_Requisitos_AffiliMetrics (2).xlsx`  
+**SHA-256 da cópia analisada:** `bbe6e6ecf0283d81c63d52acf4e889e1bb15c3bd4ad6e04849bd5875254bae54`  
+**Revisão realizada:** 27/11/2026  
+**Uso:** rastreabilidade entre requisito original, roadmap, implementação e testes. Este documento não substitui a planilha fonte.
+
+## 1. Limites e regra de preservação
+
+A planilha foi localizada na biblioteca de arquivos, embora não estivesse dentro do ZIP do Commit 4. Ela foi copiada sem alteração para `docs/fontes/` para que as próximas revisões tenham acesso à mesma fonte. Foram lidas as cinco abas: **Visão Geral & Métricas**, **Requisitos Funcionais**, **Requisitos Não Funcionais**, **Stakeholders** e **Regra de negocio**.
+
+O texto/objetivo abaixo resume cada linha da planilha, sem transformar lacunas em requisitos novos. IDs ausentes, referências cruzadas suspeitas e contagens divergentes são registrados como pendências. Não renumerar RF/RNF nem atribuir IDs a regras de negócio por inferência.
+
+## 2. Requisitos funcionais existentes na fonte
+
+| ID na planilha | Nome/objetivo registrado | Observação de rastreabilidade |
+|---|---|---|
+| RF001 | Cadastro com nome, e-mail, senha, nascimento, telefone, país, estado e cidade | Classificação `Importante` |
+| RF002 | Login por e-mail/senha; TOTP no primeiro login naquela máquina; opção de lembrar credenciais | Classificação `Importante`; relaciona-se à Issue 01/02 |
+| RF003 | Edição de nome, foto, e-mail, senha, telefone, metas, preferências e exclusão da conta | Sem classificação preenchida |
+| RF004 | Notificações na Visão panorâmica para prejuízo, meta alcançada e falha de conexão externa | Sem classificação preenchida; falha externa deve vir de execução registrada |
+| RF005 | Gráfico comparativo de volume de vendas e total de cliques, filtrável por nicho/plataforma | Classificação `Importante`; exige distinguir vendas e cliques agregados de eventos individuais |
+| RF006 | Melhor produto por rentabilidade, com nome, foto, preço, plataforma e conversão = conversões / visitantes × 100 | Classificação `Importante`; definição de visitantes/eventos depende da fonte |
+| RF007 | Filtros globais por data, plataforma e nicho nas telas Visão panorâmica, Métricas e Produtos | Classificação `Importante` |
+| RF008 | Termômetro financeiro com custo, meta e lucro | Classificação `Importante`; semântica de lucro e investimento está pendente na Issue 06 |
+| RF009 | Dados gerais: faturamento bruto, quantidade vendida, lucro líquido, links ativos e taxa de conversão | Sem classificação preenchida |
+| RF010 | Formulário pós-cadastro com investimento e retorno mensal esperados, plataforma e nicho | Sem classificação preenchida; Issue 03 |
+| RF011 | Modal pós-metas pergunta experiência e direciona a tutorial em vídeo correspondente | Sem classificação preenchida; URLs precisam ser configuradas por administrador |
+| RF012 | Usuário informa API do marketplace para transferir dados antigos; tutorial específico para cada loja | Sem classificação preenchida; Issue 05. Exige autenticação/escopo por provedor e formatos históricos |
+| RF013 | Tela Avançado com ROI, checkout, conversão, investimento, produtos vendidos, lucro líquido, faturamento bruto, links ativos, CPC, CPA, cliques e reembolso; explicar termos/siglas | Sem classificação preenchida; parte depende de definições e dados disponíveis |
+| RF014 | Alerta de prejuízo quando, após período lucrativo, o investimento supera o retorno | Sem classificação preenchida; regra temporal/financeira requer definição |
+| RF015 | Alerta de meta alcançada quando termômetro atinge a meta mensal | Sem classificação preenchida; depende da semântica do termômetro |
+| RF016 | Enviar alerta de prejuízo por e-mail, no máximo um a cada sete dias corridos | Sem classificação preenchida |
+| RF017 | Afiliação imediata a partir da tela Produtos, com geração automática do link de afiliado | Classificação `Importante`; célula de pendências contém literalmente `RF03, RF08` (sem zeros à esquerda). Confirmar a intenção dessas referências; não corrigir silenciosamente |
+| RFXXX | Exibir produtos com imagem/descrição, preço, lucro com venda, marketplace e vendas | Identificador provisório, sem ID oficial. Continua pendente de `DEC-01`; não assumir que seja RF020 |
+| RF018 | Gerar PDF da tela Avançado com seleção individual de métricas e período dia/semana/mês/ano | Sem classificação preenchida |
+| RF019 | Recomendar produtos em alta segundo metas/preferências e excluir produtos aos quais o usuário já é afiliado | Sem classificação preenchida |
+
+### 2.1 Relação da Issue 05 com a fonte
+
+- **RF012:** a Central de Integrações, tutoriais por plataforma, conexões específicas e importação histórica padronizada são o escopo direto desta Issue. A importação genérica Scallora não equivale a reconhecer todos os layouts nativos de exportação; estes exigem amostras oficiais por provedor.
+- **RF017:** a ação automática implementada nesta entrega é limitada a Amazon Associates / Creators API para produtos cujo ASIN possa ser identificado e cuja API retorne `detailPageURL` com o Partner Tag exato. Não representa suporte universal nem confirmação de elegibilidade para comissão. Mercado Livre e Shopee possuem instruções para geração manual nos portais oficiais; Magalu não possui fluxo automático validado nesta entrega. A gravação automática de links externos de Mercado Livre/Shopee não foi implementada.
+- RF005/RF006/RF007/RF008/RF009/RF013 não são concluídos por esta Issue: os registros importados/sincronizados ainda não significam que a plataforma forneça eventos individuais ou que as fórmulas financeiras estejam aprovadas. Permanecem no escopo das Issues 06/07 e decisões associadas.
+
+## 3. Requisitos não funcionais na fonte
+
+| ID na planilha | Nome/objetivo registrado | Situação/observação |
+|---|---|---|
+| RNF001 | Cores predominantemente azul/verde; usuário escolhe fundo claro/escuro em todas as telas | Requisito visual global |
+| RNF002 | Linguagem simples e explicação de termos técnicos | Abrange tooltips/ajuda em todas as telas |
+| RNF003 | 2FA TOTP conforme RFC 6238, QR Code interoperável | Implementação nas Issues 02; runtime deve ser testado |
+| RNF004 | Armazenar senha usando bcrypt | A confirmação depende da configuração efetiva do hasher |
+| RNF005 | Senha mínima 8 caracteres, um número e um especial | Regra de validação |
+| RNF006 | Bloqueio de 10 minutos após cinco credenciais erradas; liberação por e-mail | Implementação nas Issues 02; exige teste SMTP/ambiente |
+| RNF007 | Cadastro e/ou autenticação em até 3 segundos | Meta de desempenho; não há benchmark anexado |
+| RNF008 | Aplicar filtros em até 2 segundos | Meta de desempenho; requer cenário e massa de teste |
+| RNF009 | Somente o termômetro usa vermelho/amarelo/verde para capital investido, lucro e meta superada | Texto reproduzido sem redefinir as faixas |
+| RNF010 | Quantidade de vendas, cliques e retorno bruto em tempo real por WebSocket | Não é atendido pela sincronização manual/polling da Issue 05; requer eventos/fontes e infraestrutura realtime |
+| RNF011 | **Não consta na planilha.** Há uma linha sem ID com o título `Resposta do sistema`, exigindo carregamento de toda e qualquer página em até 3 segundos | Não atribuir `RNF011` sem confirmação formal |
+| RNF012 | HTTPS para todas as comunicações, TLS 1.3 mínimo e redirecionamento HTTP→HTTPS | Requer configuração e verificação do proxy/deploy |
+| RNF013 | Disponibilidade mensal mínima de 98%, excluída manutenção programada | Exige monitoramento/SLA operacional |
+| RNF014 | Suportar pelo menos 1.000 usuários simultâneos sem degradação/indisponibilidade | Exige teste de carga com cenário aprovado |
+| RNF015 | Compatibilidade com as duas últimas versões principais de Chrome, Firefox, Edge, Opera e Safari | Exige matriz de navegador/QA |
+| RNF016 | Layout responsivo desde 280 px | Exige testes de viewport real |
+| RNF017 | PDF da tela Avançado em até 30 segundos | Exige benchmark com relatório e volume definidos |
+
+## 4. Stakeholders identificados
+
+| Nome na planilha | Papel | Interesse/descrição registrada |
+|---|---|---|
+| Afiliadores | Usuários principais | Gerir links, acompanhar comissões, vendas e analisar métricas de conversão e ROI |
+| Administrador do Sistema | Gestão/operação | Gestão global, suporte técnico, controle de acesso e monitoramento de métricas |
+| Plataformas de Afiliados | Integração futura | Fornecer dados de vendas, produtos e comissões via APIs ou Webhooks |
+
+## 5. Regras de negócio sem ID
+
+A aba `Regra de negocio` contém seis linhas descritivas, todas com a coluna `ID` vazia:
+
+1. Produto mais rentável é o que possui maior lucro líquido total no período selecionado.
+2. Consultar CPF na base da Receita Federal para garantir que o usuário tenha pelo menos 18 anos.
+3. Cada elemento de interface/métrica/indicador com terminologia técnica (ROI, LTV, Checkout, Conversion Rate, Ticket Médio etc.) deve exibir ícone de ajuda.
+4. Taxa de checkout = checkouts ÷ cliques × 100.
+5. Taxa de conversão = conversões ÷ visitantes × 100.
+6. ROI = lucro líquido ÷ investimento × 100.
+
+Essas regras não foram numeradas nesta revisão. A consulta de CPF não é implementada nesta Issue: requer fundamento jurídico, finalidade/necessidade, serviço autorizado, proteção dos dados e revisão de privacidade antes de qualquer integração com terceiro. As fórmulas serão tratadas pela Issue 06, que também precisa definir dados ausentes, denominador zero, moeda, arredondamento e composição do lucro líquido.
+
+## 6. Divergências internas da planilha
+
+| Ponto | O que a planilha apresenta | Tratamento adotado |
+|---|---|---|
+| Total de RF | Resumo declara 19; a aba detalhada contém 19 IDs numerados (RF001–RF019) **mais** uma linha provisória RFXXX | Manter RFXXX em aberto; não renumerar nem declarar total corrigido sem aprovação |
+| Classificação dos RF | 7 `Importante`, 0 `Moderado`, 0 `Desejável`; percentual é exibido como `1` para importante e `1` no total | Registrar os números de linhas classificadas; não interpretar `1` como 1% nem reformatar a fonte |
+| Total de RNF | Resumo declara 5; a aba detalhada contém 16 IDs RNF001–RNF010 e RNF012–RNF017, além de uma linha sem ID | Não alterar total e não inventar RNF011 |
+| RNF sem ID | Linha `Resposta do sistema` exige todas as páginas em até 3 segundos | Manter como requisito não identificado, aguardando decisão |
+| Regras de negócio | Seis regras/fórmulas sem identificador preenchido | Citar por nome/descrição; não criar RNF/RN/DEC automaticamente |
+| Dependências RF017 | Campo `PENDÊNCIAS` registra `RF03, RF08` | Preservar texto e solicitar confirmação da referência exata |
+| RFXXX | Descrição da tela Produtos sem código formal | Manter placeholder até decisão de produto/documento fonte |
+
+## 7. Decisões e próximos passos de rastreabilidade
+
+| Decisão | Pendência | Dono recomendado |
+|---|---|---|
+| DEC-01 | Confirmar identidade de RFXXX, linha RNF sem ID, totais do resumo e referências RF03/RF08 de RF017 | Responsável pelo documento de requisitos / produto |
+| DEC-02 | Aprovar composição de lucro líquido, moeda-base, comissão vs. venda, estorno/reembolso, investimento e atribuição | Produto + financeiro |
+| DEC-04 | Confirmar capacidades efetivas de afiliação e APIs por marketplace/conta/região | Responsável pelas contas de afiliado e integrações |
+| DEC-05 | Definir massa, hardware, topologia, concorrência e métrica para RNF de desempenho/carga | Engenharia/infra |
+| RNF010 | Definir fontes/eventos, latência, WebSocket, autenticação e retenção | Engenharia + plataformas |
+| Regra CPF | Definir base legal, minimização, provedor autorizado e retenção | Jurídico/privacidade + produto |
+
+A rastreabilidade requisito → issue → código → teste foi atualizada no `docs/ROADMAP_ISSUES_COMMITS.md` e `docs/TESTES.md`. Para as funcionalidades desta entrega, consulte a seção 23 da Bíblia e `docs/MODELO_CANONICO_DADOS.md`. A presença de um teste automatizado com mock não é prova de homologação com API real.

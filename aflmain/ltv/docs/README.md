@@ -27,7 +27,7 @@ O LTV mantém sua navegação interna para dashboard, análise, coortes, aquisi�
 - Deduplica registros importados quando existe identificador externo e origem, preservando o histórico de atribuição.
 - Exporta comissões em CSV e gera snapshots de manutenção.
 
-**Limite atual:** o módulo é uma ferramenta de registro, importação e análise. Conectores que busquem pedidos/comissões automaticamente em Magalu, Mercado Livre, Amazon ou Shopee não estão implementados nesta versão. Não interpretar as dimensões de marketplace como uma conexão ativa de API.
+**Limite do domínio LTV:** o módulo mantém comissões e aquisições, mas não possui sincronizador próprio de comissões por API. A Issue 05 adicionou a Central `/integracoes/`: Magalu importa snapshots de pedidos seller (não comissões), Mercado Livre valida OAuth/identidade, Amazon Creators API pode gerar link por ASIN, e Shopee tem tutorial de geração manual de links, sem conector API. Todas essas operações de API estão **NÃO TESTADAS, EXIGEM API/credenciais reais**. Comissões históricas podem ser importadas pelo modelo CSV/XLSX Scallora, com ID externo obrigatório e BRL-only. Consulte `../docs/MODELO_CANONICO_DADOS.md` seção 11.
 
 ## Dados compartilhados com a Home
 
@@ -62,7 +62,7 @@ Ou permanecer ativa em um processo separado (somente quando desejado). O valor p
 python manage.py run_automations --loop --interval 900
 ```
 
-O processo considera apenas usuários que habilitaram a automação na própria área LTV e respeita o intervalo individual. A execução contínua exige processo dedicado e monitorado; não é iniciada automaticamente pelo servidor web. Ela não sincroniza com APIs de marketplaces nesta versão.
+O processo considera apenas usuários que habilitaram a automação na própria área LTV e respeita o intervalo individual. A execução contínua exige processo dedicado e monitorado; não é iniciada automaticamente pelo servidor web. A Central `/integracoes/` não substitui essa automação nem sincroniza comissões de marketplace diretamente nesta versão.
 
 ## Testes
 

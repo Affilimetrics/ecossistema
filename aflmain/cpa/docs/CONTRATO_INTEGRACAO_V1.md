@@ -33,4 +33,4 @@ A API é read-only. Tokens são gerados aleatoriamente, guardados como hash, rev
 
 ## 5. Limites e próximos passos
 
-Não implementados: conectores OAuth, webhooks, sincronização automática, atribuição individual, múltiplas moedas, ROAS, lucro líquido, rate limiting avançado e auditoria completa das chamadas. Não enviar dados pessoais de consumidores.
+Não implementados no CPA Manager: conectores OAuth próprios, webhooks, sincronização automática, atribuição individual, múltiplas moedas, ROAS, lucro líquido, rate limiting avançado e auditoria completa das chamadas. A Central transversal `/integracoes/` não gera sincronização entre os domínios nesta entrega. Não enviar dados pessoais de consumidores.

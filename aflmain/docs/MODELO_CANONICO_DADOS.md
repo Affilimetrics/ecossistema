@@ -150,11 +150,11 @@ run_tests.cmd financeiro.tests.test_provenance
 run_tests.cmd all
 ```
 
-A migration e os testes Django não foram executados no ambiente desta entrega porque Django não está instalado nele. Não considerar a issue validada até executar os comandos acima em ambiente com as dependências do projeto.
+Na validação do Commit 4, o usuário informou que `showmigrations` marcou `core.0011`, `core.0012` e `core.0013` como aplicadas e `python manage.py check` retornou `System check identified no issues (0 silenced)` no ambiente local. Isso confirma esses dois resultados naquele ambiente, mas não comprova a suíte completa. Nesta preparação do Commit 5, Django não está instalado; as novas migrations `integrations/0001` e `0002`, `manage.py check` e os testes Django não foram executados aqui. Aplicar e validar a Issue 05 com dependências instaladas antes de produção.
 
 ## 10. Relação com as próximas issues
 
-- **Issue 05:** pode aproveitar proveniência, identidade externa e lotes para conexões/sincronizações históricas; ainda precisa centralizar conexões e retomar importações.
+- **Issue 05:** implementa a Central em `integrations/`; consulte a seção 11 abaixo. O domínio LTV continua sem sincronizador de comissões por API, e pedidos Magalu de seller não são comissões afiliadas.
 - **Issue 06:** deve definir fórmulas e semântica financeira usando dados suficientes e regras aprovadas; esta issue não implementa consolidação de métricas.
 - **Issue 07 em diante:** dashboards, relatórios e recomendações não devem presumir eventos ou vínculos que as fontes atuais não fornecem.
 
@@ -163,3 +163,38 @@ A migration e os testes Django não foram executados no ambiente desta entrega p
 ## Apêndice — Nomes internos preservados
 
 O pacote do projeto passa a se chamar `Scallora/` e a marca visível passa a ser **Scallora**. O pacote Python/Django `aflmain` foi preservado como identificador técnico de importação utilizado por `manage.py`, WSGI, ASGI, gunicorn e configurações. Ele não é uma referência à marca antiga; renomeá-lo nesta entrega exigiria alterar em conjunto esses entrypoints, deploy e referências históricas, sem ser necessário para a renomeação de marca.
+
+
+## 11. Central de Integrações — Issue 05
+
+A aplicação `integrations` centraliza o ciclo das conexões e as execuções de importação/sincronização, sem unificar os modelos de negócio dos módulos. A migration base é `integrations/0001_initial.py`, seguida por `0002_integration_tutorials.py` e depende da `core.0013_data_provenance_and_relationships`.
+
+| Modelo | Responsabilidade | Garantia / limite |
+|---|---|---|
+| `integrations.MarketplaceConnection` | Conexão do usuário por provedor: status, conta externa, escopos, expiração e metadados | Access token, refresh token e payload de credenciais usam `EncryptedTextField` e `CREDENTIAL_ENCRYPTION_KEY`; segredo de app Magalu/ML permanece no ambiente. Remover credenciais no Scallora não garante revogação remota. |
+| `integrations.IntegrationSyncRun` | Operação OAuth, validação, busca/link, importação ou sync: início/fim/duração, contagens, erro, checkpoint e idempotency key | Única por usuário e idempotency key não vazia. Não registra segredo nem payload bruto de API. |
+| `integrations.AffiliateLinkAction` | Estado explícito do processo de afiliação | Estados incluem produto encontrado, elegibilidade desconhecida, elegível, solicitação enviada, link gerado/validado, rejeitado e ação manual. Apenas o fluxo Amazon está implementado. |
+| `integrations.MarketplaceRecord` | Snapshot externo mínimo com conexão, entidade, ID externo, status, data, valor/moeda e resumo sanitizado | Unicidade por conexão/tipo/ID externo. Atualmente recebe pedidos seller Magalu, não comissão de afiliado. |
+| `integrations.IntegrationTutorial` | Tutorial por marketplace, etapas, referências verificadas e aviso de limitação | Quatro tutoriais são semeados por migration e podem ser editados no Admin. O tutorial Shopee não afirma API ativa. |
+
+### 11.1 Adaptadores implementados e grau de evidência
+
+- **Magalu:** OAuth ID Magalu e `GET /seller/v1/orders`, paginação `_limit`/`_offset`/`_sort`, retries/timeouts e checkpoint. O modelo de resposta é normalizado para `MarketplaceRecord(entity_type='seller_order')`; o objeto inclui apenas campos permitidos e não persiste comprador/documento/endereço. A API de pedidos é seller, não de afiliados. **NÃO TESTADA COM CREDENCIAIS REAIS, EXIGE API**.
+- **Mercado Livre:** OAuth Authorization Code, troca/renovação de tokens (substitui refresh rotativo) e consulta `/users/me`. Não há sync de comissões nem geração automática de link; o tutorial orienta usar o portal oficial manual. **NÃO TESTADA COM CREDENCIAIS REAIS, EXIGE API**.
+- **Amazon Associates / Creators API:** Login with Amazon `client_credentials`, scope `creatorsapi::default`, `GetItems` por ASIN e validação da URL HTTPS em `amazon.com.br` com Partner Tag exato antes de gravar `core.Afiliado`. O token LwA não comprova por si só acesso a `GetItems`, elegibilidade ou comissão. **NÃO TESTADA COM CREDENCIAIS REAIS, EXIGE API**.
+- **Shopee:** tutorial e importação manual Scallora; não há conector API oficial verificado/implementado nesta entrega.
+
+### 11.2 Importação histórica
+
+`integrations/services/imports.py` recebe CSV/XLSX no layout `integrations/static/integrations/modelo_importacao_historica.csv`, até 10 MB e 2.000 linhas. Exige `external_id` por linha e `currency=BRL`; a moeda é validada porque `ltv.Commission` ainda não tem campo de moeda. A prévia usa o importador LTV, apresenta erros, exige confirmação, grava por transação e usa SHA-256 do arquivo + provedor + usuário para impedir uma segunda importação da mesma carga. Layouts nativos específicos não são reconhecidos automaticamente sem amostras oficiais/versionamento.
+
+### 11.3 Limites não alterados
+
+- Não há webhooks, worker assíncrono, sincronização em tempo real nem promessa de atualização automática; Magalu usa polling iniciado pelo usuário.
+- Não há modelos universais de eventos individuais de clique, visitante, conversão ou venda.
+- Não há conciliação automática entre CPA, ROI e LTV nem somatório de `financeiro.Commission` e `ltv.Commission`.
+- Não há conversão multi-moeda.
+- A remoção de tokens no Scallora é local; revogação remota precisa do painel/endpoint de cada provedor.
+- Testes de integração são mocks; não representam aprovação operacional das APIs.
+
+Consulte `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md`, `docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md`, `docs/ROADMAP_ISSUES_COMMITS.md` e `docs/TESTES.md` para rastreabilidade/pendências.

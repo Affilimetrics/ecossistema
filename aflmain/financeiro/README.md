@@ -73,6 +73,6 @@ Não execute scripts `.bat` do ZIP original nem use o `requirements.txt` indepen
 
 ## Limites conhecidos
 
-Não existem conectores diretos com marketplaces, sincronização automática com CPA/LTV ou atribuição individual de vendas. O importador/worker é local e CSV; não é serviço de nuvem. A operação usa BRL e não faz conversão cambial.
+O ROI Manager não possui conector próprio direto com marketplaces nem sincronização automática com CPA/LTV ou atribuição individual de vendas. A Central transversal `/integracoes/` não envia pedidos seller Magalu para o ROI; pedidos seller não são comissões afiliadas. APIs externas estão não testadas e exigem credenciais reais. O importador/worker é local e CSV; não é serviço de nuvem. A operação usa BRL e não faz conversão cambial.
 
 Documentação técnica: `financeiro/BIBLIA_RECONSTRUCAO.md`.

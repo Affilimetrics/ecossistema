@@ -495,5 +495,67 @@ A migration `core/0013_data_provenance_and_relationships.py` é aditiva e não f
 
 **Atenção de marca/implantação:** o nome do pacote do projeto no ZIP é `Scallora/`, o nome visível é Scallora e o serviço do `render.yaml` passa a se chamar `scallora`. A renomeação do serviço existente no painel do provedor precisa ser confirmada manualmente; alterar o YAML não renomeia automaticamente um recurso externo já provisionado. A mudança do salt de assinatura desktop invalida tokens desktop antigos; a nova instalação usa novo namespace do Gerenciador de Credenciais/QSettings e novo diretório `%LOCALAPPDATA%\Scallora`, sem migração automática de credenciais/perfil local. Consulte `docs/RENOMEACAO_SCALLORA.md`.
 
-**Status desta entrega:** alterações estáticas e sintaxe Python verificadas; `manage.py check`, consistência real da migration e testes Django permanecem pendentes porque o ambiente utilizado não tem Django instalado. Execute a matriz em `docs/TESTES.md` antes de marcar a Issue 04 como concluída.
+**Validação local informada após o Commit 4:** `showmigrations` mostrou `core.0011`, `core.0012` e `core.0013` aplicadas (`[X]`), e `python manage.py check` retornou `System check identified no issues (0 silenced)`. Isso não substitui a suíte completa de testes. Nesta preparação do Commit 5, Django não está instalado no ambiente; os testes e migrations novos da Central ainda não foram executados.
 
+
+
+## 23. Central de Integrações — Issue 05
+
+### 23.1 Aplicação e rotas
+
+- App Django: `integrations` (`integrations.apps.IntegrationsConfig`) em `INSTALLED_APPS`.
+- Rota base: `/integracoes/` (`integrations:dashboard`), incluída em `aflmain/urls.py`. Todas as operações exigem login; alterações são POST + CSRF. Os objetos são escopados a `request.user`.
+- Admin: `MarketplaceConnection`, `IntegrationSyncRun`, `AffiliateLinkAction`, `MarketplaceRecord` em modo de auditoria; `IntegrationTutorial` editável por equipe staff. Campos secretos de conexão são excluídos da edição/renderização do Admin.
+
+### 23.2 Modelos e migrations
+
+`integrations/migrations/0001_initial.py` cria conexão, execuções, estados de link e snapshots externos; depende de `core.0013_data_provenance_and_relationships`. `0002_integration_tutorials.py` cria o catálogo e semeia os tutoriais por marketplace. Rodar `python manage.py migrate` após backup. Não alterar migrations já aplicadas; mudanças posteriores exigem nova migration.
+
+- `MarketplaceConnection`: um registro por usuário/provedor, status (`not_connected`, `pending`, `connected`, `reauth_required`, `error`, `revoked`), conta/escopos/expiração e metadados. Tokens e credenciais individuais são `EncryptedTextField`; configurar `CREDENTIAL_ENCRYPTION_KEY` no `.env`/host e manter sua chave estável e protegida.
+- `IntegrationSyncRun`: início, fim, duração, origem/ação/estado, contagens, idempotency key, checkpoint, resumo e mensagem de erro sanitizada.
+- `AffiliateLinkAction`: estados separados para produto, elegibilidade, solicitação e link. `core.Afiliado.status='OK'` só é gravado pelo fluxo Amazon após resposta GetItems e validação de host/tag.
+- `MarketplaceRecord`: dados externos sanitizados com ID estável, status, valor/moeda e data. Pedido Magalu seller não é comissão, venda de afiliado ou evento individual.
+- `IntegrationTutorial`: tutorial e aviso por provedor; pode ser atualizado no Admin sem alterar código.
+
+### 23.3 Fluxos externos
+
+- **Magalu:** client `MAGALU_CLIENT_ID`, `MAGALU_CLIENT_SECRET`, `MAGALU_REDIRECT_URI`, `MAGALU_SCOPES`. OAuth ID Magalu Authorization Code; `choose_tenants=true`; refresh token renovável. A sincronização manual consulta `GET /seller/v1/orders`, pagina por `_limit`, `_offset` e `_sort`, tem timeout/retries, sanitiza resposta, usa `code` como ID externo e checkpoint por offset. O parser aceita o formato documentado `amounts.total`, `amounts.normalizer` e `amounts.currency` no mesmo objeto (e uma forma aninhada tolerada). Isso sincroniza pedidos **de seller**, nunca comissões de afiliado. Homologação real: **NÃO TESTADA, EXIGE API**.
+- **Mercado Livre:** `MERCADOLIVRE_CLIENT_ID`, `MERCADOLIVRE_CLIENT_SECRET`, `MERCADOLIVRE_REDIRECT_URI`. OAuth Authorization Code e `/users/me`; cada renovação persiste o novo refresh token rotativo. Não importar comissões nem gerar link neste adaptador. O tutorial direciona ao Gerador de Links/Barra de Afiliados oficial para criação manual; não há registro automático do link gerado. Homologação OAuth real: **NÃO TESTADA, EXIGE API**.
+- **Amazon:** formulário de Credential ID/Secret + Partner Tag; LwA token com `creatorsapi::default`; consulta Creators API `GetItems` por ASIN identificável na URL. A validação requer HTTPS, domínio Amazon Brasil e `tag` exatamente igual ao Partner Tag. O link volta do provedor; a aplicação não monta URL por concatenação. Token LwA não comprova acesso `GetItems` nem a elegibilidade da conta. Homologação real: **NÃO TESTADA, EXIGE API**.
+- **Shopee:** sem fluxo de API/OAuth implementado. O tutorial inclui a geração manual de links pelo Portal/App de Afiliados e Link de Conversão, conforme Central de Ajuda oficial; histórico continua por modelo Scallora. Não inserir senha, cookies ou tokens de sessão.
+
+As referências oficiais e os avisos por plataforma constam em `IntegrationTutorial` e na página. Não concluir que um escopo existe em uma conta até validar a autorização real.
+
+### 23.4 Importação histórica
+
+Modelo baixável: `integrations/static/integrations/modelo_importacao_historica.csv`. Tipos: CSV e XLSX, arquivo até 10 MB, até 2.000 linhas. É obrigatório `external_id` estável em cada comissão e `currency=BRL`. A prévia mostra linhas e erros antes da confirmação. A execução é idempotente por usuário/provedor/hash do arquivo, e o importador LTV atualiza por fonte/ID externo; a transação financeira só é confirmada após usuário confirmar uma prévia sem erros. `ltv.Commission` não armazena moeda, portanto USD/EUR/outra moeda são rejeitados, não convertidos. Arquivos nativos por provedor não foram validados: normalize para o modelo Scallora até que exista adaptador versionado.
+
+### 23.5 Segurança/retentativa/continuidade
+
+- Nunca registrar valor de segredo, token, resposta bruta de API ou payload com dados pessoais. Erros são normalizados antes de persistir na execução.
+- Timeout de conexão/leitura limitado, com até três tentativas em erros transitórios de rede/429/5xx; `Retry-After` respeitado até oito segundos. Isto não substitui rate-limit distribuído nem worker/fila.
+- A sync Magalu é iniciada pelo usuário e registra checkpoint por offset. Falha interrompe a execução sem apagar registros existentes; reexecução é idempotente por conexão/tipo/ID externo e hash sanitizado.
+- Remoção na tela apaga as credenciais locais e define `revoked`; não revoga automaticamente o consentimento/token no portal externo. O usuário deve revogar no painel do marketplace quando disponível.
+- Não há webhooks nem RNF010 realtime nesta issue. Não há processo assíncrono/worker automático.
+
+### 23.6 Regras de vínculo e verdade financeira
+
+- Não converter os pedidos Magalu de seller em `ltv.Commission`, `financeiro.Commission` ou `core.Produto.vendas_count`. Não há evidência de comissão afiliada.
+- Não unir CPA/ROI/LTV por nome, data, valor ou semelhança. A relação Amazon usa o ASIN exato retornado pela Creators API e a FK do produto/link; conflitos de identidade são preservados, nunca reatribuídos.
+- Não criar eventos de visitante, clique, conversão ou venda a partir de agregados CPA ou contadores.
+- Não somar comissão e valor de venda. Moeda, estados de estorno e composição do lucro líquido pertencem à Issue 06/DEC-02.
+
+### 23.7 Configuração e atualização
+
+1. Faça backup do banco e do `.env`.
+2. Instale dependências: `python -m pip install -r requirements.txt`.
+3. Gere e guarde `CREDENTIAL_ENCRYPTION_KEY` de forma segura (não reutilizar `SECRET_KEY`, `TOTP_ENCRYPTION_KEY` ou `TOKEN_ENCRYPTION_KEY` sem decisão de segurança). Não trocar depois de armazenar tokens sem um plano de recriptografia.
+4. Configure os IDs/segredos/redirects conforme `.env.example`; a Redirect URI no provedor deve coincidir exatamente com o valor configurado.
+5. Execute `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan`, `python manage.py migrate` e `run_tests.cmd all`.
+6. Só então conecte uma conta de teste autorizada; confirme escopos, endpoint, paginação, formato de retorno, limite, falhas e refresh. Registre evidência sanitizada; não coloque tokens na documentação.
+
+### 23.8 Testes e estado de homologação
+
+`integrations.tests` contém casos com mocks: login/escopo do dashboard, catálogo de capabilities, validação de URL Amazon, importação BRL/ID externo e reimportação idempotente, armazenamento cifrado, sync Magalu com payload simulado e separação entre pedido seller e comissão. `desktop_app.tests.test_ml_output` tem três testes de parser decimal/centavos. Nesta preparação, `compileall` passou e os três testes `unittest` do Desktop passaram. Os testes Django e migrations **não foram executados** por ausência de Django neste ambiente. APIs externas **NÃO TESTADAS, EXIGEM API/credenciais autorizadas**.
+
+**Commit previsto:** `feat(integrations): centralizar conexões e sincronizações`. O ZIP não contém `.git`; não foi criado commit real.

@@ -66,7 +66,7 @@ As migrations `cpa/0001_initial.py` e `cpa/0002_seed_existing_users.py` criam o 
 
 ## Limites conhecidos
 
-Não há OAuth nem conectores automáticos para Meta Ads, Google Ads, TikTok Ads ou marketplaces. O CPA Manager não sincroniza automaticamente com TPB, ROI ou LTV. Não há atribuição individual de conversões, ROAS, lucro líquido, múltiplas moedas ou rate limiting avançado. A interface assume BRL. Chart.js e Inter são obtidos por CDN.
+O CPA Manager não possui conector OAuth próprio para Meta Ads, Google Ads, TikTok Ads ou marketplaces e não sincroniza automaticamente com TPB, ROI ou LTV. A Central transversal `/integracoes/` não altera essa limitação: os pedidos seller Magalu não são dados CPA/comissões, e as APIs não foram testadas com credenciais reais. Não há atribuição individual de conversões, ROAS, lucro líquido, múltiplas moedas ou rate limiting avançado. A interface assume BRL. Chart.js e Inter são obtidos por CDN.
 
 Documentação técnica: `cpa/docs/BIBLIA_RECONSTRUCAO.md`.
 

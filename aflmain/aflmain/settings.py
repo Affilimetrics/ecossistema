@@ -59,6 +59,16 @@ META_SCOPES = [scope.strip() for scope in config(
 ).split(',') if scope.strip()]
 META_APPSECRET_PROOF = config('META_APPSECRET_PROOF', default=True, cast=bool)
 
+# Integrações de marketplaces. As credenciais de aplicação ficam no ambiente;
+# tokens OAuth e credenciais individuais são criptografados no banco.
+MERCADOLIVRE_CLIENT_ID = config('MERCADOLIVRE_CLIENT_ID', default='')
+MERCADOLIVRE_CLIENT_SECRET = config('MERCADOLIVRE_CLIENT_SECRET', default='')
+MERCADOLIVRE_REDIRECT_URI = config('MERCADOLIVRE_REDIRECT_URI', default='http://127.0.0.1:8000/integracoes/oauth/mercado_livre/callback/')
+MAGALU_CLIENT_ID = config('MAGALU_CLIENT_ID', default='')
+MAGALU_CLIENT_SECRET = config('MAGALU_CLIENT_SECRET', default='')
+MAGALU_REDIRECT_URI = config('MAGALU_REDIRECT_URI', default='http://127.0.0.1:8000/integracoes/oauth/magalu/callback/')
+MAGALU_SCOPES = config('MAGALU_SCOPES', default='open:order-order-seller:read')
+
 
 # Application definition
 
@@ -74,6 +84,7 @@ INSTALLED_APPS = [
     'ltv.apps.LtvConfig',
     'cpa.apps.CpaConfig',
     'financeiro.apps.FinanceiroConfig',
+    'integrations.apps.IntegrationsConfig',
 ]
 
 MIDDLEWARE = [

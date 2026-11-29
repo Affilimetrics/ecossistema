@@ -6,7 +6,7 @@
 
 CPA Manager é um app Django integrado ao Scallora para registro e análise de investimento em mídia, cliques e conversões. Seu núcleo calcula custo por clique (CPC) e custo por aquisição/conversão (CPA), com visão temporal e comparação por campanha.
 
-Esta versão é funcional para registro manual e importação CSV/XLSX. Não possui conectores reais de anúncios ou marketplaces, não autentica contas externas e não sincroniza campanhas automaticamente.
+Esta versão é funcional para registro manual e importação CSV/XLSX. O CPA não possui conector próprio de anúncios/marketplaces nem sincroniza campanhas automaticamente. A Central transversal `/integracoes/` da Issue 05 não alimenta registros CPA nesta entrega; pedidos seller Magalu não são conversões/comissões CPA. APIs externas da Issue 05 não testadas com credenciais reais.
 
 O significado de “aquisição” deve ser interpretado segundo o objetivo da campanha. Pode ser compra, lead, cadastro ou outra conversão configurada. Uma conversão de anúncio não é automaticamente venda aprovada, comissão ou aquisição individual no LTV.
 

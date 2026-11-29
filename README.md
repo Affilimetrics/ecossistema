@@ -4,9 +4,13 @@ O projeto Django principal está em [`aflmain/`](aflmain/).
 
 - Instalação, uso, dependências e histórico: [`aflmain/README.md`](aflmain/README.md)
 - Arquitetura geral e reconstrução: [`aflmain/docs/BIBLIA_RECONSTRUCAO.md`](aflmain/docs/BIBLIA_RECONSTRUCAO.md)
-- Mapa de integração e operação dos quatro módulos avançados: [`aflmain/docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md`](aflmain/docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md)
+- Mapa de integração e operação dos quatro módulos avançados e da Central de Integrações: [`aflmain/docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md`](aflmain/docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md)
+- Central de Integrações e capacidades por provedor: [`aflmain/integrations/README.md`](aflmain/integrations/README.md).
+- Inventário da revisão documental Commit 5: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md).
 - Implementação do desktop: [`aflmain/docs/IMPLEMENTACAO_DESKTOP.md`](aflmain/docs/IMPLEMENTACAO_DESKTOP.md)
 - Modelo canônico e proveniência: [`aflmain/docs/MODELO_CANONICO_DADOS.md`](aflmain/docs/MODELO_CANONICO_DADOS.md)
+- Elicitação de requisitos fonte e divergências: [`aflmain/docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md`](aflmain/docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md) (planilha original preservada em `aflmain/docs/fontes/`).
+- Impedimentos, soluções e estado pós-Issue 05: [`aflmain/docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md`](aflmain/docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md).
 - Renomeação e compatibilidade Scallora: [`aflmain/docs/RENOMEACAO_SCALLORA.md`](aflmain/docs/RENOMEACAO_SCALLORA.md)
 - Segurança/TOTP e reconstrução: seção 20 de [`aflmain/docs/BIBLIA_RECONSTRUCAO.md`](aflmain/docs/BIBLIA_RECONSTRUCAO.md) e [`aflmain/docs/TESTES.md`](aflmain/docs/TESTES.md)
 - Metas e onboarding: seção 21 de [`aflmain/docs/BIBLIA_RECONSTRUCAO.md`](aflmain/docs/BIBLIA_RECONSTRUCAO.md), com tutorial configurável no Django Admin.
@@ -18,10 +22,21 @@ A área **Avançado** da sidebar contém ferramentas acessíveis separadamente, 
 - **CPA Manager:** `/cpa/` — campanhas, gastos, cliques, conversões e indicadores de CPA/CPC.
 - **ROI Manager:** `/roi/` — investimentos, comissões, despesas e retorno sobre investimento.
 
-A Home apresenta resumos dos quatro módulos por meio dos mesmos serviços de métricas utilizados nas respectivas dashboards. Os domínios financeiros e de tráfego continuam separados: não há atribuição automática entre conversões, aquisições, despesas e comissões.
+A Home apresenta resumos dos quatro módulos avançados por meio dos mesmos serviços de métricas utilizados nas respectivas dashboards. A Central de Integrações (`/integracoes/`) é a área de credenciais, tutoriais, importações e sincronização de marketplaces; ela não substitui os domínios financeiros nem converte pedidos seller em comissões. Os domínios financeiros e de tráfego continuam separados: não há atribuição automática entre conversões, aquisições, despesas e comissões.
 
 Após atualizar, faça backup do banco e do `.env`, instale as dependências com `python -m pip install -r requirements.txt` e execute, na pasta `aflmain/`, `python manage.py migrate`, `python manage.py check` e `python manage.py makemigrations --check --dry-run`. Para executar **todos os módulos de teste catalogados**, inclusive Magalu e Desktop, use `run_tests.cmd all`; para uma suíte isolada, passe o rótulo ao mesmo script. Consulte o comando completo e as opções em [`aflmain/docs/TESTES.md`](aflmain/docs/TESTES.md); `python manage.py test` sem rótulos cobre apenas a descoberta padrão dos apps instalados. O cadastro, perfil e testes isolados estão descritos no mesmo documento.
 
 A Issue 01 acrescenta o gerenciamento de conta em `/perfil/`. A Issue 02 acrescenta TOTP, dispositivos confiáveis e bloqueio persistente em `/perfil/seguranca/`; configure `TOTP_ENCRYPTION_KEY` e SMTP conforme `aflmain/.env.example` antes de habilitar recuperação em produção. A Issue 03 acrescenta o fluxo `/onboarding/` para metas, preferências e experiência no mercado de afiliados; os vídeos são configurados por usuário staff em **Admin → Tutoriais de onboarding**. O commit correspondente é `feat(profile): adicionar metas, preferências e onboarding`. Em desenvolvimento, usuário staff pode abrir `/desenvolvimento/testes/` para executar suítes isoladas em SQLite temporário; a página exige `DEBUG=True` e não é habilitada em produção.
 
 A Issue 04 adiciona identidade e proveniência transversal sem unificar os modelos CPA, ROI, LTV ou inventar eventos ausentes. Consulte [`aflmain/docs/MODELO_CANONICO_DADOS.md`](aflmain/docs/MODELO_CANONICO_DADOS.md), a seção 22 da Bíblia e a matriz da Issue 04 no roadmap. A marca atual do projeto é **Scallora**; ações de compatibilidade da renomeação estão em [`aflmain/docs/RENOMEACAO_SCALLORA.md`](aflmain/docs/RENOMEACAO_SCALLORA.md).
+
+
+## Issue 05 — Central de Integrações (27/11/2026)
+
+- Nova rota `/integracoes/` e app `integrations`, com conexões por provedor, credenciais cifradas, histórico de execuções, tutoriais por marketplace, prévia de importação histórica e registros externos idempotentes.
+- Fluxos implementados: OAuth Magalu (ID Magalu) + leitura de pedidos seller; OAuth Mercado Livre + `/users/me`; Amazon Login with Amazon / Creators API `GetItems` para tentar gerar link de produto por ASIN.
+- A sincronização Magalu é manual/polling no botão e armazena snapshots de **pedidos seller**, sem tratá-los como vendas/comissões de afiliado. O Mercado Livre nesta entrega só valida identidade; geração de link segue pelo portal oficial manual. Amazon tenta gerar link via Creators API por ASIN; Shopee tem tutorial oficial de geração manual, sem conector API.
+- O importador de comissões aceita CSV/XLSX no modelo Scallora, até 10 MB e 2.000 linhas, exigindo ID externo e moeda BRL, pois `ltv.Commission` ainda não armazena moeda. Não reconhece automaticamente todos os layouts nativos dos marketplaces.
+- Nenhuma chamada de API externa foi homologada com credenciais reais nesta execução: **NÃO TESTADA, EXIGE API**. Testes automatizados existentes mockam respostas externas.
+- Configure `CREDENTIAL_ENCRYPTION_KEY`, variáveis OAuth Magalu/Mercado Livre e credenciais Amazon conforme `aflmain/.env.example`. Leia a seção 23 da Bíblia e a matriz da Issue 05 antes de ativar.
+- A mensagem de commit prevista é `feat(integrations): centralizar conexões e sincronizações`. O ZIP não contém `.git`; portanto, nenhum commit Git foi criado.

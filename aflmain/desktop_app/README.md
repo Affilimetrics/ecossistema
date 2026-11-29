@@ -22,8 +22,8 @@ Informe a URL do Django no login. Para desenvolvimento local: `http://127.0.0.1:
 ## Limitações operacionais da versão inicial
 
 - A Central Magalu chama o controlador Magalu existente por meio da API Django. Portanto, o processo Selenium Magalu executa na máquina/processo que hospeda o Django e precisa ter o Chrome remoto na porta configurada em `magalu_bot/config/config.py`. Em uma hospedagem como Render, essa configuração não torna o Chrome do computador do usuário acessível; use Django e Chrome no mesmo computador ou configure um worker local/remoto dedicado antes de operar Magalu em produção.
-- O coletor Mercado Livre é executado no computador do usuário. O arquivo `integrations/mercado_livre/mercado_livre_busca.py` foi copiado sem alterações do anexo e roda em processo filho do próprio executável.
-- O script Mercado Livre original extrai a fração exibida do preço, sem os centavos. Para não gravar valores incorretos, a integração salva título e URL; o preço aparece nos logs, mas não é persistido como valor numérico.
+- O coletor Mercado Livre é executado no computador do usuário. O arquivo `integrations/mercado_livre/mercado_livre_busca.py` inclui a leitura de centavos e roda em processo filho do próprio executável.
+- O parser do coletor Mercado Livre foi atualizado para ler a fração e o elemento de centavos (`.andes-money-amount__cents`), formatar a saída brasileira e converter para `Decimal` antes da ingestão. Quando o preço ou centavos não estão disponíveis, não estima nem grava valor. A rotina foi testada com saídas simuladas; o seletor ainda exige conferência em amostras reais da página atual. Não é API oficial nem garante estabilidade do HTML do marketplace.o.
 - O script Mercado Livre não produz link oficial de afiliado. Os produtos entram como `REVISAR`, sem link afiliado; o usuário deve completar a associação pelo fluxo oficial de afiliados.
 - Parar forçadamente uma busca Mercado Livre encerra o processo filho. Se o Chrome continuar aberto, feche-o manualmente; o perfil persistente permanece.
 

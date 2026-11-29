@@ -1,7 +1,16 @@
 # Scallora — Ecossistema de Automação para Afiliados
 
 
-## Atualização 27/11/2026 — Issue 04 e marca Scallora
+## Atualização 27/11/2026 — Issue 05, requisitos fonte e marca Scallora
+
+
+- A Issue 05 adiciona o app `integrations`, rota `/integracoes/`, modelos de conexão, execução, ação de link, registro externo e tutorial por provedor. Inclui OAuth Magalu/Mercado Livre, Amazon Creators API para link por ASIN, sync de pedidos seller Magalu e importação histórica no padrão Scallora.
+- **Limite crítico:** as chamadas externas não foram testadas com credenciais reais nesta entrega (`NÃO TESTADA, EXIGE API`). A integração Magalu retorna pedidos de seller, não comissões de afiliado; Mercado Livre fica em OAuth/identidade e link manual no portal; Amazon GetItems depende de autorização regional/Partner Tag; Shopee possui tutorial para link manual no Portal/App, sem conector API.
+- A planilha de elicitação `Analise_de_Requisitos_AffiliMetrics (2).xlsx`, localizada na biblioteca e ausente do ZIP de origem, foi incorporada sem alteração em `docs/fontes/Analise_de_Requisitos_AffiliMetrics_original.xlsx`. Leia `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md` para os requisitos, divergências e IDs não confirmados.
+- A lista atualizada dos bloqueios e respectivas soluções está em `docs/IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md`; os fluxos por provedor estão cadastrados em `integrations` e editáveis no Django Admin. Consulte também `integrations/README.md` para configuração e limites operacionais, e `docs/AUDITORIA_DOCUMENTAL_COMMIT05.md` para o inventário dos documentos revisados.
+- A migration `integrations/0001_initial.py` e `0002_integration_tutorials.py` dependem de `core/0013_data_provenance_and_relationships.py`. Execute `python manage.py migrate` antes de abrir `/integracoes/`.
+
+**Commit previsto da Issue 05:** `feat(integrations): centralizar conexões e sincronizações`. O pacote ZIP não contém `.git`; nenhum commit foi criado.
 
 - A Issue 04 adiciona a camada de proveniência/identidade e vínculos comprovados em `core.DataProvenance` e `core.DataRelationship`, pela migration `core/0013_data_provenance_and_relationships.py`. Ela não substitui os modelos originais dos apps nem faz backfill por suposição.
 - A documentação canônica do inventário, adaptadores, identidades e limitações está em `docs/MODELO_CANONICO_DADOS.md`; a rastreabilidade dos testes está em `docs/TESTES.md`.

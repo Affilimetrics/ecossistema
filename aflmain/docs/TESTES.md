@@ -1,6 +1,6 @@
 # Plano e execução de testes — Scallora
 
-**Atualizado em:** 26/11/2026  
+**Atualizado em:** 27/11/2026  
 **Escopo desta revisão:** Issues 01, 02 e 03 do roadmap — cadastro, perfil, autenticação, TOTP, dispositivos confiáveis, bloqueio de tentativas, recuperação de acesso, metas, preferências e onboarding.
 
 ## 1. Framework adotado
@@ -229,3 +229,44 @@ run_tests.cmd all
 - Não provam conciliação financeira entre os modelos ROI/LTV/CPA. Essa regra depende das decisões de negócio e integrações das Issues 05 e 06.
 - Não fazem backfill histórico nem provam que arquivos antigos sem identificador possam ser deduplicados com segurança.
 
+
+
+## 12. Matriz de testes — Issue 05: Central de Integrações
+
+| Critério / cenário | Teste adicionado |
+|---|---|
+| POST de token OAuth não sofre retry; GET seguro repete até o limite configurado | `IntegrationHttpPolicyTests.test_oauth_post_is_not_retried_after_transient_http_error`; `test_safe_get_retries_transient_http_errors_with_limit` |
+| Página exige autenticação, carrega tutoriais e restringe por usuário | `IntegrationHubTests.test_dashboard_requires_login_and_is_scoped_to_authenticated_user` |
+| Shopee não é exposta como API ativa; a referência exibida é para instruções manuais oficiais | `IntegrationHubTests.test_shopee_and_unavailable_capabilities_are_not_reported_as_active` |
+| Link Amazon aceita somente host HTTPS Amazon Brasil e Partner Tag exato | `IntegrationHubTests.test_amazon_link_requires_official_host_and_exact_partner_tag` |
+| Chamada GetItems usa ASIN, marketplace, token e Partner Tag configurados; retry de POST de leitura é explícito | `IntegrationHubTests.test_amazon_get_items_uses_asin_marketplace_and_partner_tag` |
+| Tela de produtos só persiste link efetivamente retornado pela API e registra proveniência/relação | `IntegrationHubTests.test_amazon_products_screen_persists_only_api_returned_validated_affiliate_link` |
+| Importação exige ID externo e BRL | `IntegrationHubTests.test_historical_import_requires_external_id_and_explicit_brl` |
+| Mesmo arquivo/provedor/usuário não cria outra prévia nem duplicata | `IntegrationHubTests.test_same_historical_file_creates_only_one_preview_and_one_commit` |
+| ID externo repetido dentro do mesmo arquivo é bloqueado na prévia | `IntegrationHubTests.test_duplicate_external_ids_inside_one_file_are_rejected_in_preview` |
+| Tokens são cifrados no banco e recuperáveis com chave configurada | `IntegrationHubTests.test_marketplace_tokens_are_encrypted_in_database` |
+| Paginação simulada Magalu é idempotente e pedido seller não cria comissão LTV | `MagaluSellerSyncTests.test_sync_is_idempotent_and_keeps_seller_orders_separate_from_commissions` |
+| Checkpoint falho antigo não é retomado após sucesso mais recente; última falha é retomada | `MagaluResumeViewTests.test_old_failed_checkpoint_is_not_resumed_after_newer_success`; `test_latest_failed_checkpoint_is_resumed` |
+| Estados de link e ownership do produto são explícitos | `MagaluSellerSyncTests.test_link_action_state_is_explicit_and_user_owned` |
+| Preço Mercado Livre preserva milhar/centavos com `Decimal` | `desktop_app.tests.test_ml_output`: três casos de parser |
+
+**Comandos:**
+
+```bat
+run_tests.cmd integrations.tests
+run_tests.cmd desktop_app.tests.test_ml_output
+run_tests.cmd all
+```
+
+**Resultado desta preparação:** `python -m unittest desktop_app.tests.test_ml_output -v` — **3 testes aprovados**. `python -m compileall` do projeto — **sem erros de sintaxe**. Testes Django `integrations.tests`, regressão, `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan` e aplicação de migrations — **NÃO EXECUTADOS**, porque Django não está instalado no ambiente desta preparação. Não interpretar a ausência de execução como aprovação.
+
+**APIs externas:** OAuth/refresh, `GetItems` Amazon e pedidos seller Magalu não foram testados com contas/credenciais reais nesta entrega: **NÃO TESTADA, EXIGE API**. Mercado Livre só tem código de OAuth/`users/me` e tutorial de link manual; Shopee tem instruções oficiais para geração manual no Portal/App, sem conector técnico. Os testes automatizados usam mocks e não podem confirmar escopos, contrato de resposta, limites ou elegibilidade de afiliado em produção.
+
+### Critérios que permanecem não cobertos pela Issue 05
+
+- API real e consentimento/escopo por conta/tenant.
+- Layouts reais de exportação nativos de cada marketplace; somente modelo Scallora está aceito.
+- Webhooks, sincronização em tempo real RNF010, worker, retries distribuídos e rate limit global.
+- Eventos individuais clique/visitante/conversão/venda e atribuição CPA/ROI/LTV.
+- Conversão multi-moeda, regras financeiras e conciliação de comissões.
+- Requisições de revogação remota; o botão remove apenas credenciais locais.

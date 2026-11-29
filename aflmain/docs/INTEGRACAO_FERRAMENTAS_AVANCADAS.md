@@ -79,7 +79,7 @@ A execução da suíte de testes, `check` e `makemigrations --check` precisa oco
 - Não apagar migrations, banco ou arquivos do usuário para resolver erro de deploy. Restaurar backup e investigar a migration/constraint responsável.
 - Para diagnóstico, consulte também `cpa/docs/BIBLIA_RECONSTRUCAO.md`, `financeiro/BIBLIA_RECONSTRUCAO.md`, `ltv/BIBLIA_RECONSTRUCAO.md` e `docs/BIBLIA_RECONSTRUCAO.md`.
 
-## 10. Relatório de validação desta revisão (25/11/2026)
+## 10. Relatório de validação base (25/11/2026)
 
 Validações estáticas concluídas no pacote final:
 
@@ -93,3 +93,18 @@ Validações estáticas concluídas no pacote final:
 **Validação Django pendente no ambiente de implantação:** `python manage.py check`, `makemigrations --check` e a suíte de testes não foram executados porque o ambiente usado para preparar o pacote não possui Django instalado (`ModuleNotFoundError: No module named 'django'`) e não foi possível instalar dependências pela rede. Isso não deve ser interpretado como aprovação runtime. Execute a rotina da seção 8 em ambiente com `requirements.txt` instalado antes de promover para produção.
 
 Nenhuma dependência Python adicional foi necessária: Django, `openpyxl` e demais bibliotecas usadas pelos dois módulos já constam no único `requirements.txt` do projeto host.
+
+
+## 11. Central de Integrações — Issue 05 (27/11/2026)
+
+A Central de Integrações é uma área transversal, separada das quatro ferramentas avançadas (TPB, LTV, CPA e ROI), acessível em `/integracoes/`. Ela concentra conexões/credenciais por provedor, tutoriais, importações históricas e histórico de execução. Não introduz um novo servidor, banco ou login.
+
+- `integrations.MarketplaceConnection`: conexão e tokens cifrados por usuário/provedor (`CREDENTIAL_ENCRYPTION_KEY`).
+- `IntegrationSyncRun`: duração, contagens, erro, checkpoint e idempotência.
+- `MarketplaceRecord`: snapshots externos sanitizados; pedidos seller Magalu não são comissões afiliadas.
+- `AffiliateLinkAction`: estados de produto/elegibilidade/solicitação/link. Link automático está implementado apenas para Amazon Creators API por ASIN e Partner Tag confirmado.
+- `IntegrationTutorial`: passos/referências por plataforma editáveis no Admin.
+
+**Mapa efetivo nesta versão:** Amazon Creators API/GetItems para link; Magalu OAuth + leitura de pedidos seller; Mercado Livre OAuth + identidade `/users/me`; Shopee sem API conectada. Todas as APIs da entrega estão **NÃO TESTADAS, EXIGEM API/credenciais reais**. O importador histórico aceita o formato Scallora (CSV/XLSX), ID externo e BRL; não interpreta automaticamente relatórios nativos.
+
+A Central não sincroniza comissões para CPA/ROI/LTV, não cria evento individual, não gera WebSocket nem revoga consentimento no portal. Veja `MODELO_CANONICO_DADOS.md` seção 11, `ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md` e `IMPEDIMENTOS_E_SOLUCOES_DE_INTEGRACAO.md`.

@@ -1,6 +1,6 @@
 # Scallora --- Roadmap de Issues e Commits
 
-> **Base:** planilha original de requisitos (documento-fonte externo ao ZIP; nome do arquivo de origem omitido nesta edição)
+> **Base:** planilha fonte `Analise_de_Requisitos_AffiliMetrics (2).xlsx`, preservada em `docs/fontes/Analise_de_Requisitos_AffiliMetrics_original.xlsx`. Divergências e IDs incompletos estão em `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md`.
 > (abas: Visão Geral & Métricas, Requisitos Funcionais, Requisitos Não
 > Funcionais, Stakeholders e Regra de negocio).
 >
@@ -259,39 +259,73 @@ Consulte `docs/MODELO_CANONICO_DADOS.md` para inventário dos modelos, regras de
 **Prioridade:** P1\
 **Commit:** `feat(integrations): centralizar conexões e sincronizações`\
 **Dependências:** Issues 01 e 04.\
-**Requisitos:** RF012, RF017.
+**Requisitos:** RF012, RF017.\
+**Status:** `[-] Implementação integrada; homologação de APIs reais e testes Django pendentes.`
 
-### Escopo
+### Escopo e implementação adicionada em 27/11/2026
 
--   [ ] Centralizar cadastro, validação, atualização e revogação de
-    credenciais de marketplaces.
--   [ ] Disponibilizar fluxo de importação de dados históricos por
-    plataforma.
--   [ ] Criar tutorial específico para cada loja/plataforma.
--   [ ] Registrar histórico de sincronizações, duração, itens
-    processados e erros.
--   [ ] Implementar idempotência e retomada segura de importações.
--   [ ] Tratar limites de API, paginação, timeout e indisponibilidade.
--   [ ] Para afiliação imediata, implementar somente os fluxos
-    oficialmente suportados pela plataforma.
--   [ ] Exibir estados distintos: produto encontrado, elegível,
-    solicitação enviada, link gerado e link validado.
+- [x] Centralizar o ciclo local de conexões por provedor, com status, atualização/reconexão, remoção local, expiração e mascaramento de credenciais.
+- [x] Criptografar access token, refresh token e payload de credenciais com `CREDENTIAL_ENCRYPTION_KEY`; chave ausente bloqueia cadastro/conexão.
+- [x] Implementar autorização OAuth Authorization Code para Magalu (ID Magalu) e Mercado Livre. Persistir o refresh token rotacionado do Mercado Livre.
+- [x] Implementar credenciais LwA e emissão de token para Creators API Amazon; implementar chamada `GetItems` por ASIN e validar domínio HTTPS Amazon Brasil + Partner Tag exata antes de salvar o link.
+- [x] Implementar leitura paginada da API de pedidos seller Magalu, com timeout, retentativa limitada somente em operações seguras, checkpoint e deduplicação por external ID/hash do payload sanitizado. POSTs de OAuth/token não são repetidos automaticamente; `GetItems` é a única exceção POST de leitura com retry explícito.
+- [x] Manter snapshots Magalu em `MarketplaceRecord` como `seller_order`; não converter pedidos em `ltv.Commission`, venda individual ou receita de afiliado.
+- [x] Criar importação histórica CSV/XLSX com prévia, limite de 10 MB/2.000 linhas, ID externo obrigatório, moeda explícita BRL, confirmação e idempotência de arquivo por usuário/provedor.
+- [x] Criar tutoriais específicos em `IntegrationTutorial` para Amazon, Magalu, Mercado Livre e Shopee; editáveis no Django Admin. URLs externas somente quando a referência oficial foi validada.
+- [x] Registrar execuções, status, duração, contagens, falha, checkpoint, resumo e histórico na Central.
+- [x] Registrar estados de afiliação: produto encontrado, elegibilidade desconhecida, elegível, solicitação enviada, link gerado, link validado, rejeitado e ação manual necessária. Somente o fluxo Amazon habilitado consegue chegar a link validado nesta entrega.
+- [x] Corrigir o parser visual do coletor desktop Mercado Livre para capturar centavos, preservar `Decimal` e não estimar preço quando indisponível.
+- [x] Atualizar README, Bíblia, documentação canônica, integração dos módulos, matriz de testes, impedimentos e documento da elicitação.
 
-### Critérios de aceite
+### Capacidades e limites por provedor
 
--   [ ] Credenciais são protegidas e nunca exibidas integralmente.
--   [ ] Falha externa não apaga o último conjunto válido de dados.
--   [ ] Reexecução da mesma importação não duplica registros.
--   [ ] A interface não apresenta link comum como link afiliado.
--   [ ] Cada integração informa claramente capacidades e limitações
-    reais.
+| Provedor | Implementação incluída | Limite confirmado nesta entrega |
+|---|---|---|
+| Amazon Associates / Creators API | Token Login with Amazon e `GetItems` por ASIN para obter `detailPageURL` | GetItems com credenciais reais **NÃO TESTADA, EXIGE API**; token não prova elegibilidade/comissão; sem importação de comissões via catálogo |
+| Magalu | OAuth ID Magalu; consulta e paginação de pedidos de seller | Leitura/paginação e formato de resposta **NÃO TESTADOS, EXIGEM API real**; endpoint seller não é API de comissão afiliada; escopo deve ser autorizado pelo tenant |
+| Mercado Livre | OAuth Authorization Code, refresh e `/users/me`; tutorial aponta ao Gerador de Links/Barra de Afiliados oficial | OAuth real **NÃO TESTADO, EXIGE API**; não implementa sync de comissões/afiliados nem geração automática de link; portal manual permanece externo |
+| Shopee | Tutorial de geração manual pelo Portal/App oficial e upload do modelo Scallora | Sem conector OAuth/API implementado; geração manual é documentada pela Central de Ajuda, automação exige contrato técnico, permissões e credenciais |
 
-### Bloqueios/decisões
+### Critérios de aceite e evidências
 
--   [ ] Inventariar APIs e permissões disponíveis para cada marketplace.
--   [ ] Confirmar quais plataformas permitem geração de link afiliado
-    por API.
--   [ ] Definir formatos de importação histórica aceitos.
+- [x] Estrutura para proteger credenciais e não renderizar valores secretos integralmente; depende de `CREDENTIAL_ENCRYPTION_KEY` configurada.
+- [x] Falhas externas não apagam o último conjunto de registros importados; os snapshots são atualizados por ID, e o fluxo de importação financeira usa transação.
+- [x] Reenvio do mesmo arquivo (mesmo usuário/provedor/hash) não cria outra prévia nem duplica comissão.
+- [x] URL comum não é marcada como link afiliado; no fluxo Amazon é exigido retorno GetItems, domínio HTTPS Amazon Brasil e Partner Tag exato.
+- [x] Capacidades, limites e avisos de homologação aparecem por provedor.
+- [ ] Homologar OAuth, refresh, escopos, paginação, resposta e dados reais nas contas autorizadas.
+- [ ] Executar testes Django, check, makemigrations --check e migration em banco de teste no ambiente com dependências.
+- [ ] Validar o seletor de centavos do coletor Mercado Livre em amostras reais da interface atual.
+
+### Arquivos principais
+
+- `integrations/models.py`: `MarketplaceConnection`, `IntegrationSyncRun`, `AffiliateLinkAction`, `MarketplaceRecord` e `IntegrationTutorial`.
+- `integrations/services/providers.py`: OAuth, token renewal, Amazon Creators API, Magalu Seller Orders, retries e capacidade por provedor.
+- `integrations/services/imports.py`: prévia/confirmacão de histórico Scallora e idempotência.
+- `integrations/views.py`, `urls.py` e `templates/integrations/dashboard.html`: Central de Integrações.
+- `integrations/migrations/0001_initial.py` e `0002_integration_tutorials.py`.
+- `integrations/tests.py`: cobertura por mocks para importação, idempotência, cifra, estados e sync seller.
+- `desktop_app/src/ml_output.py`, coletor Mercado Livre e `desktop_app/tests/test_ml_output.py`: preservação de centavos como Decimal.
+
+### Pendências e decisões mantidas
+
+- API real e credenciais autorizadas: todas as operações externas desta entrega estão **NÃO TESTADAS, EXIGEM API**; testes automatizados são mockados.
+- Formatos nativos de relatórios históricos de cada marketplace: não foram recebidas amostras oficiais. O único layout aceito agora é o modelo Scallora documentado. `ltv.Commission` não tem campo moeda, portanto o importador aceita BRL e rejeita outra moeda.
+- Webhooks e sincronização em tempo real (RNF010): não implementados. Magalu usa execução manual por polling; não declarar realtime.
+- Eventos individuais universais de clique, visitante, conversão ou venda: continuam ausentes; agregados não foram convertidos em eventos fictícios.
+- Atribuição CPA↔ROI↔LTV, consolidação de comissões e moeda/fuso financeiro: dependem da DEC-02/Issue 06.
+- Selenium Magalu local/remoto: continua exigindo navegador no host do Django ou worker dedicado; API seller separada não altera essa fronteira.
+- Shopee: necessita documentação oficial de API de afiliados, escopos e teste real; não aceitar senha/cookie de sessão.
+- RFXXX, RNF sem ID, totais da planilha e referências `RF03/RF08` em RF017: ficam em aberto conforme DEC-01; ver `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md`.
+
+### Verificação executada nesta preparação
+
+- Compilação sintática Python (`compileall`) executada sem erro.
+- `python -m unittest desktop_app.tests.test_ml_output -v`: 3 testes aprovados.
+- Testes Django de `integrations.tests` e regressão: **adicionados, mas NÃO EXECUTADOS** porque Django não está instalado neste ambiente.
+- `python manage.py check`, `makemigrations --check --dry-run`, `migrate --plan` e migration em banco de teste: **NÃO EXECUTADOS** pelo mesmo motivo.
+- Chamadas externas Magalu, Mercado Livre e Amazon: **NÃO TESTADAS, EXIGEM API/credenciais autorizadas**. Shopee não tem conector implementado.
+- **Commit Git não criado:** o ZIP de entrada não contém `.git`. Ao integrar no repositório original e concluir os testes/homologação, criar o commit com a mensagem acima.
 
 ------------------------------------------------------------------------
 

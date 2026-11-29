@@ -35,6 +35,7 @@ from .security import (
 )
 from .services import criar_oferta, enviar_oferta, obter_produto_chefe_usuario
 from .template_service import garantir_templates_nativos, keywords_sem_template, garantir_registros_keywords, atualizar_produtos_quentes, normalizar_chave
+from integrations.models import MarketplaceConnection
 from .marketing import desconto
 from .config_service import obter_config_automacao
 from .alerts import registrar_alerta_canal, resolver_alerta_canal, sincronizar_alertas_canais
@@ -958,9 +959,12 @@ def produtos_quentes_view(request):
     itens = list(qs[:50])
     for item in itens:
         item.desconto_real = desconto(item.produto.preco_anterior, item.produto.preco_atual)
+        item.is_amazon = "amazon" in str(item.produto.marketplace or "").lower()
+    amazon_connected = MarketplaceConnection.objects.filter(user=request.user, provider="amazon", status="connected").exists()
     return render(request, "core/produtos_quentes.html", {
         "produtos_quentes": itens, "categorias": categorias, "categoria_atual": categoria,
         "ranking_atualizado": atualizado, "ultima_atualizacao": ultimo.calculado_em if ultimo else None,
+        "amazon_connected": amazon_connected,
     })
 
 

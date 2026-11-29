@@ -21,6 +21,7 @@ ALIASES = {
     "acquisition_external_id": {"aquisicao_id", "acquisition_id", "acquisition_external_id", "tracking_id", "referencia_aquisicao"},
     "attribution_evidence": {"evidencia", "attribution_evidence", "tracking_code"},
     "notes": {"observacoes", "observações", "notes", "descricao", "description"},
+    "currency": {"moeda", "currency", "codigo_moeda"},
 }
 
 STATUS_MAP = {
@@ -189,6 +190,7 @@ def preview_import(uploaded_file, max_rows=2000):
             "acquisition_external_id": str(raw.get("acquisition_external_id") or "").strip(),
             "attribution_evidence": str(raw.get("attribution_evidence") or "").strip(),
             "notes": str(raw.get("notes") or "").strip(),
+            "currency": str(raw.get("currency") or "").strip().upper(),
             "errors": errors,
         }
         preview.append(row)

@@ -15,6 +15,7 @@ urlpatterns = [
     path("ltv/", include("ltv.urls", namespace="ltv")),
     path("cpa/", include("cpa.urls", namespace="cpa")),
     path("roi/", include("financeiro.urls", namespace="roi")),
+    path("integracoes/", include("integrations.urls", namespace="integrations")),
     path(
         "",
         include("core.urls")

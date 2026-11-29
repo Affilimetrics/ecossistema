@@ -246,3 +246,8 @@ O teste real de navegador exige Chrome instalado, sessão válida e acesso ao Me
 - Não distribuir `SECRET_KEY`, `DESKTOP_API_SIGNING_KEY`, tokens de canais ou credenciais de marketplace.
 - Manter o app e o Django atualizados.
 - Respeitar os termos, limites e mecanismos de acesso do Mercado Livre; login e CAPTCHA são ações manuais do usuário quando solicitadas.
+
+
+## Coletor Mercado Livre — preço com centavos (Issue 05)
+
+O processo Playwright passou a ler `.andes-money-amount__fraction` e `.andes-money-amount__cents`, exibindo `R$ 1.234,56` quando a página apresenta ambos. `desktop_app/src/ml_output.py` converte a string localizada em `Decimal`; `main.py` envia o valor textual decimal à API desktop, que faz a persistência numérica. Sem centavos, a rotina preserva somente os dados que consegue identificar sem estimativa. Os três testes unitários de parser passaram com saídas simuladas. **A extração em páginas reais não foi homologada; seletor DOM pode mudar.** O coletor continua sendo scraping/Playwright no cliente, não um conector API oficial nem gerador de link afiliado Mercado Livre.

@@ -673,7 +673,7 @@ class MainWindow(QMainWindow):
         results = []
         results = parse_results(self.ml_output)
         errors = []
-        for name, price_text, url in results:
+        for name, price_value, url in results:
             try:
                 self.api.post("/api/desktop/products/ingest/", {
                     "execution_id": self.ml_execution_id,
@@ -681,10 +681,10 @@ class MainWindow(QMainWindow):
                     "categoria": f"Busca: {self.ml_term}"[:120],
                     "nome": name,
                     "url_produto": url,
-                    # O script original extrai somente a fração do preço; não
-                    # persistimos esse valor parcial como se fosse preço completo.
+                    "preco_atual": str(price_value) if price_value is not None else None,
                 })
-                self._log_ml(f"Importado: {name} · preço exibido pelo coletor: {price_text}")
+                price_label = f"R$ {price_value:.2f}" if price_value is not None else "preço não identificado"
+                self._log_ml(f"Importado: {name} · {price_label}")
             except APIError as exc:
                 errors.append(f"{name}: {exc}")
         if exit_code == 0:
