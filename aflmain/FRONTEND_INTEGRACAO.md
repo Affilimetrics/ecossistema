@@ -49,3 +49,7 @@ A Home principal usa `core.panorama.build_panorama_context` e a fachada `core.an
 O gráfico compara comissões ROI identificadas e cliques agregados CPA em séries distintas sem atribuição. O ranking mostra resultado operacional por produto quando comissão e despesa têm a mesma FK de produto; não representa lucro líquido global. A conversão por visitante permanece indisponível. O termômetro usa dados do ROI Manager em intervalo contido em um mesmo mês. Meta Ads, Produto Chefe e Termômetro de Oportunidade permanecem widgets operacionais separados. Consulte `docs/BIBLIA_RECONSTRUCAO.md` seção 25 e `docs/ROADMAP_ISSUES_COMMITS.md` Issue 07.
 
 RF007 também menciona as telas independentes Métricas e Produtos; não há ainda propagação persistente dos filtros da Home para todas essas telas. RNF008 (2 segundos) não foi benchmarkado. Os testes Django e renderização real não foram executados nesta preparação por ausência de Django no ambiente.
+
+## Central de Notificações — Issue 08
+
+A navegação inclui `/notificacoes/` (namespace `notifications`), protegida por autenticação. A sidebar exibe `notification_unread_count`, fornecido por `notifications.context_processors.notification_summary`; a Home renderiza `notifications_preview`. A lista é paginada, o detalhe apresenta dados da ocorrência/histórico e as ações de leitura são POST com CSRF. As consultas usam `user=request.user`; não adicionar links de detalhe com IDs de outros usuários nem remover o filtro de propriedade.

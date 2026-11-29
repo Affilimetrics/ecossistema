@@ -16,3 +16,7 @@ Este é o app Django integrado a Scallora a partir do ZIP TPB atual.
 Não copie um `config/`, `manage.py`, settings, urls, banco, login ou requirements autônomos para este app. As telas e os dados de campanha são integrados ao app principal. Home e área TPB compartilham as tabelas `ConnectedAccount`, `AdAccount` e `Campaign`, com sincronização centralizada em `services/campaign_sync.py`.
 
 Para configuração da Meta, callback OAuth, migrations, dependências, segurança e procedimentos de reconstrução, consulte [`../docs/BIBLIA_RECONSTRUCAO.md`](../docs/BIBLIA_RECONSTRUCAO.md) e a seção 25 do [`../README.md`](../README.md).
+
+## Alertas de sincronização Meta Ads — Issue 08
+
+`ads_manager.services.campaign_sync.synchronize_campaigns` registra uma falha de integração para o usuário quando a consulta remota falha por `MetaAPIError` ou erro de descriptografia (`TokenEncryptionError`); uma sincronização posterior bem-sucedida resolve o episódio. O aviso aparece em `/notificacoes/`. Isso só cobre tentativas executadas; não é monitoramento/heartbeat de disponibilidade. A API Meta real continua **NÃO TESTADA, EXIGE API e credenciais**.

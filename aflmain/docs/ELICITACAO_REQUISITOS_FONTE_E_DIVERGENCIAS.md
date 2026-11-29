@@ -139,7 +139,7 @@ A fonte original mapeia os itens abaixo (descrições preservadas nas tabelas an
 
 | ID / regra da fonte | Tratamento na Issue 07 | Estado |
 |---|---|---|
-| RF004 | Notificações de prejuízo, meta e falha de conexão; motor persistente permanece na Issue 08 | Não implementado nesta Issue |
+| RF004 | Notificações de prejuízo, meta e falha de conexão; motor persistente permaneceu fora da Issue 07 e foi entregue na Issue 08 | Não implementado durante a Issue 07; implementação adicionada em 28/11/2026, homologação pendente (ver seção 2.3) |
 | RF005 | Gráfico de vendas identificadas (ROI) versus cliques agregados (CPA), sem atribuição | Parcial: duas fontes separadas |
 | RF006 | Ranking de produto com resultado operacional ROI, nome, marketplace, foto/preço apenas com URL exata; conversão por visitante não existe | Parcial; não é o ranking global de lucro líquido da regra de negócio |
 | RF007 | Filtros por data/plataforma/nicho na Home, aplicados por dimensão real e ownership | Parcial: não há estado global propagado ainda às telas independentes Métricas/Produtos |
@@ -151,3 +151,14 @@ A fonte original mapeia os itens abaixo (descrições preservadas nas tabelas an
 | RNF010 | Vendas, cliques e retorno bruto em tempo real via WebSocket | Não faz parte da Issue 07; Issue 12 |
 
 O texto da planilha permanece imutável. O dashboard não converte registros CPA em vendas, nem assume que contagem de comissões equivale a unidades de produto vendidas.
+
+### 2.3 Relação da Issue 08 com RF004/RF014/RF015/RF016 (28/11/2026)
+
+| Requisito literal da fonte | Implementação adicionada | Limite/validação pendente |
+|---|---|---|
+| RF004 — notificações na Visão panorâmica para prejuízo, meta e falha de conexão externa | Prévia na Home e Central `/notificacoes/`; alertas persistentes e histórico. Falhas API de `IntegrationSyncRun` e sincronização Meta Ads instrumentada | Não é monitoramento contínuo; somente operações observadas. Testes Django pendentes |
+| RF014 — após período lucrativo, investimento supera retorno | Estado mensal detecta `profitable` → `loss`, com `comissões aprovadas - despesas ROI`; só alerta se ambos estados forem observados no mesmo mês | Primeiro snapshot negativo não alerta; cobertura incompleta não muda estado. Resultado operacional, não lucro líquido consolidado (DEC-02) |
+| RF015 — termômetro atinge meta mensal definida pelo usuário | `PerfilUsuario.meta_retorno_mensal`; alerta só quando retorno >= despesas **e** retorno >= meta, reproduzindo a condição verde do termômetro | Um alerta por mês; interpretação da recorrência permanece documentada em DEC-06 |
+| RF016 — alerta de prejuízo por e-mail, no máximo um a cada sete dias corridos | Outbox persistente; somente `financial_loss`; reserva/lease e retry; falha SMTP mantém notificação | Implementado como limite global por usuário numa janela móvel de 7×24h, interpretação conservadora ainda pendente de confirmação em DEC-06; SMTP real não testado |
+
+O e-mail não é enviado para meta alcançada nem falha de conexão. A decisão sobre o limite (global, por usuário ou por tipo) permanece aberta em DEC-06; o pacote adotou temporariamente a interpretação mais restritiva: máximo um por usuário, somando ocorrências de prejuízo.

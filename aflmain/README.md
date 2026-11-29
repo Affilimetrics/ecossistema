@@ -1,5 +1,16 @@
 # Scallora — Ecossistema de Automação para Afiliados
 
+## Atualização 28/11/2026 — Issue 08: Central de Notificações
+
+- O app `notifications` adiciona `/notificacoes/`, notificações persistentes por usuário, estados de leitura/resolução, histórico de transições, contador na sidebar e prévia na Home.
+- RF014: detecta somente transição observada de resultado operacional positivo para negativo dentro do mesmo mês, com cobertura financeira completa. RF015: alerta apenas quando o termômetro fica efetivamente verde (retorno cobre despesas e alcança `meta_retorno_mensal`). RF016: somente alerta de prejuízo gera e-mail.
+- Os e-mails são enfileirados em `NotificationEmailOutbox`; o worker `process_notification_email_outbox` aplica limite global conservador de um envio por usuário a cada 7×24 horas, retries e persistência. A interpretação de escopo/cadência permanece sujeita a DEC-06; não enviar e-mail para meta ou falha de conexão.
+- Falhas de marketplace são instrumentadas por `IntegrationSyncRun.finish()`; falhas da sincronização de campanhas Meta Ads são registradas no serviço de sincronização. Isso alerta falhas observadas nas operações executadas, não monitora disponibilidade contínua. APIs reais permanecem **NÃO TESTADAS, EXIGEM API**.
+- Migration aditiva: `notifications/migrations/0001_initial.py`. Dependências: `core.0013_data_provenance_and_relationships`, `financeiro.0001_initial`, `integrations.0002_integration_tutorials` e usuário configurado. Faça backup e execute `python manage.py migrate` antes de abrir o sistema atualizado.
+- Django não estava instalado no ambiente de empacotamento: `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate` e a suíte Django estão **NÃO EXECUTADOS**. Consulte `docs/AUDITORIA_DOCUMENTAL_COMMIT08.md`, `docs/TESTES.md` e `notifications/README.md`.
+
+**Commit sugerido:** `feat(notifications): criar alertas financeiros e de integração`. O ZIP não contém `.git`; nenhum commit Git real foi criado.
+
 
 ## Atualização 27/11/2026 — Issue 05, requisitos fonte e marca Scallora
 

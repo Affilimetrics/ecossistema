@@ -6,6 +6,8 @@ O projeto Django principal está em [`aflmain/`](aflmain/).
 - Arquitetura geral e reconstrução: [`aflmain/docs/BIBLIA_RECONSTRUCAO.md`](aflmain/docs/BIBLIA_RECONSTRUCAO.md)
 - Mapa de integração e operação dos quatro módulos avançados e da Central de Integrações: [`aflmain/docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md`](aflmain/docs/INTEGRACAO_FERRAMENTAS_AVANCADAS.md)
 - Central de Integrações e capacidades por provedor: [`aflmain/integrations/README.md`](aflmain/integrations/README.md).
+- Central de Notificações — Issue 08: [`aflmain/notifications/README.md`](aflmain/notifications/README.md).
+- Auditoria documental e técnica do Commit 8: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md).
 - Inventário da revisão documental Commit 6: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT06.md).
 - Inventário da revisão documental Commit 5: [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT05.md).
 - Implementação do desktop: [`aflmain/docs/IMPLEMENTACAO_DESKTOP.md`](aflmain/docs/IMPLEMENTACAO_DESKTOP.md)
@@ -56,3 +58,10 @@ Os testes da Issue 06 foram adicionados em `core/test_metrics.py` e à suíte `r
 ## Commit 7 — Visão Panorâmica (27/11/2026)
 
 A Home do Scallora ganhou filtros por período, plataforma e nicho; comparativo separado de vendas identificadas (ROI) e cliques agregados (CPA); ranking de resultado operacional por produto; e termômetro mensal ROI. As limitações permanecem explícitas: CPA não possui nicho, conversão por visitante/unidades vendidas não estão disponíveis, lucro líquido global depende da DEC-02 e RF007 ainda não propaga filtros a todas as telas independentes de Métricas/Produtos. Validação desta preparação: 192 fontes Python passaram em análise sintática, 53 templates na checagem estrutural, 3 testes desktop e 4 asserções de fórmulas puras passaram; testes Django e benchmark continuam pendentes por ausência de Django no ambiente. Consulte `aflmain/docs/ROADMAP_ISSUES_COMMITS.md` Issue 07, a seção 25 da Bíblia e a seção 14 dos testes.
+
+
+## Issue 08 — Central de Notificações (28/11/2026)
+
+A aplicação `notifications` adiciona o histórico persistente de alertas financeiros e de integração em `/notificacoes/`, prévia na Home, estados de leitura/resolução e trilha de transições por usuário. RF014 só gera alerta quando o motor observa, no mesmo mês, a passagem de resultado operacional positivo para negativo; RF015 acompanha a condição verde real do termômetro (comissões aprovadas cobrindo despesas e alcançando `meta_retorno_mensal`); RF016 enfileira somente alertas de prejuízo. O envio ocorre por worker de outbox, com janela móvel conservadora de 7×24 horas por usuário, pendente da confirmação de DEC-06.
+
+A migration nova é aditiva (`notifications.0001_initial`), os campos dos cinco modelos conferem com a migration na revisão estática e depende de `core.0013`, `financeiro.0001`, `integrations.0002` e do usuário configurado. Antes de servir a aplicação, aplique `python manage.py migrate`. O ambiente de preparação não possuía Django, portanto `check`, `makemigrations --check`, `migrate --plan` e `migrate` **NÃO EXECUTADOS**; a documentação de validação local está em `aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT08.md`. SMTP real também **NÃO TESTADO, EXIGE SMTP configurado**.

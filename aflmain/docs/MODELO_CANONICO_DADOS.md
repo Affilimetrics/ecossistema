@@ -263,4 +263,26 @@ A Home monta um contexto de leitura, sem tabela/snapshot persistido, por `core.p
 
 Para filtro de nicho, linhas sem produto e portanto não classificáveis tornam o indicador `insufficient_data`; o serviço não omite esses registros para apresentar subtotal como total. O LTV seleciona aquisições por `acquired_at` e considera comissões vinculadas dentro do intervalo de `sale_date`. CPA continua sem dimensão de nicho.
 
-A fachada não combina `PerformanceRecord`, `financeiro.Commission` e `ltv.Commission` como uma venda comum. RF007 ainda não está propagado em estado compartilhado às telas independentes de Métricas/Produtos; RF004 pertence à Issue 08. RNF008 (2s) não foi aferido; RNF010 (WebSocket) não foi implementado. Não houve migration nesta Issue.
+A fachada não combina `PerformanceRecord`, `financeiro.Commission` e `ltv.Commission` como uma venda comum. RF007 ainda não está propagado em estado compartilhado às telas independentes de Métricas/Produtos; RF004 foi implementado na Issue 08 (ver seção 14), com homologação pendente. RNF008 (2s) não foi aferido; RNF010 (WebSocket) não foi implementado. Não houve migration nesta Issue.
+
+## 14. Central de Notificações — Issue 08
+
+A Central de Notificações é uma camada de comunicação por usuário. Ela não substitui nem consolida `AlertaSistema` (alertas/banners legados do core), nem cria eventos de venda/clique inexistentes.
+
+| Modelo | Papel no modelo canônico | Chaves/limites |
+|---|---|---|
+| `notifications.Notification` | Conteúdo e estado de um alerta | `user` + `event_key` único; `kind`, `severity`, `payload`, leitura e resolução |
+| `notifications.NotificationTransition` | Trilha histórica | FK para notificação; ações `created`, `repeated_failure`, `resolved`, `marked_read`, `email_queued`, `email_sent`, `email_failed` |
+| `notifications.NotificationSignalState` | Memória da última condição observada | `user` + `signal_key` único; sequência, valor e notificação ativa |
+| `notifications.NotificationEmailQuota` | Controle persistente do limite RF016 | OneToOne por usuário; último envio e token/lease de reserva |
+| `notifications.NotificationEmailOutbox` | Fila de entrega durável | OneToOne por notificação; tentativas, prazo, status e erro sanitizado |
+
+O dono do aviso é sempre `Notification.user`; lista, detalhe e mutações filtram pelo usuário autenticado. A migration `notifications.0001_initial` tem dependências explícitas em `core.0013`, `financeiro.0001`, `integrations.0002` e `AUTH_USER_MODEL`. Ela é aditiva e cria tabelas próprias. Não fundir as tabelas CPA/ROI/LTV nem guardar credenciais de marketplace no `payload` do aviso.
+
+### 14.1 Fontes e limites semânticos
+
+- RF014/RF015 consomem `financeiro.services.indicadores.dashboard_metrics`, `financeiro.Commission(status=approved)`, `financeiro.Expense` e `core.PerfilUsuario.meta_retorno_mensal`. O resultado é operacional do ROI Manager (`approved - expense`), não lucro líquido consolidado (DEC-02). Exige linha de comissão aprovada e despesa no mês, sem escopo de nicho incompleto.
+- Perda: estado `profitable` seguido por `loss` dentro do mesmo mês. `unknown -> loss` não gera alerta. Retorno ao resultado >=0 resolve o aviso. Dados insuficientes não viram zero.
+- Meta: o termômetro fica verde somente quando `returned >= investment` e `returned >= meta_retorno_mensal > 0`; uma ocorrência mensal.
+- Falha de conexão: origem é uma execução observada (`IntegrationSyncRun` ou sincronização Meta instrumentada); repetição fica agregada no episódio até sucesso. Não representa heartbeat/monitoramento de disponibilidade.
+- E-mail: apenas `financial_loss`; cota atual global por usuário e janela móvel de 7×24h, conservadora e pendente de DEC-06. A outbox não remove a notificação quando o SMTP falha.

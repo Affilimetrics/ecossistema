@@ -413,37 +413,55 @@ Consulte `docs/MODELO_CANONICO_DADOS.md` para inventário dos modelos, regras de
 ## Issue 08 --- Motor de alertas e central de notificações
 
 **Prioridade:** P1\
-**Commit:**
-`feat(notifications): criar alertas financeiros e de integração`\
+**Status:** `[-]` Implementação adicionada em 28/11/2026; validação Django, banco e SMTP pendentes.\
+**Commit sugerido:** `feat(notifications): criar alertas financeiros e de integração`\
 **Dependências:** Issues 03, 05 e 06.\
 **Requisitos:** RF004, RF014, RF015, RF016.
 
 ### Escopo
 
--   [ ] Criar notificação para erro de conexão com plataforma externa.
--   [ ] Detectar transição de situação lucrativa para situação em que
+-   [-] Criar notificação para falha observada em execução registrada de plataforma externa (não é monitoramento contínuo).
+-   [-] Detectar transição observada de situação lucrativa para situação em que
     investimento supera retorno, conforme RF014.
--   [ ] Detectar alcance da meta mensal definida pelo usuário.
--   [ ] Exibir notificações na Visão Panorâmica.
--   [ ] Persistir notificações e estados de leitura.
--   [ ] Registrar histórico de alertas e transições que os originaram.
--   [ ] Enviar por e-mail os alertas de prejuízo, respeitando o limite
+-   [-] Detectar meta mensal quando o termômetro fica verde: retorno cobre as despesas e alcança `meta_retorno_mensal`.
+-   [-] Exibir prévia na Home e central paginada em `/notificacoes/`.
+-   [-] Persistir notificações e estados de leitura/resolução, isolados por usuário.
+-   [-] Registrar histórico de alertas e transições que os originaram.
+-   [-] Enfileirar por e-mail apenas alertas de prejuízo, respeitando o limite
     de um e-mail a cada sete dias corridos, conforme RF016.
--   [ ] Desacoplar registro da notificação do envio de e-mail.
--   [ ] Evitar disparos repetidos para a mesma ocorrência.
+-   [-] Desacoplar registro da notificação do envio por meio de outbox persistente.
+-   [-] Evitar disparos repetidos para a mesma ocorrência/episódio.
 
-### Critérios de aceite
+### Critérios de aceite e estado de validação
+
+Os testes correspondentes foram adicionados em `notifications/tests.py`, mas os critérios abaixo continuam pendentes de execução da suíte Django e da homologação operacional; não marcar a issue como concluída até registrar as evidências.
 
 -   [ ] Alerta é criado uma única vez por transição/ocorrência definida.
 -   [ ] Falha no provedor de e-mail não apaga a notificação.
--   [ ] Limite de e-mail é aplicado de forma concorrente e persistente.
+-   [ ] Limite de e-mail é aplicado de forma concorrente e persistente no banco de produção.
 -   [ ] Usuário só acessa suas notificações.
+-   [ ] `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan` e `migrate` aprovados.
+-   [ ] SMTP real e agendamento dos dois comandos operacionais homologados.
 
 ### Esclarecimento necessário
 
 A planilha limita explicitamente o e-mail a alertas de prejuízo. Não
 ampliar automaticamente esse envio para alerta de meta ou falha de
 conexão sem aprovação.
+
+### Implementação registrada no pacote 28/11/2026
+
+- App `notifications` com cinco tabelas: `Notification`, `NotificationTransition`, `NotificationSignalState`, `NotificationEmailQuota` e `NotificationEmailOutbox`.
+- Migration única e aditiva `notifications.0001_initial`; dependências explícitas de `core.0013`, `financeiro.0001`, `integrations.0002` e `AUTH_USER_MODEL`. Nenhuma migration histórica foi editada.
+- Falhas observadas em `IntegrationSyncRun.finish()` (failed/success) abrem/resolvem episódios; `ads_manager.services.campaign_sync` instrumenta falhas API/cripto de Meta Ads.
+- RF014 usa a base mensal do ROI Manager (comissões aprovadas menos despesas) e exige sequência positiva → negativa observada dentro do mesmo mês. Primeiro snapshot negativo não gera alerta; dados insuficientes não são tratados como zero.
+- RF015 espelha a condição verde do termômetro: retorno >= custo e retorno >= meta mensal. Um único evento de meta por mês.
+- RF016 somente `financial_loss` pode entrar na outbox. A cota implementada é global por usuário em janela móvel de 7×24 horas, decisão conservadora ainda pendente de confirmação em DEC-06. Retry progressivo; falha de e-mail não apaga a notificação.
+- Comandos: `evaluate_financial_notifications` e `process_notification_email_outbox`; devem ser agendados em worker/Agendador de Tarefas para executar sem visitas à Home.
+
+**Limite financeiro:** o indicador continua sendo o resultado operacional local do ROI Manager, não lucro líquido consolidado; `DEC-02` permanece aberto. **Limite de integração:** falhas são detectadas apenas quando uma operação instrumentada ocorre.
+
+**Validação desta preparação:** 207 arquivos Python parseados/compilados sem erros; grafo local de 24 migrations sem dependência ausente ou ciclo; os campos dos cinco modelos conferem com a migration; teste unitário desktop e checks estáticos não substituem a execução da suíte Django. Django não está instalado nesta execução, então `check`, `makemigrations --check`, `migrate --plan`, `migrate` e `notifications.tests` estão **NÃO EXECUTADOS**. SMTP real **NÃO TESTADO, EXIGE SMTP configurado**.
 
 ------------------------------------------------------------------------
 

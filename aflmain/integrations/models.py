@@ -1,6 +1,9 @@
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
+import logging
+
+logger = logging.getLogger(__name__)
 
 from core.fields import EncryptedTextField
 
@@ -116,6 +119,43 @@ class IntegrationSyncRun(models.Model):
             "status", "error_message", "finished_at", "total_items", "created_items",
             "updated_items", "skipped_items", "error_items",
         ])
+
+        # Importações locais de arquivo não são falhas de conexão externa.
+        # O fluxo Amazon cadastra credenciais como source="manual", embora
+        # execute uma chamada remota; por isso o filtro confiável é a operação.
+        if status in {"failed", "success"} and self.operation != "history_import":
+            run_id = self.pk
+            run_user = self.user
+            provider = self.provider
+            operation = self.operation
+            error_summary = self.error_message
+            final_status = status
+            connection_id = self.connection_id
+            source_scope = (
+                f"MarketplaceConnection:{connection_id}" if connection_id
+                else f"Provider:{provider}"
+            )
+
+            def _update_notification_state():
+                try:
+                    from notifications.services import record_integration_failure, resolve_integration_failure
+                    if final_status == "failed":
+                        record_integration_failure(
+                            run_user, provider, operation,
+                            source_reference=source_scope,
+                            error=RuntimeError(error_summary) if error_summary else None,
+                        )
+                    else:
+                        resolve_integration_failure(
+                            run_user, provider, operation,
+                            source_reference=source_scope,
+                        )
+                except Exception:
+                    # A falha no subsistema de avisos não desfaz o resultado já
+                    # persistido da operação de marketplace. O erro fica no log.
+                    logger.exception("Não foi possível atualizar alerta do IntegrationSyncRun %s", run_id)
+
+            transaction.on_commit(_update_notification_state)
 
 
 class AffiliateLinkAction(models.Model):

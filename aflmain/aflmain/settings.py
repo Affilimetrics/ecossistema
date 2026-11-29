@@ -85,6 +85,7 @@ INSTALLED_APPS = [
     'cpa.apps.CpaConfig',
     'financeiro.apps.FinanceiroConfig',
     'integrations.apps.IntegrationsConfig',
+    'notifications.apps.NotificationsConfig',
 ]
 
 MIDDLEWARE = [
@@ -113,6 +114,7 @@ TEMPLATES = [
                 'core.context_processors.alertas_usuario',
                 'core.context_processors.ferramentas_desenvolvimento',
                 'ltv.context_processors.global_context',
+                'notifications.context_processors.notification_summary',
             ],
         },
     },

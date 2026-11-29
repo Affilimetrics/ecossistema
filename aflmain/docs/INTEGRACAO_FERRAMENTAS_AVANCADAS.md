@@ -128,3 +128,15 @@ Os testes foram adicionados, mas a suíte Django não foi executada nesta prepar
 A Home apresenta o snapshot dos domínios segundo o período, plataforma e nicho selecionados. CPA mantém o default de 30 dias em seu dashboard próprio, mas a Home desabilita esse fallback e passa o seu recorte (inclusive histórico sem limites) explicitamente. Meta Ads continua sendo um resumo operacional de Insights da conta selecionada e não é convertido em CPA, comissão ou ROI. As páginas independentes de Insights/Produtos ainda não consomem um estado global persistido.
 
 O ROI Manager fornece o resultado operacional local para o termômetro e ranking por produto; despesas/comissões sem produto tornam o recorte por nicho insuficiente. O LTV seleciona aquisições pela data de aquisição e considera comissões atribuídas no intervalo. O filtro de nicho atua pela categoria do próprio produto do módulo; não há taxonomia compartilhada. Não divulgar esse resultado como lucro líquido global antes da DEC-02.
+
+## 12. Central de Notificações — integração transversal (Issue 08)
+
+A Central `notifications` é transversal ao Workspace e aos módulos avançados, mas não unifica as bases CPA, ROI e LTV. Ela consome diretamente `financeiro.services.indicadores.dashboard_metrics` para RF014/RF015 e recebe resultados de falhas da Central de Integrações/TPB. A sidebar expõe `/notificacoes/` e a Home exibe uma prévia dos cinco eventos mais recentes.
+
+- ROI: o resultado operacional usado é `comissões aprovadas - despesas`. A meta é `PerfilUsuario.meta_retorno_mensal`; o alerta só ocorre se o retorno cobre o custo e alcança a meta, condição verde do termômetro. `DEC-02` mantém a definição de lucro líquido consolidado em aberto.
+- Integrações: `IntegrationSyncRun.finish` publica falha/sucesso em `on_commit`; sincronização Meta Ads registra falhas externas de API/token. Não são health checks independentes.
+- E-mail: somente o alerta financeiro de prejuízo gera item em `NotificationEmailOutbox`. O processo `process_notification_email_outbox` precisa ser agendado fora do web worker.
+- Avaliação: `evaluate_financial_notifications` varre perfis e calcula sinais; deve ser agendado quando não houver visitas à Home.
+- Migração: aplicar `python manage.py migrate` para criar as tabelas `notifications`; detalhes em `notifications/README.md`.
+
+A migration é aditiva e depende de `core.0013`, `financeiro.0001`, `integrations.0002` e `AUTH_USER_MODEL`. A preparação verificou o grafo estático sem ciclos; Django não estava instalado, então `check`, `makemigrations --check`, `migrate --plan`, `migrate` e testes Django não foram executados.

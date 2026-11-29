@@ -7,7 +7,8 @@ from core.data_provenance import record_provenance, create_data_relationship
 
 from ads_manager.models import Campaign
 from ads_manager.providers.meta_provider import MetaAdsProvider
-from ads_manager.services.encryption import decrypt_token
+from ads_manager.services.encryption import TokenEncryptionError, decrypt_token
+from ads_manager.services.meta import MetaAPIError
 
 
 CAMPAIGN_SYNC_INTERVAL = timedelta(minutes=10)
@@ -25,9 +26,24 @@ def synchronize_campaigns(connection, account, *, force=False):
     if not force and last_sync and (now - last_sync) < CAMPAIGN_SYNC_INTERVAL:
         return Campaign.objects.filter(ad_account=account)
 
-    token = decrypt_token(connection.encrypted_access_token)
-    provider = MetaAdsProvider(token)
-    remote_campaigns = provider.list_campaigns(account.normalized_id)
+    try:
+        token = decrypt_token(connection.encrypted_access_token)
+        provider = MetaAdsProvider(token)
+        remote_campaigns = provider.list_campaigns(account.normalized_id)
+    except (MetaAPIError, TokenEncryptionError) as exc:
+        try:
+            from notifications.services import record_integration_failure
+            record_integration_failure(
+                connection.user,
+                "meta_ads",
+                "campaign_sync",
+                source_reference=f"AdAccount:{account.pk}",
+                error=exc,
+            )
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Não foi possível registrar falha de sincronização Meta Ads")
+        raise
     synchronized_ids = []
 
     with transaction.atomic():
@@ -88,4 +104,13 @@ def synchronize_campaigns(connection, account, *, force=False):
         account.last_campaign_sync_at = now
         account.save(update_fields=["last_campaign_sync_at"])
 
+    try:
+        from notifications.services import resolve_integration_failure
+        resolve_integration_failure(
+            connection.user, "meta_ads", "campaign_sync",
+            source_reference=f"AdAccount:{account.pk}",
+        )
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Não foi possível resolver alerta de sincronização Meta Ads")
     return Campaign.objects.filter(ad_account=account)

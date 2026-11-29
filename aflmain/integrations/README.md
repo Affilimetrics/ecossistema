@@ -79,3 +79,9 @@ Consulte também:
 - `../docs/ROADMAP_ISSUES_COMMITS.md`
 - `../docs/MODELO_CANONICO_DADOS.md`
 - `../docs/BIBLIA_RECONSTRUCAO.md`
+
+## Notificações de falha — Issue 08
+
+O método `IntegrationSyncRun.finish(status)` atualiza a execução persistida e, após commit, integra-se à Central de Notificações: status `failed` abre/agrupa um episódio de alerta por usuário/provedor/operação; status `success` resolve o episódio ativo. Estados `warning`, `preview` e `cancelled` não são falhas terminais para esse mecanismo. A falha do subsistema de notificação é registrada no log e não desfaz a execução de integração já persistida.
+
+O alerta não substitui o histórico `IntegrationSyncRun`, não envia e-mail e não testa a disponibilidade de um provedor sem uma operação efetivamente executada. A notificação é filtrada pelo usuário e fica acessível em `/notificacoes/`. APIs reais permanecem **NÃO TESTADAS, EXIGEM API**.

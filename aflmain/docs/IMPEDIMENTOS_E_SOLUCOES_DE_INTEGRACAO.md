@@ -480,8 +480,24 @@ Os testes de fórmula e integração de snapshot foram adicionados, inclusive de
 | Produto mais rentável | Ranking só é mostrado com FK direta para comissão e despesa por produto | Parcial; é resultado operacional ROI, não lucro líquido global; depende de `DEC-02` |
 | Taxa de conversão por visitante | Card informa indisponibilidade | Não implementável sem eventos/visitantes identificados e regra de identidade |
 | Filtro global entre todas as telas RF007 | Home tem filtro GET compartilhado entre seus componentes compatíveis | Parcial; estado não persiste/propaga a `ads_manager:insights`, ROI Products e LTV Products |
-| RF004 notificações | Não foi criado alerta temporário para simular a Central de Notificações | Issue 08 permanece necessária |
+| RF004 notificações | Na Issue 07 não foi criado alerta temporário para simular a Central; central persistente foi implementada na Issue 08 | Implementação adicionada; homologação Django/SMTP permanece pendente (ver seção 12) |
 | RNF008 2 segundos | Consultas agrupadas no banco; sem benchmark | Não testado, exige cenário de carga e `DEC-05` |
 | RNF010 em tempo real | Sem WebSocket nesta Issue | Não implementado; Issue 12 requer eventos, infraestrutura e autorização |
 
 **Validação:** `core.test_dashboard` foi adicionado, mas não executado porque Django não está instalado no ambiente. Sintaxe estática não prova o comportamento de views/templates/ORM. Não houve migration.
+
+## 12. Atualização pós-Issue 08 — Alertas, notificações e entrega de e-mail
+
+| Ponto | Solução incorporada | Estado / condição de encerramento |
+|---|---|---|
+| RF004 — falha de conexão externa | Usa `IntegrationSyncRun.finish()` para failed/success, exceto `history_import` local, e instrumentação Meta Ads; agrupa por conexão/conta até recuperação | Implementação local adicionada; não monitora sem execução; homologar com APIs reais e testes Django |
+| RF014 — regra de prejuízo | Estado mensal com transição positiva → negativa sobre `comissões aprovadas - despesas do ROI Manager` | Regra operacional explícita; `DEC-02` continua pendente para lucro líquido global; worker precisa observar os estados em cadência programada |
+| RF015 — alcance de meta | Alinha aviso à condição verde: retorno cobre despesas e alcança `meta_retorno_mensal` | Implementado no serviço; teste de não falso positivo adicionado, ainda não executado em Django |
+| RF016 — limite de e-mail | Outbox persistente, cota por usuário, janela móvel de 7×24h, reserva transacional e retry progressivo | Escolha conservadora pendente de confirmação em DEC-06; SMTP real **NÃO TESTADO, EXIGE SMTP configurado** |
+| Entrega de e-mail sem usuário ativo | Comando `process_notification_email_outbox` executável por Agendador de Tarefas/cron | Exige configurar SMTP e agendar o worker; comando não inicia sozinho no web worker |
+| Avaliação financeira sem visitas à Home | Comando `evaluate_financial_notifications` processa usuários existentes | Exige agendamento; frequência operacional ainda não é requisito normativo |
+| Migration da Central | Migration nova e aditiva, dependências declaradas, sem editar histórico | Grafo estático sem ciclo; comandos Django **NÃO EXECUTADOS** porque Django não está instalado. Executar `makemigrations --check`, `migrate --plan` e `migrate` em ambiente com requirements |
+| Concorrência da cota | `UPDATE` condicional atômico, token de reserva, transação e lease persistente; `select_for_update` é adicional onde o banco oferece lock de linha | Validar no banco de produção; SQLite serializa gravações, mas teste local não substitui homologação concorrente no banco de produção |
+| Exactly-once SMTP | Lease/retry evita corrida normal e duplicidade concorrente; não existe idempotência universal do SMTP | Resta janela rara de duplicidade se processo cair após aceite SMTP e antes de persistir estado; não prometer exactly-once |
+
+**Estado de homologação da Issue 08:** 15 testes Django adicionados, não executados; ver `docs/TESTES.md`. `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate`, SMTP real e APIs reais permanecem não testados.

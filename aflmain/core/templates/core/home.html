@@ -72,6 +72,23 @@
     </div>
   </div>
 
+  <section class="last-card p-3 p-md-4 my-4" aria-labelledby="notificationsPreviewTitle">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div><div class="page-eyebrow mb-1">CENTRAL DE NOTIFICAÇÕES</div><h2 class="h5 mb-0" id="notificationsPreviewTitle">Alertas recentes</h2></div>
+      <a class="btn btn-sm btn-outline-light" href="{% url 'notifications:list' %}">Ver todas{% if notification_unread_count %} ({{ notification_unread_count }} não lidas){% endif %}</a>
+    </div>
+    {% if notifications_preview %}
+      <div class="d-grid gap-2">
+      {% for notification in notifications_preview %}
+        <a href="{% url 'notifications:detail' notification.pk %}" class="text-decoration-none text-reset p-3 rounded-3 border border-secondary-subtle d-flex flex-wrap justify-content-between gap-2">
+          <span><span class="badge {% if notification.severity == 'danger' %}text-bg-danger{% elif notification.severity == 'warning' %}text-bg-warning{% else %}text-bg-info{% endif %} me-2">{{ notification.get_kind_display }}</span><strong>{{ notification.title }}</strong><span class="d-block small text-secondary mt-1">{{ notification.message }}</span></span>
+          <span class="small text-secondary">{{ notification.occurred_at|date:'d/m H:i' }}{% if not notification.is_read %} · Não lida{% endif %}{% if notification.is_resolved %} · Resolvida{% endif %}</span>
+        </a>
+      {% endfor %}
+      </div>
+    {% else %}<p class="text-secondary small mb-0">Nenhum alerta registrado. Quando houver uma meta alcançada, transição de prejuízo ou falha de integração, ela aparecerá aqui.</p>{% endif %}
+  </section>
+
   <section class="global-filter-card my-4" aria-labelledby="globalFiltersTitle">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>

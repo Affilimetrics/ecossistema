@@ -113,3 +113,9 @@ A Home aplica período, marketplace por nome e nicho de `Product.category`. Ante
 O ranking de produto na Home agrega `Commission.amount` aprovada menos `Expense.amount` diretamente ligada ao mesmo `Product`; cada candidato precisa ter os dois tipos de lançamento. Não usa correspondência por nome. Foto/preço de `core.Produto` só são enriquecidos quando `url_produto` é idêntica a `Product.url`. Conversão por visitante não existe. O ranking é resultado operacional local e não satisfaz a regra de lucro líquido global até DEC-02.
 
 O termômetro exige datas dentro de um mesmo mês e cobertura de pelo menos uma comissão aprovada e uma despesa no ROI. Retorno, custo e resultado são locais ao ROI Manager; `meta_retorno_mensal` marca a meta. Não há migration nesta Issue. Testes em `core.test_dashboard` foram adicionados, mas não executados sem Django.
+
+## 6. Notificações financeiras — Issue 08
+
+A Central de Notificações não altera os modelos financeiros. O app `notifications` consome `financeiro.services.indicadores.dashboard_metrics` e `PerfilUsuario.meta_retorno_mensal`. Para manter a semântica de `core.panorama._build_financial_thermometer`, o alerta de meta exige `returned >= investment` e `returned >= goal`; alcançar a meta nominal sem cobrir o custo não é estado verde. A condição de prejuízo é uma transição observada de resultado positivo para negativo no mesmo mês.
+
+Não substituir esse resultado operacional pela expressão “lucro líquido consolidado”: `DEC-02` continua aberta. O worker `evaluate_financial_notifications` deve ser programado fora do web worker, e a outbox de e-mail pertence ao app `notifications`; somente alertas de prejuízo podem ser enfileirados (RF016).

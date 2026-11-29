@@ -86,3 +86,9 @@ A fachada `core.analytics.build_metrics_snapshot` chama este serviço e devolve 
 ## Visão Panorâmica — filtro de nicho, produto e termômetro (Issue 07)
 
 A Home aplica período/plataforma/nicho ao serviço ROI. Para nicho, comissões e despesas sem FK de produto não podem ser classificadas e causam estado `insufficient_data`; o total parcial não é exibido como total. O ranking por produto requer comissões aprovadas e despesas diretamente ligadas ao mesmo `financeiro.Product`; o valor mostrado é comissão menos despesa e permanece **resultado operacional local**, não lucro líquido global. O termômetro só calcula dentro de um mesmo mês civil e usa a meta de retorno mensal do perfil. A DEC-02 continua pendente; não chamar os valores de lucro líquido. Consulte `../docs/BIBLIA_RECONSTRUCAO.md` seção 25.
+
+## Notificações financeiras — Issue 08
+
+RF014/RF015 usam `financeiro.services.indicadores.dashboard_metrics`, não fórmulas paralelas nos templates. O motor considera comissões aprovadas e despesas no mês corrente e exige ambas as fontes presentes e cobertura de nicho completa. Resultado operacional = comissões aprovadas − despesas do ROI Manager; não é lucro líquido consolidado (`DEC-02`).
+
+O alerta RF014 exige transição observada de positivo para negativo dentro do mesmo mês; RF015 dispara somente quando o retorno cobre as despesas e atinge `PerfilUsuario.meta_retorno_mensal`, tal como a condição verde do termômetro. Dados ausentes/insuficientes não são convertidos em zero. A avaliação pode ocorrer ao abrir a Home e deve ser agendada pelo comando `python manage.py evaluate_financial_notifications` para independência de visitas.

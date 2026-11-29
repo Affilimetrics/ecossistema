@@ -640,8 +640,47 @@ A rota `/home/` continua em `core.views.home`, mas agora constrói os dados da s
 
 ### 25.4 Lacunas e próximos passos
 
-RF004 (notificações persistentes) segue na Issue 08. RF007 menciona telas independentes Métricas e Produtos: a Home possui os filtros nesta Issue, mas ainda não há estado compartilhado para `ads_manager:insights`, ROI Products e LTV Products. RNF008 (até 2 segundos) depende de cenário de benchmark e `DEC-05`; não foi medido. RNF010 (WebSocket em tempo real) não foi implementado.
+RF004 (notificações persistentes) foi entregue no código da Issue 08, documentado na seção 26; homologação Django/SMTP permanece pendente. RF007 menciona telas independentes Métricas e Produtos: a Home possui os filtros nesta Issue, mas ainda não há estado compartilhado para `ads_manager:insights`, ROI Products e LTV Products. RNF008 (até 2 segundos) depende de cenário de benchmark e `DEC-05`; não foi medido. RNF010 (WebSocket em tempo real) não foi implementado.
 
 A Issue 07 não adiciona migration. Testes em `core/test_dashboard.py` foram adicionados, mas a execução Django, renderização de template, `manage.py check` e benchmark não foram possíveis nesta preparação porque Django não está instalado. Consulte `docs/TESTES.md` seção 14 e o estado da Issue 07 no roadmap.
 
 **Commit previsto:** `feat(dashboard): consolidar visão panorâmica e filtros globais`. O ZIP recebido não contém `.git`; não foi criado commit Git real.
+
+## 26. Central de Notificações — Issue 08 (28/11/2026)
+
+### 26.1 Aplicação, rotas e integração visual
+
+- App: `notifications.apps.NotificationsConfig`, registrado em `INSTALLED_APPS`. URL: `/notificacoes/`, namespace `notifications`.
+- A sidebar mostra o número não lido via `notifications.context_processors.notification_summary`; a Home apresenta os cinco avisos mais recentes. A lista é paginada e o detalhe exibe o histórico da ocorrência.
+- Todas as views exigem autenticação e escopam `Notification` por `request.user`. Marcação de leitura é POST com CSRF; `mark_all_read` atualiza apenas avisos do usuário e grava transições.
+- `core.models.AlertaSistema` continua sendo um mecanismo legado de alertas de canais/banners. Não é a Central de Notificações e não deve ser substituído silenciosamente.
+
+### 26.2 Modelos e papel de cada tabela
+
+| Modelo | Responsabilidade | Garantia principal |
+|---|---|---|
+| `Notification` | Mensagem persistente e estados lida/resolvida | unicidade `(user, event_key)` |
+| `NotificationTransition` | Histórico cronológico de criação, repetição, resolução e envio | FK para o aviso; não sobrescrever histórico |
+| `NotificationSignalState` | Estado anterior de cada sinal/episódio | unicidade `(user, signal_key)` e sequência |
+| `NotificationEmailQuota` | Cota de envio por usuário | OneToOne, reserva/lease e último envio persistente |
+| `NotificationEmailOutbox` | Entrega desacoplada e retentativa | OneToOne por aviso de prejuízo |
+
+### 26.3 Semântica RF014/RF015/RF016
+
+- RF014: avalia o mês corrente na timezone ativa do Django, com a mesma base do termômetro. `returned = comissões aprovadas`; `investment = despesas ROI`; `operational_result = returned - investment`. A primeira observação negativa não alerta. Exige observar estado positivo e depois negativo no mesmo mês. Recuperação resolve o aviso; nova transição negativa pode abrir outro episódio. Sem dados suficientes ou escopo incompleto, não altera o estado e não presume zero.
+- RF015: usa `PerfilUsuario.meta_retorno_mensal` e a condição verde real do termômetro: retorno >= custo **e** retorno >= meta positiva. Gera apenas um evento de meta por mês.
+- RF016: somente `financial_loss` pode ser enfileirado. A cota implementada é um e-mail por usuário em janela móvel de 7×24 horas, independentemente do subtipo/ocorrência; é uma interpretação conservadora pendente de DEC-06 (global vs usuário/tipo e calendário). Meta e falha de conexão não enviam e-mail.
+- O “prejuízo” é operacional do ROI Manager, não lucro líquido consolidado. `DEC-02` continua pendente e a mensagem do e-mail explicita esse limite.
+
+### 26.4 Origem das falhas e entrega do e-mail
+
+- `IntegrationSyncRun.finish()` abre alerta quando execução termina `failed` e resolve o episódio em `success`. Falhas repetidas para provedor/operação/conexão são agregadas até sucesso. O identificador da conexão ou conta externa separa episódios; importações locais `history_import` não geram alerta de conexão. `warning`, `preview` e `cancelled` não são tratados como falha terminal.
+- `ads_manager.services.campaign_sync.synchronize_campaigns` registra `MetaAPIError` e `TokenEncryptionError`; uma sincronização posterior concluída resolve o aviso. Não é heartbeat e não detecta indisponibilidade sem execução.
+- Os comandos `evaluate_financial_notifications` e `process_notification_email_outbox --limit 50` devem ser agendados fora do web worker. A Home também avalia o mês corrente quando aberta. Recomenda-se avaliar periodicamente (por exemplo, a cada 15 minutos) e processar a outbox em intervalo menor (por exemplo, a cada 5 minutos).
+- O worker usa reserva com lease de cinco minutos, limite por usuário e até oito tentativas com backoff. Como SMTP não oferece idempotência universal, existe uma janela rara de duplicidade se o provedor aceitar a mensagem e o processo cair antes de persistir o sucesso; não prometer exactly-once.
+
+### 26.5 Migration, configuração e validação
+
+`notifications.0001_initial` cria apenas as cinco tabelas novas; não altera migrations anteriores nem adiciona chaves estrangeiras a módulos financeiros externos. Dependências: `core.0013_data_provenance_and_relationships`, `financeiro.0001_initial`, `integrations.0002_integration_tutorials` e `swappable_dependency(AUTH_USER_MODEL)`. O grafo local de migrations não tem ciclo; `contenttypes.0002` continua dependência da migration histórica `core.0013`.
+
+Antes de servir o código, fazer backup e executar `python manage.py migrate`. Configuração SMTP já é lida pelo settings (`EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`/`EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`). SMTP real não foi testado. Nesta preparação Django não estava instalado; `check`, `makemigrations --check`, `migrate --plan`, `migrate` e testes Django estão **NÃO EXECUTADOS**. Consultar `AUDITORIA_DOCUMENTAL_COMMIT08.md` e `TESTES.md`.

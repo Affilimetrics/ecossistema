@@ -334,3 +334,29 @@ run_tests.cmd all
 **Não executados nesta preparação:** Django não está instalado (`ModuleNotFoundError: No module named 'django'`). Logo, testes Django desta Issue, renderização real de templates, `manage.py check`, `makemigrations --check --dry-run`, integração com banco e benchmark RNF008 não foram executados. As verificações estáticas e os testes desktop isolados não substituem essas validações. Não houve migration adicionada nesta Issue.
 
 **Limite dos testes:** nenhuma evidência de performance menor que 2 segundos; nenhum teste WebSocket/tempo real; a tela independente Métricas/Produtos ainda não consome um estado global compartilhado; lucro líquido global e taxa de conversão por visitante continuam indisponíveis por falta de regra/eventos.
+
+## 15. Matriz de testes — Issue 08: Central de Notificações
+
+| Cenário | Teste adicionado | Estado desta preparação |
+|---|---|---|
+| Prejuízo só ocorre na transição positiva → negativa | `NotificationServiceTests.test_loss_is_created_only_on_profitable_to_negative_transition` | Adicionado; Django não executado |
+| Primeiro snapshot negativo não cria falso alerta | `NotificationServiceTests.test_initial_negative_snapshot_does_not_generate_loss_alert` | Adicionado; Django não executado |
+| Meta gera no máximo um alerta por mês com dados completos | `NotificationServiceTests.test_monthly_goal_uses_approved_commissions_and_creates_one_event_per_month` | Adicionado; Django não executado |
+| Meta só alerta na condição verde do termômetro (retorno cobre custo e meta) | `NotificationServiceTests.test_goal_alert_requires_the_same_green_thermometer_condition` | Adicionado; Django não executado |
+| Dados insuficientes não viram zero nem geram aviso | `NotificationServiceTests.test_insufficient_financial_inputs_do_not_become_zero_or_alert` | Adicionado; Django não executado |
+| Falhas de integração se agregam até sucesso e nova falha abre outro episódio | `NotificationServiceTests.test_integration_failures_are_grouped_until_success_then_new_episode_is_created` | Adicionado; Django não executado |
+| Falhas de contas/AdAccounts diferentes não resolvem umas às outras | `NotificationServiceTests.test_integration_episodes_are_scoped_to_connection_or_external_account` | Adicionado; Django não executado |
+| Erro de importação histórica local não é classificado como falha de conexão | `NotificationServiceTests.test_local_historical_file_import_failure_does_not_claim_connection_failure` | Adicionado; Django não executado |
+| `IntegrationSyncRun.finish` publica no on_commit | `NotificationServiceTests.test_integration_sync_run_finish_emits_notification_after_commit` | Adicionado; Django não executado |
+| Usuário não abre nem altera notificação de outro usuário | `NotificationServiceTests.test_other_users_cannot_read_or_modify_notification` | Adicionado; Django não executado |
+| Marcar todas como lidas altera somente os registros do usuário e mantém histórico | `NotificationServiceTests.test_mark_all_read_updates_records_and_history_only_for_owner` | Adicionado; Django não executado |
+| Somente aviso de prejuízo pode entrar na fila de e-mail | `NotificationEmailOutboxTests.test_only_loss_notifications_can_be_queued_for_email` | Adicionado; Django não executado |
+| Um e-mail por usuário a cada janela de sete dias persiste no banco | `NotificationEmailOutboxTests.test_one_email_per_user_per_seven_days_is_persistent` | Adicionado; Django não executado |
+| Falha SMTP mantém aviso e permite retry; não guarda texto bruto da exceção | `NotificationEmailOutboxTests.test_email_failure_does_not_delete_notification_and_is_retryable` | Adicionado; Django não executado |
+| Conta sem e-mail não remove alerta e finaliza outbox | `NotificationEmailOutboxTests.test_invalid_email_outbox_is_failed_without_erasing_notification` | Adicionado; Django não executado |
+
+**Comandos adicionados:** `run_tests.cmd notificacoes` executa `notifications.tests`; `run_tests.cmd all` inclui esse módulo. Também estão disponíveis `python manage.py test notifications.tests` e `python manage.py test notifications.tests.NotificationServiceTests.test_loss_is_created_only_on_profitable_to_negative_transition`.
+
+**Migrations/ambiente:** a migration `notifications.0001_initial` é nova e aditiva. A conferência estática identificou dependências locais existentes e ausência de ciclo no grafo dos apps do projeto; os cinco modelos foram comparados aos campos da migration; `core.0013` também depende do app Django `contenttypes`. Como Django não está instalado nesta preparação (`ModuleNotFoundError`), `python manage.py check`, `makemigrations --check --dry-run`, `showmigrations`, `migrate --plan`, `migrate` e todos os testes Django estão **NÃO EXECUTADOS**. Não afirmar que migrate foi executado ou homologado.
+
+**E-mail e integrações:** SMTP real **NÃO TESTADO, EXIGE SMTP configurado**. Execuções OAuth, Magalu, Mercado Livre, Amazon, Shopee e API Meta reais **NÃO TESTADAS, EXIGEM API/credenciais**. Testes com mocks cobrem somente o contrato local. Para deploy, executar a matriz completa descrita em `AUDITORIA_DOCUMENTAL_COMMIT08.md`.

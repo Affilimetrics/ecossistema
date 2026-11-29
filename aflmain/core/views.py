@@ -98,6 +98,14 @@ def home(request):
     # somente dimensões que possuem. Limitações são exibidas na interface.
     from .panorama import build_panorama_context
     panorama = build_panorama_context(request.user, request.GET, perfil)
+
+    # O motor usa sempre o mês corrente e a semântica do termômetro do ROI,
+    # independentemente do filtro visual selecionado na Home. A avaliação é
+    # idempotente e possui chave por período/transição.
+    from notifications.models import Notification
+    from notifications.services import evaluate_user_financial_notifications
+    evaluate_user_financial_notifications(request.user)
+    notifications_preview = Notification.objects.filter(user=request.user).order_by("-occurred_at", "-pk")[:5]
     for erro_filtro in panorama["dashboard_filters"]["errors"]:
         messages.warning(request, erro_filtro)
 
@@ -148,6 +156,7 @@ def home(request):
         "ads_campaign_sync_error": ads_sync_error,
         "cpa_active_campaigns_count": cpa_active_campaigns_count,
         "cpa_campaigns_applicable": cpa_campaigns_applicable,
+        "notifications_preview": notifications_preview,
     }
     return render(request, "core/home.html", context)
 
