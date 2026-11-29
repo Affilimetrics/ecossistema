@@ -15,7 +15,7 @@ def money(value):
     return value if value is not None else ZERO
 
 
-def dashboard_metrics(user, *, marketplace=None, product=None, campaign=None, channel=None, niche=None):
+def dashboard_metrics(user, *, marketplace=None, product=None, campaign=None, channel=None, niche=None, marketplace_name=None, start_date=None, end_date=None):
     """Métricas de vida inteira; filtros dimensionais são opcionais.
 
     Os filtros usam FKs explícitas (ou a FK equivalente da aquisição quando a
@@ -27,6 +27,9 @@ def dashboard_metrics(user, *, marketplace=None, product=None, campaign=None, ch
     if marketplace:
         acquisitions = acquisitions.filter(marketplace_id=marketplace)
         commissions = commissions.filter(Q(marketplace_id=marketplace) | Q(marketplace__isnull=True, acquisition__marketplace_id=marketplace))
+    if marketplace_name:
+        acquisitions = acquisitions.filter(marketplace__name__iexact=marketplace_name)
+        commissions = commissions.filter(Q(marketplace__name__iexact=marketplace_name) | Q(marketplace__isnull=True, acquisition__marketplace__name__iexact=marketplace_name))
     if product:
         acquisitions = acquisitions.filter(product_id=product)
         commissions = commissions.filter(Q(product_id=product) | Q(product__isnull=True, acquisition__product_id=product))
@@ -36,9 +39,25 @@ def dashboard_metrics(user, *, marketplace=None, product=None, campaign=None, ch
     if channel:
         acquisitions = acquisitions.filter(channel_id=channel)
         commissions = commissions.filter(Q(channel_id=channel) | Q(channel__isnull=True, acquisition__channel_id=channel))
+    if start_date:
+        acquisitions = acquisitions.filter(acquired_at__date__gte=start_date)
+        commissions = commissions.filter(sale_date__date__gte=start_date)
+    if end_date:
+        acquisitions = acquisitions.filter(acquired_at__date__lte=end_date)
+        commissions = commissions.filter(sale_date__date__lte=end_date)
+    niche_scope_incomplete = False
     if niche:
-        acquisitions = acquisitions.filter(product__category=niche)
-        commissions = commissions.filter(Q(product__category=niche) | Q(product__isnull=True, acquisition__product__category=niche))
+        # Aquisições e comissões sem produto não podem ser incluídas nem
+        # descartadas com segurança em um filtro de nicho.
+        niche_scope_incomplete = bool(
+            acquisitions.filter(product__isnull=True).exists()
+            or commissions.filter(Q(product__isnull=True, acquisition__product__isnull=True)).exists()
+        )
+        acquisitions = acquisitions.filter(product__category__iexact=niche)
+        commissions = commissions.filter(Q(product__category__iexact=niche) | Q(product__isnull=True, acquisition__product__category__iexact=niche))
+    # O período LTV seleciona a coorte pela data de aquisição; comissões
+    # consideradas pertencem somente a essas aquisições e ao mesmo intervalo.
+    commissions = commissions.filter(acquisition_id__in=acquisitions.values("id"))
     approved = commissions.filter(status="approved")
     pending = commissions.filter(status="pending")
     acquisition_count = acquisitions.count()
@@ -100,6 +119,8 @@ def dashboard_metrics(user, *, marketplace=None, product=None, campaign=None, ch
 
     return {
         "acquisition_count": acquisition_count,
+        "niche_scope_incomplete": niche_scope_incomplete,
+        "scope_limitation": "Há aquisições/comissões sem produto vinculado; não é possível classificá-las no nicho selecionado." if niche_scope_incomplete else "",
         "approved_total": approved_total,
         "attributed_total": attributed_total,
         "attributed_count": attributed_count,

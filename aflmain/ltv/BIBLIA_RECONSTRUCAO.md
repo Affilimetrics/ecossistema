@@ -457,3 +457,10 @@ Consulte `../docs/MODELO_CANONICO_DADOS.md` e a matriz da Issue 04 em `../docs/T
 O LTV mantém seu agregador em `ltv.analytics.metrics.dashboard_metrics`, mas razões, percentuais, médias de coorte e snapshots devem usar `core.metrics` (`safe_ratio`, `percentage`, `quantize_decimal`). A fachada da Home é `core.analytics.build_metrics_snapshot`; não substituir aquisição/comissão LTV por agregados de CPA ou ROI. A fachada requer pelo menos uma comissão aprovada atribuída para expor LTV como disponível. LTV sem esse dado é `insufficient_data`, não valor zero presumido. Categorias/nichos são as do produto LTV; não associar automaticamente com categorias `core.Produto` ou `financeiro.Product`. Consulte `../docs/BIBLIA_RECONSTRUCAO.md` seção 24.
 
 **Regra de exibição:** o dashboard, relatórios e análises mostram LTV médio somente quando há pelo menos uma aquisição e uma comissão aprovada atribuída. Sem comissão atribuída, o valor é `—` (não R$ 0,00 presumido); com uma comissão atribuída cujo valor efetivo seja zero, o zero observado é mantido. Totais de comissões aprovadas/pendentes também mostram `—` quando não existe registro naquele status.
+
+
+## 16. Consumo do LTV na Visão Panorâmica — Issue 07
+
+A Home chama `ltv.analytics.metrics.dashboard_metrics` com período, marketplace por nome e nicho. A data de aquisição seleciona a coorte (`Acquisition.acquired_at`); as comissões são restritas às aquisições selecionadas e à `sale_date` no intervalo. Com nicho selecionado, aquisição sem produto ou comissão sem produto resolvível pela aquisição torna o escopo incompleto, retornando `niche_scope_incomplete`; a fachada não mostra totais parciais como completos.
+
+A categoria LTV é a de `ltv.Product`; não há igualdade semântica garantida com `financeiro.Product.category` ou `core.Produto.categoria`. O dashboard LTV independente mantém seus próprios filtros; a Home não persiste estado global entre páginas. Teste de cobertura por nicho está em `core.test_dashboard`; a execução Django ainda está pendente.

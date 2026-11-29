@@ -131,3 +131,23 @@ Essas regras não foram numeradas nesta revisão. A consulta de CPF não é impl
 | Regra CPF | Definir base legal, minimização, provedor autorizado e retenção | Jurídico/privacidade + produto |
 
 A rastreabilidade requisito → issue → código → teste foi atualizada no `docs/ROADMAP_ISSUES_COMMITS.md` e `docs/TESTES.md`. Para as funcionalidades desta entrega, consulte a seção 23 da Bíblia e `docs/MODELO_CANONICO_DADOS.md`. A presença de um teste automatizado com mock não é prova de homologação com API real.
+
+
+## 8. Rastreabilidade da Issue 07 — Visão Panorâmica
+
+A fonte original mapeia os itens abaixo (descrições preservadas nas tabelas anteriores):
+
+| ID / regra da fonte | Tratamento na Issue 07 | Estado |
+|---|---|---|
+| RF004 | Notificações de prejuízo, meta e falha de conexão; motor persistente permanece na Issue 08 | Não implementado nesta Issue |
+| RF005 | Gráfico de vendas identificadas (ROI) versus cliques agregados (CPA), sem atribuição | Parcial: duas fontes separadas |
+| RF006 | Ranking de produto com resultado operacional ROI, nome, marketplace, foto/preço apenas com URL exata; conversão por visitante não existe | Parcial; não é o ranking global de lucro líquido da regra de negócio |
+| RF007 | Filtros por data/plataforma/nicho na Home, aplicados por dimensão real e ownership | Parcial: não há estado global propagado ainda às telas independentes Métricas/Produtos |
+| RF008 | Termômetro mensal com custo, retorno/meta e resultado do ROI Manager | Parcial: resultado operacional local; DEC-02 pendente |
+| RF009 | Faturamento e vendas identificadas apenas quando ID e valor cobrem todos os registros; links ativos por data do link; sem unidades vendidas, lucro global ou conversão visitante | Parcial |
+| Regra de negócio sem ID — produto mais rentável pelo maior lucro líquido total | Não é declarada atendida: ranking atual usa comissão aprovada menos despesas vinculadas no ROI; requer DEC-02 | Pendente |
+| RNF008 | Alvo de filtros até 2 segundos | Não aferido; requer cenário e benchmark (`DEC-05`) |
+| RNF009 | Vermelho/amarelo/verde no termômetro | Implementado para a semântica local descrita na Issue 07; ainda não homologado visualmente em todos navegadores |
+| RNF010 | Vendas, cliques e retorno bruto em tempo real via WebSocket | Não faz parte da Issue 07; Issue 12 |
+
+O texto da planilha permanece imutável. O dashboard não converte registros CPA em vendas, nem assume que contagem de comissões equivale a unidades de produto vendidas.

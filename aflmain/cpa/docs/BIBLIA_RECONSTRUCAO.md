@@ -166,3 +166,10 @@ A implementação transversal, as limitações do inventário e os testes encont
 ## 13. Métricas centralizadas — Issue 06
 
 CPC/CPA e conversões por clique usam `core.metrics.safe_ratio`/`percentage` com Decimal e ROUND_HALF_UP. `conversion_rate` permanece como chave Python legada e `conversion_rate_percent` como campo API legado; a semântica é conversões/cliques, não conversões/visitantes. O campo recomendado é `click_to_conversion_rate`/`click_to_conversion_rate_percent`. CTR só fica disponível com impressões preenchidas em todos os registros do recorte. A Home usa `core.analytics.build_metrics_snapshot`, que chama este módulo em totais sem detalhamento. No dashboard do CPA, gasto, cliques e conversões são exibidos como ausentes (`—`) quando não há `PerformanceRecord` no período; se houver registro com valor zero, o zero observado é preservado. Checkout e visitantes não existem como eventos nesta base. Consulte `../docs/BIBLIA_RECONSTRUCAO.md` seção 24.
+
+
+## 14. Visão Panorâmica — filtro externo da Home (Issue 07)
+
+`core.panorama.build_panorama_context` chama `core.analytics.build_metrics_snapshot` com data inicial/final, plataforma por nome e `cpa_default_last_30_days=False`. A mudança impede que **Histórico** da Home seja silenciosamente reduzido aos últimos 30 dias. `cpa.analytics.build_dashboard_data` só aplica condições de data quando o respectivo limite existe e, em chamadas ilimitadas com detalhe, lista apenas dias com registros, sem criar sequência artificial.
+
+O dashboard CPA independente preserva seu default de últimos 30 dias. O modelo `PerformanceRecord` não possui nicho; com nicho selecionado na Home, a camada central omite totais CPA e marca `insufficient_data`. Não inferir nicho por nome de campanha. Teste adicionado em `core.test_dashboard.PanoramaDashboardTests.test_all_history_disables_cpa_last_30_days_default`; a execução Django aguarda ambiente com dependências.

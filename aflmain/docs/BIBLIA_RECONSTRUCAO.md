@@ -612,3 +612,36 @@ A Issue 06 não adicionou migration. A validação sintática dos arquivos Pytho
 **Decisão ainda aberta:** `DEC-02` precisa aprovar a composição formal de lucro líquido, comissão versus valor bruto de venda, reembolso/estorno, custos abrangidos, atribuição, moeda-base e data/fuso de referência. O código mantém o cálculo histórico do ROI Manager apenas dentro do próprio domínio e não o promove a uma verdade financeira global.
 
 **Commit previsto:** `feat(analytics): centralizar métricas e fórmulas financeiras`. O pacote recebido não contém `.git`; não foi criado commit Git real.
+
+
+## 25. Visão Panorâmica, filtros globais e termômetro financeiro — Issue 07
+
+### 25.1 Arquitetura
+
+A rota `/home/` continua em `core.views.home`, mas agora constrói os dados da seção panorâmica por `core.panorama.build_panorama_context(user, request.GET, perfil)`. O módulo usa `core.analytics.build_metrics_snapshot` como fachada; não cria tabela agregada nem substitui as fontes CPA, ROI, LTV e catálogo. O arquivo `core/panorama.py` concentra validação dos filtros, opções por usuário, contagens de catálogo, série de vendas/cliques, ranking operacional por produto e termômetro mensal.
+
+### 25.2 Filtros e datas
+
+- Sem parâmetros, a Home usa mês corrente até hoje. `all_time=1` (botão **Histórico**) deixa datas ilimitadas. Data inicial/final isolada também é aceita; datas futuras, inválidas ou intervalo invertido são rejeitados.
+- `platform` e `niche` só aceitam rótulos presentes nos dados do próprio usuário. Rótulo desconhecido não é ignorado para abrir todos os dados: é preservado como filtro sem correspondência, com mensagem de validação.
+- CPA filtra `PerformanceRecord.date` e `campaign.platform.name`; não tem coluna de nicho. Ao selecionar nicho, os indicadores CPA são `insufficient_data` e os cliques da série são omitidos.
+- ROI filtra comissões/despesas por data e marketplace; nicho usa `financeiro.Product.category`. Registro financeiro sem produto torna a cobertura do nicho insuficiente.
+- LTV seleciona a coorte por `Acquisition.acquired_at`, restringe comissões a essas aquisições e ao intervalo da `Commission.sale_date`; nicho usa a categoria do produto LTV. Aquisições/comissões não classificáveis tornam a cobertura do nicho insuficiente.
+- Catálogo: total de produtos usa `Produto.criado_em`; links contam `Afiliado.data_criacao` no intervalo, com `status='OK'` e URL não vazia; ofertas usam `Oferta.criada_em`. A plataforma/nicho é aplicada pelo produto relacionado. Status de link é o estado atual, não histórico do status na época.
+- Os rótulos de categoria/nicho e plataforma dos módulos não são chaves canônicas. Filtrar pelo mesmo texto limita cada domínio localmente; não cria correspondência entre entidades.
+
+### 25.3 Componentes e semântica
+
+- O gráfico compara vendas identificadas (ROI) e cliques agregados (CPA) em séries distintas. Não existe atribuição entre os pontos. Vendas identificadas são registros de comissão com ID estável homogêneo e `sale_value`, não unidade/quantidade vendida. Até 92 dias a granularidade é diária; fora disso e no histórico ilimitado é mensal.
+- O ranking de produto usa somente `financeiro.Product` com comissão aprovada e despesa associada diretamente pela FK. Cada candidato precisa ter ambos os tipos de lançamento. O valor é `comissões aprovadas − despesas vinculadas`; trata-se do resultado operacional do ROI por produto, não do lucro líquido global nem do custo de mercadoria. `DEC-02` impede chamar esse ranking de maior lucro líquido. Foto/preço só são buscados no catálogo `core.Produto` quando a URL é idêntica; a taxa de conversão por visitante não existe sem eventos/visitantes.
+- Faturamento/ticket/vendas do ROI exigem ID e `sale_value` completos em todas as comissões aprovadas do escopo. A Home não afirma quantidade de unidades nem lucro líquido consolidado. Conversão por visitante aparece indisponível.
+- Termômetro só é comparável quando o filtro de datas está dentro de um único mês e há comissão aprovada + despesa no ROI. Retorno é comissão aprovada, custo são despesas ROI e resultado é retorno menos custo. A meta vem de `PerfilUsuario.meta_retorno_mensal`. As cores seguem o estado local do ROI: vermelho retorno abaixo do custo; verde retorno alcança meta; amarelo caso restante com capital recuperado/resultado positivo.
+- Os cards Meta Ads, Produto Chefe e Termômetro de Oportunidade permanecem widgets operacionais independentes e são rotulados para não sugerir que obedecem aos filtros financeiros globais.
+
+### 25.4 Lacunas e próximos passos
+
+RF004 (notificações persistentes) segue na Issue 08. RF007 menciona telas independentes Métricas e Produtos: a Home possui os filtros nesta Issue, mas ainda não há estado compartilhado para `ads_manager:insights`, ROI Products e LTV Products. RNF008 (até 2 segundos) depende de cenário de benchmark e `DEC-05`; não foi medido. RNF010 (WebSocket em tempo real) não foi implementado.
+
+A Issue 07 não adiciona migration. Testes em `core/test_dashboard.py` foram adicionados, mas a execução Django, renderização de template, `manage.py check` e benchmark não foram possíveis nesta preparação porque Django não está instalado. Consulte `docs/TESTES.md` seção 14 e o estado da Issue 07 no roadmap.
+
+**Commit previsto:** `feat(dashboard): consolidar visão panorâmica e filtros globais`. O ZIP recebido não contém `.git`; não foi criado commit Git real.

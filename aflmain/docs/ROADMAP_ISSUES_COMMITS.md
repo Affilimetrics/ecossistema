@@ -368,44 +368,47 @@ Consulte `docs/MODELO_CANONICO_DADOS.md` para inventário dos modelos, regras de
 ## Issue 07 --- Dashboard panorâmica, filtros globais e termômetro financeiro
 
 **Prioridade:** P1\
-**Commit:**
-`feat(dashboard): consolidar visão panorâmica e filtros globais`\
+**Commit:** `feat(dashboard): consolidar visão panorâmica e filtros globais`\
 **Dependências:** Issues 03, 04 e 06.\
-**Requisitos:** RF004, RF005, RF006, RF007, RF008, RF009; RNF008,
-RNF009.
+**Requisitos:** RF004, RF005, RF006, RF007, RF008, RF009; RNF008, RNF009.
 
-### Escopo
+**Situação em 27/11/2026:** `[-]` implementação da Visão Panorâmica adicionada; cobertura parcial dos requisitos e validação Django/performance pendentes. Não marcar como concluída/homologada.
 
--   [ ] Exibir gráfico comparativo de vendas e cliques.
--   [ ] Permitir filtro por período/data, plataforma e nicho.
--   [ ] Aplicar filtros de forma coerente em todos os componentes
-    pertinentes da página.
--   [ ] Exibir produto mais rentável pelo maior lucro líquido total no
-    período selecionado.
--   [ ] Exibir nome, imagem, preço, marketplace e taxa de conversão do
-    produto mais rentável.
--   [ ] Exibir faturamento bruto, quantidade de produtos vendidos, lucro
-    líquido, links ativos e taxa de conversão.
--   [ ] Implementar termômetro com marcas de custo e meta e exibição do
-    lucro.
--   [ ] Aplicar as cores do termômetro conforme RNF009: vermelho,
-    amarelo e verde para as faixas descritas.
--   [ ] Garantir que Magalu e Mercado Livre componham os indicadores
-    comuns quando houver dados válidos.
--   [ ] Não misturar métricas de anúncio, comissão e venda sem regra de
-    atribuição definida.
+### Escopo e rastreabilidade
 
-### Critérios de aceite
+-   [x] Filtros de período, plataforma e nicho na Home (`/home/`), com opções restritas aos dados do usuário autenticado; datas inválidas, futuras ou invertidas são rejeitadas e filtros de rótulos desconhecidos falham fechados.
+-   [x] O período padrão da Home é mês atual até hoje. O botão **Histórico** remove os limites de data. Datas são aplicadas conforme o domínio: `PerformanceRecord.date` (CPA), `Commission.commission_date`/`Expense.date` (ROI), data de aquisição e de venda no LTV, `Produto.criado_em` (catálogo), `Afiliado.data_criacao` (links) e `Oferta.criada_em` (ofertas).
+-   [-] Filtros são aplicados nos componentes compatíveis da Home. CPA não tem nicho; ao selecionar nicho, métricas/clicks CPA ficam `insufficient_data`, nunca são mostrados sem filtro. O catálogo usa categoria `core.Produto`; ROI usa `financeiro.Product.category`; LTV usa `ltv.Product.category`. Correspondência de rótulo não cria vínculo entre objetos ou taxonomias.
+-   [-] Gráfico comparativo criado com vendas identificadas no ROI e cliques agregados no CPA. As séries são fontes independentes, não atribuídas entre si; venda identificada é contagem de registros com ID e `sale_value` completos, não unidade vendida. Períodos de até 92 dias são diários; períodos maiores ou ilimitados são mensais. Ausência e zero observado são distintos.
+-   [-] Ranking mostra o produto ROI com maior `comissão aprovada − despesas` somente quando cada produto comparado tem comissão e despesa diretamente vinculadas. É **resultado operacional local**, não lucro líquido global, e não satisfaz ainda a regra da planilha de maior lucro líquido até aprovação da DEC-02. Imagem/preço são enriquecidos somente por URL idêntica no catálogo; taxa de conversão por visitante fica indisponível porque não há eventos de visitantes.
+-   [-] Dados gerais: faturamento bruto informado e vendas identificadas só aparecem com ID homogêneo (`order_id` ou `transaction_id`) e `sale_value` em todas as linhas aprovadas; unidades vendidas não existem como quantidade transversal; lucro líquido consolidado permanece indisponível; taxa de conversão por visitante permanece indisponível. Links ativos contam registros com status atual `OK` e URL, criados no intervalo selecionado; não existe histórico de status do link.
+-   [-] Termômetro usa a meta mensal do perfil e dados ROI no mesmo mês-calendário. Retorno = comissões aprovadas, custo = despesas ROI e resultado = retorno − custo. Vermelho quando retorno está abaixo do custo; verde quando alcança a meta de retorno configurada; amarelo nos demais resultados recuperados/positivos. A cor e o termômetro são locais ao ROI Manager, não lucro líquido consolidado.
+-   [x] Resumo de Tráfego Pago/Meta, Termômetro de Oportunidade e Produto Chefe diário são explicitamente identificados como cartões operacionais separados; não são atribuídos ao filtro financeiro porque não há dimensão ou regra de atribuição correspondente.
+-   [?] RF004 (notificações de prejuízo, meta e falha externa) continua destinado à Issue 08. A Home atual não declara esses cartões operacionais como substitutos da central persistente de notificações.
+-   [?] RF007 cita também as telas independentes Métricas e Produtos. Nesta Issue os filtros globais foram implementados na Home; não há ainda estado compartilhado/persistido que propague o filtro para todas as telas internas `ads_manager:insights`, ROI Products e LTV Products. Requer integração própria nas telas das Issues 09/11 ou decisão de produto sobre qual tela é “Métricas”.
+-   [?] RNF008 define atualização dos filtros em até 2 segundos. Não existe cenário/massa/hardware de referência aprovado; consultas são agregadas no banco, mas não houve benchmark. `DEC-05` continua pendente.
+-   [?] RNF010 de tempo real/WebSocket não é entregue por esta Issue; permanece na Issue 12 e depende de fontes de evento, autenticação de canal e infraestrutura.
 
--   [ ] Filtros alteram todos os componentes aplicáveis.
--   [ ] O produto mais rentável respeita a regra de maior lucro líquido
-    total.
--   [ ] O gráfico diferencia ausência de dados de valor zero.
--   [ ] O tempo de resposta de filtros atende ao alvo de 2 segundos em
-    cenário de carga definido.
--   [ ] Dashboard não realiza consultas redundantes para cada card.
+### Critérios de aceite — estado desta entrega
 
-------------------------------------------------------------------------
+-   [x] Filtros de Home respeitam ownership, datas e dimensões existentes; dimensão ausente é apresentada como indisponível.
+-   [x] Gráfico não converte série sem dados em zero nem combina cliques com vendas.
+-   [-] Produto com maior resultado é exibido com escopo operacional explícito; regra de maior lucro líquido não pode ser homologada antes da DEC-02.
+-   [-] Termômetro apresenta custo, retorno/meta e resultado, mas somente para um intervalo dentro de um único mês e com cobertura mínima no ROI.
+-   [?] Propagação do estado de filtros a telas independentes ainda não implementada integralmente.
+-   [?] Alvo RNF008 de 2 segundos não medido; critério precisa de cenário reprodutível.
+-   [x] Nenhuma migration necessária nesta implementação.
+
+### Testes adicionados
+
+- `core.test_dashboard`: filtros/ownership, histórico ilimitado CPA, série vendas/cliques separada, cobertura de nicho, ranking de produto por FK, enriquecimento por URL exata, termômetro, intervalo mensal, datas inválidas e datas próprias de Produto/Link.
+- `run_tests.cmd dashboard`: combina `core.test_dashboard`, `core.test_metrics` e regressões CPA/ROI/LTV.
+
+### Verificações desta execução
+
+- **Executado nesta preparação:** análise sintática via `compile()`/AST em 192 arquivos Python; verificação estrutural de blocos Django em 53 templates; `python -m unittest discover -s desktop_app/tests -v` (3 testes aprovados); quatro asserções isoladas das fórmulas puras `core.metrics` aprovadas.
+- **Não executado:** testes Django, renderização real de templates, `manage.py check`, `makemigrations --check --dry-run`, teste de banco e benchmark RNF008. O ambiente não possui Django instalado (`ModuleNotFoundError: No module named 'django'`).
+- **Commit Git não criado:** o ZIP recebido não contém `.git`. Mensagem a aplicar no repositório original depois da validação local: `feat(dashboard): consolidar visão panorâmica e filtros globais`.
 
 ## Issue 08 --- Motor de alertas e central de notificações
 

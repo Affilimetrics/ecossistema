@@ -310,3 +310,27 @@ run_tests.cmd all
 **Resultado desta preparação:** os arquivos Python alterados passaram por compilação sintática. A suíte `metricas` e as suítes Django relacionadas **NÃO EXECUTADAS neste ambiente**, pois Django não está instalado. `manage.py check`, `makemigrations --check --dry-run`, testes de banco e benchmark de filtros também **NÃO EXECUTADOS**. Não considerar os testes adicionados como aprovados até executá-los localmente.
 
 **Fora do que os testes provam:** checkout/visitantes/reembolso, conciliação entre CPA/ROI/LTV, moeda estrangeira, fuso horário por usuário, API real, performance em carga e definição final de lucro líquido continuam pendentes de dados, decisões ou ambiente próprios.
+
+
+## 14. Matriz de testes — Issue 07: Visão Panorâmica
+
+| Cenário | Teste adicionado | Status nesta preparação |
+|---|---|---|
+| Termômetro vermelho/amarelo/verde a partir de retorno, custo e meta | `PanoramaPureLogicTests.test_financial_thermometer_red_yellow_and_green_thresholds` | Adicionado; Django não executado |
+| Intervalo que cruza mês não é comparado com meta mensal | `PanoramaPureLogicTests.test_monthly_thermometer_refuses_cross_month_period` | Adicionado; Django não executado |
+| Home renderiza filtros, gráfico, termômetro e indicadores | `PanoramaDashboardTests.test_home_renders_global_filters_and_panorama_sections` | Adicionado; render real não executado |
+| Opções de filtro são exclusivas do usuário autenticado | `PanoramaDashboardTests.test_filter_options_are_scoped_to_authenticated_user` | Adicionado; Django não executado |
+| Histórico ilimitado inclui CPA antigo e não usa default de 30 dias | `PanoramaDashboardTests.test_all_history_disables_cpa_last_30_days_default` | Adicionado; Django não executado |
+| Vendas ROI e cliques CPA permanecem séries distintas | `PanoramaDashboardTests.test_chart_keeps_sales_and_clicks_separate` | Adicionado; Django não executado |
+| Registro financeiro sem produto impede subtotal por nicho apresentado como completo | `PanoramaDashboardTests.test_niche_filter_does_not_show_unclassified_financial_records_as_complete` | Adicionado; Django não executado |
+| Ranking exige FK de produto e enriquecimento usa URL idêntica | `PanoramaDashboardTests.test_best_product_requires_explicit_product_links_and_exact_catalog_url` | Adicionado; Django não executado |
+| Data de produto e data de link são aplicadas em seus próprios registros | `PanoramaDashboardTests.test_catalog_products_and_active_links_use_their_own_period_dates` | Adicionado; Django não executado |
+| Data inválida e rótulo de outra conta falham fechados | `PanoramaDashboardTests.test_filter_validation_rejects_foreign_platform_and_invalid_date` | Adicionado; Django não executado |
+
+**Comandos:** `run_tests.cmd dashboard` (também `python manage.py test core.test_dashboard`). Para regressões de domínio, executar também `run_tests.cmd metricas`, `run_tests.cmd cpa`, `run_tests.cmd roi` e `run_tests.cmd ltv`; por fim `run_tests.cmd all`.
+
+**Verificações executadas nesta preparação:** 192 arquivos Python passaram em `compile()`/AST; 53 templates passaram pela verificação estrutural de blocos; `python -m unittest discover -s desktop_app/tests -v` — 3 testes aprovados; quatro asserções isoladas das fórmulas puras `core.metrics` passaram.
+
+**Não executados nesta preparação:** Django não está instalado (`ModuleNotFoundError: No module named 'django'`). Logo, testes Django desta Issue, renderização real de templates, `manage.py check`, `makemigrations --check --dry-run`, integração com banco e benchmark RNF008 não foram executados. As verificações estáticas e os testes desktop isolados não substituem essas validações. Não houve migration adicionada nesta Issue.
+
+**Limite dos testes:** nenhuma evidência de performance menor que 2 segundos; nenhum teste WebSocket/tempo real; a tela independente Métricas/Produtos ainda não consome um estado global compartilhado; lucro líquido global e taxa de conversão por visitante continuam indisponíveis por falta de regra/eventos.

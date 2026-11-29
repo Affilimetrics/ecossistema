@@ -466,3 +466,22 @@ A planilha fonte permanece imutável. O documento `docs/ELICITACAO_REQUISITOS_FO
 Os testes de fórmula e integração de snapshot foram adicionados, inclusive denominador zero, fontes vazias, cobertura de impressões, IDs homogêneos, filtros de nicho e ausência de entradas financeiras. Testes de regressão de tela também cobrem ausência versus zero observado em CPA/ROI/LTV e LTV sem comissão atribuída. Os arquivos Python alterados passaram pela compilação sintática. A suíte Django, `manage.py check`, `makemigrations --check --dry-run` e benchmarks **NÃO EXECUTADOS neste ambiente porque Django não está instalado**. Não são testes de API; não há endpoint externo necessário para validar o helper matemático, mas os dados reais e as regras financeiras ainda precisam da validação do projeto.
 
 `DEC-02` permanece aberta. A Issue 06 está implementada parcialmente e não deve ser marcada como concluída/homologada até validar a suíte e obter a decisão financeira. Consulte `docs/TESTES.md` seção 13 e `docs/BIBLIA_RECONSTRUCAO.md` seção 24.
+
+
+## 11. Atualização pós-Issue 07 — Visão Panorâmica e filtros
+
+| Impedimento | Tratamento nesta entrega | Estado / condição de encerramento |
+|---|---|---|
+| CPA não tem nicho | Ao selecionar nicho, métricas e cliques CPA são `insufficient_data`; não exibe valor irrestrito | Resolvido no escopo da Home; requer dimensão comprovada para oferecer CPA por nicho |
+| Taxonomia de nicho separada entre catálogo, ROI e LTV | O mesmo texto de rótulo filtra cada domínio localmente; nenhum vínculo é criado | Parcial; taxonomia canônica exigiria mapeamento formal e chaves |
+| Comissão/despesa sem produto no filtro de nicho | O serviço detecta registros não classificáveis e bloqueia o subtotal como `insufficient_data` | Tratado para ROI/LTV; ainda precisa de teste Django executado |
+| Data do produto versus data do link | Produtos usam `Produto.criado_em`; links usam `Afiliado.data_criacao`; ofertas usam `Oferta.criada_em` | Corrigido no contexto Home; status do link é o estado atual, sem histórico de estados |
+| Comparação vendas/cliques | Gráfico mantém séries ROI/CPA separadas e identifica ausência/insuficiência | Parcial: sem atribuição, nem unidades vendidas |
+| Produto mais rentável | Ranking só é mostrado com FK direta para comissão e despesa por produto | Parcial; é resultado operacional ROI, não lucro líquido global; depende de `DEC-02` |
+| Taxa de conversão por visitante | Card informa indisponibilidade | Não implementável sem eventos/visitantes identificados e regra de identidade |
+| Filtro global entre todas as telas RF007 | Home tem filtro GET compartilhado entre seus componentes compatíveis | Parcial; estado não persiste/propaga a `ads_manager:insights`, ROI Products e LTV Products |
+| RF004 notificações | Não foi criado alerta temporário para simular a Central de Notificações | Issue 08 permanece necessária |
+| RNF008 2 segundos | Consultas agrupadas no banco; sem benchmark | Não testado, exige cenário de carga e `DEC-05` |
+| RNF010 em tempo real | Sem WebSocket nesta Issue | Não implementado; Issue 12 requer eventos, infraestrutura e autorização |
+
+**Validação:** `core.test_dashboard` foi adicionado, mas não executado porque Django não está instalado no ambiente. Sintaxe estática não prova o comportamento de views/templates/ORM. Não houve migration.

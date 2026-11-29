@@ -79,3 +79,8 @@ Documentação técnica: `cpa/docs/BIBLIA_RECONSTRUCAO.md`.
 ## Métricas centrais — Issue 06
 
 O CPA continua dono dos agregados de mídia; Home usa a fachada `core.analytics.build_metrics_snapshot` e `cpa.analytics.build_dashboard_data` continua responsável pelo dashboard/API do módulo. CTR só é calculado quando as impressões estão presentes em todos os registros do recorte. Denominador zero retorna `None` (status `undefined` na fachada). No dashboard, gasto, cliques e conversões só são mostrados como números quando há registros no período; zero em um registro real continua sendo zero. Não converter cliques em visitantes ou comissão.
+
+
+## Visão Panorâmica e filtros da Home — Issue 07
+
+A Home principal passa `start_date/end_date` e `platform_label` ao agregador CPA. Seu período padrão é mês atual até hoje; o botão Histórico chama o agregador sem limites de data. Isso não altera o default de 30 dias do dashboard CPA quando aberto separadamente. CPA não possui dimensão de nicho: se o usuário seleciona nicho na Home, gasto, cliques, conversões e série de cliques ficam indisponíveis (`insufficient_data`) em vez de mostrar totais sem filtro. A tela independente Métricas do TPB/Meta permanece com seu próprio período de consulta; não recebe ainda o estado global da Home. Veja `docs/BIBLIA_RECONSTRUCAO.md` e `../docs/ROADMAP_ISSUES_COMMITS.md` Issue 07.

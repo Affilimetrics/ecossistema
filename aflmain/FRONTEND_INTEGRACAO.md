@@ -40,3 +40,12 @@ Para detalhes de rotas, dados, migrations e configuração da Meta, consulte `do
 A sidebar global apresenta **Avançado** como seção recolhível com quatro destinos: Tráfego Pago (`ads_manager`), LTV Manager (`ltv`), CPA Manager (`cpa`) e ROI Manager (`roi`). A seção abre automaticamente quando a rota atual pertence a um desses namespaces. As interfaces CPA e ROI preservam seu sistema visual interno e incluem retorno ao Workspace.
 
 A Home contém cards-resumo de TPB, LTV, CPA e ROI. Desde a Issue 06, `core.views.home` chama `core.analytics.build_metrics_snapshot`; a fachada chama os agregadores de CPA (últimos 30 dias por padrão), ROI e LTV (histórico padrão) e devolve status/limitações para cada métrica. Os domínios não são copiados para tabelas-resumo nem somados entre si. Os helpers decimais estão em `core.metrics`. A tela Avançado, Produtos, relatórios e alertas devem reutilizar o mesmo serviço nas issues próprias.
+
+
+## Visão Panorâmica e filtros globais — Issue 07 (27/11/2026)
+
+A Home principal usa `core.panorama.build_panorama_context` e a fachada `core.analytics.build_metrics_snapshot`. O formulário global filtra por período, plataforma e nicho nos cards compatíveis, com ownership por usuário. Período padrão é mês atual até hoje; **Histórico** remove os limites de data. CPA não tem dimensão de nicho e fica indisponível quando esse filtro é usado. O mesmo rótulo de categoria em Core/ROI/LTV não cria ligação entre registros.
+
+O gráfico compara comissões ROI identificadas e cliques agregados CPA em séries distintas sem atribuição. O ranking mostra resultado operacional por produto quando comissão e despesa têm a mesma FK de produto; não representa lucro líquido global. A conversão por visitante permanece indisponível. O termômetro usa dados do ROI Manager em intervalo contido em um mesmo mês. Meta Ads, Produto Chefe e Termômetro de Oportunidade permanecem widgets operacionais separados. Consulte `docs/BIBLIA_RECONSTRUCAO.md` seção 25 e `docs/ROADMAP_ISSUES_COMMITS.md` Issue 07.
+
+RF007 também menciona as telas independentes Métricas e Produtos; não há ainda propagação persistente dos filtros da Home para todas essas telas. RNF008 (2 segundos) não foi benchmarkado. Os testes Django e renderização real não foram executados nesta preparação por ausência de Django no ambiente.

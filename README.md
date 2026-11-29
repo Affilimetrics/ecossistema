@@ -24,6 +24,8 @@ A área **Avançado** da sidebar contém ferramentas acessíveis separadamente, 
 - **CPA Manager:** `/cpa/` — campanhas, gastos, cliques, conversões e indicadores de CPA/CPC.
 - **ROI Manager:** `/roi/` — investimentos, comissões, despesas e retorno sobre investimento.
 
+A auditoria documental do Commit 7 está em [`aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT07.md`](aflmain/docs/AUDITORIA_DOCUMENTAL_COMMIT07.md).
+
 A Home apresenta resumos dos quatro módulos avançados por meio dos mesmos serviços de métricas utilizados nas respectivas dashboards. A Central de Integrações (`/integracoes/`) é a área de credenciais, tutoriais, importações e sincronização de marketplaces; ela não substitui os domínios financeiros nem converte pedidos seller em comissões. Os domínios financeiros e de tráfego continuam separados: não há atribuição automática entre conversões, aquisições, despesas e comissões.
 
 Após atualizar, faça backup do banco e do `.env`, instale as dependências com `python -m pip install -r requirements.txt` e execute, na pasta `aflmain/`, `python manage.py migrate`, `python manage.py check` e `python manage.py makemigrations --check --dry-run`. Para executar **todos os módulos de teste catalogados**, inclusive Magalu e Desktop, use `run_tests.cmd all`; para uma suíte isolada, passe o rótulo ao mesmo script. Consulte o comando completo e as opções em [`aflmain/docs/TESTES.md`](aflmain/docs/TESTES.md); `python manage.py test` sem rótulos cobre apenas a descoberta padrão dos apps instalados. O cadastro, perfil e testes isolados estão descritos no mesmo documento.
@@ -49,3 +51,8 @@ A Issue 04 adiciona identidade e proveniência transversal sem unificar os model
 A Issue 06 adiciona `core.metrics` (fórmulas Decimal e arredondamento) e `core.analytics.build_metrics_snapshot` (fachada de métricas por domínio). A Home passa a consumir a fachada. CPC, CPA, CTR, conversões por clique, investimento, ROI Manager local, LTV atribuído, links ativos e métricas de venda com identidade suficiente são expostos com fórmula/status. Checkout, conversão por visitante e taxa de reembolso permanecem `insufficient_data` por ausência de eventos ou definição formal. ROI não é lucro líquido consolidado; `DEC-02` continua pendente.
 
 Os testes da Issue 06 foram adicionados em `core/test_metrics.py` e à suíte `run_tests.cmd metricas`, porém não foram executados nesta preparação, porque o ambiente não tem Django instalado. Execute `run_tests.cmd metricas`, as suítes CPA/ROI/LTV e `run_tests.cmd all` antes de promover. Commit previsto: `feat(analytics): centralizar métricas e fórmulas financeiras`. O ZIP não contém `.git`; nenhum commit Git real foi criado.
+
+
+## Commit 7 — Visão Panorâmica (27/11/2026)
+
+A Home do Scallora ganhou filtros por período, plataforma e nicho; comparativo separado de vendas identificadas (ROI) e cliques agregados (CPA); ranking de resultado operacional por produto; e termômetro mensal ROI. As limitações permanecem explícitas: CPA não possui nicho, conversão por visitante/unidades vendidas não estão disponíveis, lucro líquido global depende da DEC-02 e RF007 ainda não propaga filtros a todas as telas independentes de Métricas/Produtos. Validação desta preparação: 192 fontes Python passaram em análise sintática, 53 templates na checagem estrutural, 3 testes desktop e 4 asserções de fórmulas puras passaram; testes Django e benchmark continuam pendentes por ausência de Django no ambiente. Consulte `aflmain/docs/ROADMAP_ISSUES_COMMITS.md` Issue 07, a seção 25 da Bíblia e a seção 14 dos testes.

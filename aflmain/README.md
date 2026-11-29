@@ -1327,7 +1327,7 @@ Acesse **Avançado → CPA Manager**. O app está em `cpa/`, registrado por `cpa
 
 ## 27.2 Dados e métricas
 
-O app mantém tabelas próprias de `Platform`, `Channel`, `Campaign`, `PerformanceRecord`, `ImportBatch` e `IntegrationToken`, todos relacionados ao usuário central. Métricas: gasto, cliques, conversões, impressões, CPC, CPA, conversões por clique e CTR. CPC/CPA são calculados pela razão entre somas. A Home chama `core.analytics.build_metrics_snapshot`, que usa `cpa.analytics.build_dashboard_data` em totais dos últimos 30 dias; os gráficos e detalhes completos permanecem no dashboard CPA. Conversões por clique não equivalem a conversões por visitante.
+O app mantém tabelas próprias de `Platform`, `Channel`, `Campaign`, `PerformanceRecord`, `ImportBatch` e `IntegrationToken`, todos relacionados ao usuário central. Métricas: gasto, cliques, conversões, impressões, CPC, CPA, conversões por clique e CTR. CPC/CPA são calculados pela razão entre somas. A Home agora chama `core.panorama.build_panorama_context`, que passa o período global à fachada `core.analytics.build_metrics_snapshot` e desabilita o fallback CPA de 30 dias; sem filtro, a Home usa mês atual até hoje e o botão Histórico remove os limites. O dashboard CPA aberto separadamente mantém seu default de 30 dias; gráficos e detalhes completos continuam no dashboard CPA. Conversões por clique não equivalem a conversões por visitante.
 
 A função de agregação agrupa por data e campanha no banco, não percorre cada linha de desempenho para cada agrupamento. A importação aceita CSV/XLSX até 10 MB e 2.000 linhas, com prévia e confirmação em transação.
 
@@ -1415,3 +1415,11 @@ O modelo `cpa.Channel.user` declara `related_name="cpa_channels"` para não coli
 - Testes incluídos em `core.test_metrics`/`run_tests.cmd metricas`; **NÃO EXECUTADOS** nesta preparação porque Django não está instalado. Leia `docs/TESTES.md` seção 13 e `docs/BIBLIA_RECONSTRUCAO.md` seção 24.
 
 **Commit previsto:** `feat(analytics): centralizar métricas e fórmulas financeiras`. O ZIP não contém `.git`; não foi criado commit real.
+
+
+## Commit 7 — Visão Panorâmica (27/11/2026)
+
+O projeto `aflmain/` inclui o contexto panorâmico `core.panorama`, filtros de período/plataforma/nicho, comparativo CPA/ROI, ranking de resultado operacional por produto e termômetro mensal. O ranking não substitui lucro líquido global (DEC-02); CPA não tem nicho e conversão por visitante/unidades vendidas não existem como dados transversais. RF007 permanece parcial entre telas independentes. Validação estática nesta preparação: 192 arquivos Python e 53 templates verificados; 3 testes desktop e 4 asserções de fórmulas puras aprovados; testes Django permanecem pendentes por ausência do pacote Django no ambiente. Consulte `docs/ROADMAP_ISSUES_COMMITS.md` Issue 07, a seção 25 de `docs/BIBLIA_RECONSTRUCAO.md` e a seção 14 de `docs/TESTES.md`.
+
+
+Auditoria documental e implementação do Commit 7: `docs/AUDITORIA_DOCUMENTAL_COMMIT07.md`.

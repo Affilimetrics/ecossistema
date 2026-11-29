@@ -1,7 +1,5 @@
 import json
 
-import pandas as pd
-
 from django.conf import settings
 from django.http import JsonResponse, Http404
 from django.shortcuts import render, get_object_or_404, redirect
@@ -48,7 +46,6 @@ from ads_manager.models import ConnectedAccount, AdAccount, Campaign
 from ads_manager.services.campaign_sync import synchronize_campaigns
 from ads_manager.services.meta import MetaAPIError
 from ads_manager.services.encryption import TokenEncryptionError
-from .analytics import build_metrics_snapshot
 from cpa.models import Campaign as CPACampaign
 
 
@@ -86,68 +83,32 @@ def home(request):
     if not perfil.onboarding_completed:
         return redirect("onboarding")
 
-    produtos_qs = list(
-        Produto.objects.filter(
-            owner=request.user,
-            afiliado__link_afiliado__isnull=False,
-        ).exclude(afiliado__link_afiliado="").values(
-            "categoria", "marketplace"
-        )
-    )
-
-    df = pd.DataFrame(produtos_qs, columns=["categoria", "marketplace"])
-
-    categorias_predefinidas = list(CATEGORIAS_PRINCIPAIS.values())
-    categorias_lower = {str(c).strip().casefold(): c for c in categorias_predefinidas}
-
-    if df.empty:
-        categorias_chart = [["Categoria", "Links"], ["Outros", 0]]
-        marketplaces_chart = [["Marketplace", "Links"], ["Nenhum", 0]]
-    else:
-        def classificar_categoria(valor):
-            texto = str(valor or "").strip()
-            if texto.casefold().startswith("keyword:"):
-                return "Outros"
-            return categorias_lower.get(texto.casefold(), "Outros")
-
-        df["categoria_grafico"] = df["categoria"].map(classificar_categoria)
-        categoria_counts = (
-            df.groupby("categoria_grafico", dropna=False)
-            .size()
-            .sort_values(ascending=False)
-        )
-        # Mantém todas as categorias predefinidas no gráfico, mesmo sem links.
-        categoria_rows = [[categoria, int(categoria_counts.get(categoria, 0))]
-                          for categoria in categorias_predefinidas]
-        outros = int(categoria_counts.get("Outros", 0))
-        if outros or not categoria_rows:
-            categoria_rows.append(["Outros", outros])
-        categorias_chart = [["Categoria", "Links"], *categoria_rows]
-
-        marketplace_counts = df["marketplace"].fillna("OUTROS").replace("", "OUTROS").str.upper().value_counts()
-        marketplaces_chart = [["Marketplace", "Links"], *[[str(k), int(v)] for k, v in marketplace_counts.items()]]
-
-    produtos = Produto.objects.filter(owner=request.user).count()
-    links = Produto.objects.filter(owner=request.user, afiliado__link_afiliado__isnull=False).exclude(afiliado__link_afiliado="").count()
-    ofertas = Oferta.objects.filter(owner=request.user).count()
-    enviadas = Oferta.objects.filter(owner=request.user, status="ENVIADA").count()
-    ultima_execucao = Execucao.objects.filter(owner=request.user).first()
-    categoria_termometro = (request.GET.get("categoria_termometro") or "").strip()
     categorias_nativas = list(CATEGORIAS_PRINCIPAIS.values())
+    categoria_termometro = (request.GET.get("categoria_termometro") or "").strip()
     if categoria_termometro not in categorias_nativas:
         categoria_termometro = ""
     oportunidade = calcular_oportunidade(perfil.timezone, categoria=categoria_termometro or None)
+    ultima_execucao = Execucao.objects.filter(owner=request.user).first()
     coleta_configurada = bool(
         ultima_execucao and (ultima_execucao.categorias or ultima_execucao.keywords)
     )
     produto_chefe = obter_produto_chefe_usuario(request.user)
-    # A Home consome a fachada central; cada domínio mantém seu escopo e
-    # fonte de verdade (CPA 30 dias, ROI/LTV histórico completo).
-    metrics_snapshot = build_metrics_snapshot(request.user)
-    ltv_metrics = metrics_snapshot["domains"]["ltv"]
-    cpa_metrics = metrics_snapshot["domains"]["cpa"]
-    roi_metrics = metrics_snapshot["domains"]["roi"]
-    cpa_active_campaigns_count = CPACampaign.objects.filter(user=request.user, is_active=True).count()
+
+    # A Home usa um único contexto de filtros; os serviços de domínio aplicam
+    # somente dimensões que possuem. Limitações são exibidas na interface.
+    from .panorama import build_panorama_context
+    panorama = build_panorama_context(request.user, request.GET, perfil)
+    for erro_filtro in panorama["dashboard_filters"]["errors"]:
+        messages.warning(request, erro_filtro)
+
+    cpa_campaigns_applicable = not bool(panorama["dashboard_filters"]["niche"])
+    if not cpa_campaigns_applicable:
+        cpa_active_campaigns_count = None
+    else:
+        cpa_campaigns = CPACampaign.objects.filter(user=request.user, is_active=True)
+        if panorama["dashboard_filters"]["platform"]:
+            cpa_campaigns = cpa_campaigns.filter(platform__name__iexact=panorama["dashboard_filters"]["platform"])
+        cpa_active_campaigns_count = cpa_campaigns.count()
 
     # A visão geral e a aba Avançado > Tráfego Pago usam o mesmo snapshot
     # persistido de campanhas e a mesma conta selecionada na sessão.
@@ -169,14 +130,9 @@ def home(request):
         Q(effective_status__iexact="ACTIVE") | Q(effective_status="", status__iexact="ACTIVE")
     )
 
-    return render(request, "core/home.html", {
-        "produtos": produtos,
-        "links": links,
-        "ofertas": ofertas,
-        "enviadas": enviadas,
+    context = {
+        **panorama,
         "ultima_execucao": ultima_execucao,
-        "categorias_chart": json.dumps(categorias_chart, ensure_ascii=False),
-        "marketplaces_chart": json.dumps(marketplaces_chart, ensure_ascii=False),
         "oportunidade": oportunidade,
         "categoria_termometro": categoria_termometro,
         "categorias_nativas": categorias_nativas,
@@ -190,12 +146,10 @@ def home(request):
         "ads_active_campaign_count": ads_active_campaigns.count(),
         "ads_active_campaigns": ads_active_campaigns[:5],
         "ads_campaign_sync_error": ads_sync_error,
-        "ltv_metrics": ltv_metrics,
-        "cpa_metrics": cpa_metrics,
         "cpa_active_campaigns_count": cpa_active_campaigns_count,
-        "roi_metrics": roi_metrics,
-        "metrics_snapshot": metrics_snapshot,
-    })
+        "cpa_campaigns_applicable": cpa_campaigns_applicable,
+    }
+    return render(request, "core/home.html", context)
 
 
 def login(request):

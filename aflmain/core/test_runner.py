@@ -16,6 +16,7 @@ ALL_TEST_LABELS = [
     "core.test_onboarding",
     "core.test_data_provenance",
     "core.test_metrics",
+    "core.test_dashboard",
     "core.tests",
     "core.test_advanced_tools",
     "core.test_desktop_api",
@@ -54,6 +55,11 @@ TEST_SUITES = {
         "title": "Perfil e preferências",
         "description": "Dados pessoais, e-mail, metas, fuso, preferências, senha e foto de perfil.",
         "labels": ["core.test_profile.ProfileTests"],
+    },
+    "dashboard": {
+        "title": "Visão Panorâmica e filtros globais",
+        "description": "Filtros por período/plataforma/nicho, cobertura de dados, comparativo CPA/ROI, produto rentável e termômetro mensal.",
+        "labels": ["core.test_dashboard", "core.test_metrics", "cpa.tests.test_analytics", "ltv.tests.test_metrics", "financeiro.tests.test_frontend"],
     },
     "metricas": {
         "title": "Fórmulas e métricas centralizadas",

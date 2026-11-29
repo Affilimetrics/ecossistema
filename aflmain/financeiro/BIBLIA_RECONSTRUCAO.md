@@ -104,3 +104,12 @@ A implementação compartilhada e a matriz de testes estão em `../docs/MODELO_C
 ## 14. Serviço central de métricas — Issue 06
 
 `financeiro.services.indicadores.dashboard_metrics` continua sendo o agregador do domínio ROI, retorna a contagem de comissões aprovadas/pendentes e despesas, aceita filtro de nicho via `Product.category` e expõe `profit_status`/`roi_status` (`no_data`, `insufficient_data`, `available`, `undefined`). A tela não mostra resultado operacional ou ROI como zero quando falta fonte; exige ao menos uma comissão aprovada e uma despesa registrada para marcar cobertura completa. `core.analytics.build_metrics_snapshot` chama esse serviço e não soma CPA/LTV. O resultado local é aprovado − despesas, e ROI é resultado/investimento × 100. Não declarar isso como lucro líquido global até DEC-02. Para métricas de venda, `sale_value` só é usado se todas as comissões aprovadas no filtro têm ID homogêneo (`order_id` ou `transaction_id`) e valor preenchido. O investimento usa apenas `Expense`, nunca gasto de mídia agregado no CPA.
+
+
+## 15. Consumo do ROI na Visão Panorâmica — Issue 07
+
+A Home aplica período, marketplace por nome e nicho de `Product.category`. Antes de filtrar o nicho, `financeiro.services.indicadores.dashboard_metrics` verifica se há comissões aprovadas ou despesas sem produto no período/plataforma; se houver, retorna `niche_scope_incomplete` e os indicadores dependentes são suprimidos pela fachada. Isso evita subtotal parcial apresentado como completo.
+
+O ranking de produto na Home agrega `Commission.amount` aprovada menos `Expense.amount` diretamente ligada ao mesmo `Product`; cada candidato precisa ter os dois tipos de lançamento. Não usa correspondência por nome. Foto/preço de `core.Produto` só são enriquecidos quando `url_produto` é idêntica a `Product.url`. Conversão por visitante não existe. O ranking é resultado operacional local e não satisfaz a regra de lucro líquido global até DEC-02.
+
+O termômetro exige datas dentro de um mesmo mês e cobertura de pelo menos uma comissão aprovada e uma despesa no ROI. Retorno, custo e resultado são locais ao ROI Manager; `meta_retorno_mensal` marca a meta. Não há migration nesta Issue. Testes em `core.test_dashboard` foram adicionados, mas não executados sem Django.

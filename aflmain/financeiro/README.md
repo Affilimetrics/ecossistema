@@ -81,3 +81,8 @@ Documentação técnica: `financeiro/BIBLIA_RECONSTRUCAO.md`.
 ## Métricas centrais — Issue 06
 
 A fachada `core.analytics.build_metrics_snapshot` chama este serviço e devolve `investment`, `net_profit_roi`, `roi`, `gross_revenue`, `average_ticket` e `sales_count` com status. Investimento vem apenas de `financeiro.Expense`; gasto CPA nunca é somado automaticamente. Resultado/ROI só são tratados como completos quando há ao menos comissão aprovada e despesa no recorte; o dashboard ROI também aplica os estados `profit_status`/`roi_status` e não mostra `R$ 0,00` por ausência de registros. Faturamento/ticket/vendas exigem IDs de pedido ou transação homogêneos e `sale_value` em todas as comissões aprovadas do escopo. A métrica é limitada ao ROI Manager; não representa faturamento universal. Taxa de reembolso e lucro líquido global não estão definidos; consulte `docs/ELICITACAO_REQUISITOS_FONTE_E_DIVERGENCIAS.md` e DEC-02.
+
+
+## Visão Panorâmica — filtro de nicho, produto e termômetro (Issue 07)
+
+A Home aplica período/plataforma/nicho ao serviço ROI. Para nicho, comissões e despesas sem FK de produto não podem ser classificadas e causam estado `insufficient_data`; o total parcial não é exibido como total. O ranking por produto requer comissões aprovadas e despesas diretamente ligadas ao mesmo `financeiro.Product`; o valor mostrado é comissão menos despesa e permanece **resultado operacional local**, não lucro líquido global. O termômetro só calcula dentro de um mesmo mês civil e usa a meta de retorno mensal do perfil. A DEC-02 continua pendente; não chamar os valores de lucro líquido. Consulte `../docs/BIBLIA_RECONSTRUCAO.md` seção 25.

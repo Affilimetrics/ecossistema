@@ -121,3 +121,10 @@ A Central não sincroniza comissões para CPA/ROI/LTV, não cria evento individu
 **Semântica que permanece local ou indisponível:** ROI da fachada é o cálculo atual do ROI Manager, não lucro líquido consolidado; investimento usa apenas `financeiro.Expense`; o gasto CPA não é somado automaticamente. Checkout e conversão por visitante não podem ser calculados sem eventos; reembolso não tem fórmula aprovada; venda/ticket exige ID homogêneo e `sale_value` completo. `DEC-02`, moeda multi-currency e timezone individual continuam pendentes.
 
 Os testes foram adicionados, mas a suíte Django não foi executada nesta preparação porque o ambiente não tem Django instalado. Não há homologação de performance de 2 segundos; exige massa e ambiente de carga. A Issue 06 ainda está em andamento, apesar da implementação no código.
+
+
+## 13. Filtros da Visão Panorâmica — Issue 07 (27/11/2026)
+
+A Home apresenta o snapshot dos domínios segundo o período, plataforma e nicho selecionados. CPA mantém o default de 30 dias em seu dashboard próprio, mas a Home desabilita esse fallback e passa o seu recorte (inclusive histórico sem limites) explicitamente. Meta Ads continua sendo um resumo operacional de Insights da conta selecionada e não é convertido em CPA, comissão ou ROI. As páginas independentes de Insights/Produtos ainda não consomem um estado global persistido.
+
+O ROI Manager fornece o resultado operacional local para o termômetro e ranking por produto; despesas/comissões sem produto tornam o recorte por nicho insuficiente. O LTV seleciona aquisições pela data de aquisição e considera comissões atribuídas no intervalo. O filtro de nicho atua pela categoria do próprio produto do módulo; não há taxonomia compartilhada. Não divulgar esse resultado como lucro líquido global antes da DEC-02.

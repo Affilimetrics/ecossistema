@@ -41,19 +41,24 @@ def aggregate_metrics(records):
     }
 
 
-def build_dashboard_data(user, start_date=None, end_date=None, *, include_details=True, platform_id=None, channel_id=None):
+def build_dashboard_data(user, start_date=None, end_date=None, *, include_details=True, platform_id=None, platform_name=None, channel_id=None, default_last_30_days=True):
     """Agrega métricas no banco; limita o volume transferido ao Python.
 
     CPC/CPA usam razão entre somas, nunca média dos custos individuais.
     """
     today = timezone.localdate()
-    start_date = start_date or (today - timedelta(days=29))
-    end_date = end_date or today
-    qs = PerformanceRecord.objects.filter(
-        user=user, date__gte=start_date, date__lte=end_date
-    )
+    if default_last_30_days:
+        start_date = start_date or (today - timedelta(days=29))
+        end_date = end_date or today
+    qs = PerformanceRecord.objects.filter(user=user)
+    if start_date:
+        qs = qs.filter(date__gte=start_date)
+    if end_date:
+        qs = qs.filter(date__lte=end_date)
     if platform_id:
         qs = qs.filter(campaign__platform_id=platform_id)
+    if platform_name:
+        qs = qs.filter(campaign__platform__name__iexact=platform_name)
     if channel_id:
         qs = qs.filter(campaign__channel_id=channel_id)
 
@@ -79,22 +84,38 @@ def build_dashboard_data(user, start_date=None, end_date=None, *, include_detail
         ).order_by("date")
     }
     daily_rows = []
-    current_day = start_date
-    while current_day <= end_date:
-        key = current_day.isoformat()
-        vals = daily_data.get(key) or {"spend": ZERO, "clicks": 0, "conversions": 0}
-        spend = vals["spend"] or ZERO
-        clicks = vals["clicks"] or 0
-        conversions = vals["conversions"] or 0
-        daily_rows.append({
-            "date": key,
-            "spend": float(spend),
-            "clicks": clicks,
-            "conversions": conversions,
-            "cpc": float(safe_ratio(spend, clicks)) if clicks else None,
-            "cpa": float(safe_ratio(spend, conversions)) if conversions else None,
-        })
-        current_day += timedelta(days=1)
+    if start_date and end_date:
+        current_day = start_date
+        while current_day <= end_date:
+            key = current_day.isoformat()
+            vals = daily_data.get(key) or {"spend": ZERO, "clicks": 0, "conversions": 0}
+            spend = vals["spend"] or ZERO
+            clicks = vals["clicks"] or 0
+            conversions = vals["conversions"] or 0
+            daily_rows.append({
+                "date": key,
+                "spend": float(spend),
+                "clicks": clicks,
+                "conversions": conversions,
+                "cpc": float(safe_ratio(spend, clicks)) if clicks else None,
+                "cpa": float(safe_ratio(spend, conversions)) if conversions else None,
+            })
+            current_day += timedelta(days=1)
+    else:
+        # Em histórico ilimitado, não gera uma sequência artificial de datas;
+        # devolve somente os dias que possuem registros agregados.
+        for key, vals in sorted(daily_data.items()):
+            spend = vals["spend"] or ZERO
+            clicks = vals["clicks"] or 0
+            conversions = vals["conversions"] or 0
+            daily_rows.append({
+                "date": key,
+                "spend": float(spend),
+                "clicks": clicks,
+                "conversions": conversions,
+                "cpc": float(safe_ratio(spend, clicks)) if clicks else None,
+                "cpa": float(safe_ratio(spend, conversions)) if conversions else None,
+            })
 
     campaign_rows = qs.values(
         "campaign__id",

@@ -244,3 +244,23 @@ A camada de métricas não cria um novo modelo de vendas/eventos. Ela lê os mod
 ### 12.3 Validação
 
 Não foram criadas migrations na Issue 06. Testes de fórmula/cobertura foram escritos em `core/test_metrics.py`; sua execução Django, o `manage.py check`, `makemigrations --check --dry-run` e benchmark de carga estão pendentes na máquina com as dependências. Ver `docs/TESTES.md` seção 13. `DEC-02` permanece aberta para aprovar o lucro líquido global e a semântica de venda, comissão, reembolso, câmbio e período.
+
+
+## 13. Visão Panorâmica — consultas e escopo da Issue 07
+
+A Home monta um contexto de leitura, sem tabela/snapshot persistido, por `core.panorama.build_panorama_context`. Ownership é aplicado antes dos filtros dimensionais.
+
+| Componente | Fonte e recorte | Limitação explícita |
+|---|---|---|
+| Opções de filtro | União dos rótulos de `core.Produto.marketplace/categoria`, `cpa.Platform.name`, `financeiro.Marketplace.name/Product.category`, `ltv.Marketplace.name/Product.category` e `PerfilUsuario.nicho`, sempre por usuário | Mesmo texto não cria FK nem taxonomia comum |
+| Produtos do catálogo | `core.Produto.criado_em`, `marketplace`, `categoria` | O intervalo é data de cadastro do produto |
+| Links ativos | `core.Afiliado.data_criacao`, status atual `OK`, URL não vazia; marketplace/nicho pelo `produto` | Não há histórico de status na data selecionada |
+| Ofertas | `core.Oferta.criada_em`, status e dimensões do produto | Não representa comissão/venda |
+| Vendas no gráfico | `financeiro.Commission` aprovada, `commission_date`, marketplace e produto; contagem de registros identificados | Não soma unidades; não é uma tabela universal de vendas |
+| Cliques no gráfico | `cpa.PerformanceRecord.date` e campanha/plataforma | Agregados CPA, não atribuídos às comissões; não têm nicho |
+| Ranking de produto | `financeiro.Commission` aprovada − `financeiro.Expense`, ambas com FK direta para `financeiro.Product` | Resultado operacional do ROI, não lucro líquido; requer despesas e comissões por produto |
+| Termômetro | Agregados ROI no mesmo mês civil e `PerfilUsuario.meta_retorno_mensal` | Não é consolidado; depende de cobertura e mês único |
+
+Para filtro de nicho, linhas sem produto e portanto não classificáveis tornam o indicador `insufficient_data`; o serviço não omite esses registros para apresentar subtotal como total. O LTV seleciona aquisições por `acquired_at` e considera comissões vinculadas dentro do intervalo de `sale_date`. CPA continua sem dimensão de nicho.
+
+A fachada não combina `PerformanceRecord`, `financeiro.Commission` e `ltv.Commission` como uma venda comum. RF007 ainda não está propagado em estado compartilhado às telas independentes de Métricas/Produtos; RF004 pertence à Issue 08. RNF008 (2s) não foi aferido; RNF010 (WebSocket) não foi implementado. Não houve migration nesta Issue.
