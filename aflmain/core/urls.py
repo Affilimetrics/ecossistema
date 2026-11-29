@@ -2,10 +2,15 @@ from django.urls import path
 
 from . import views
 from . import desktop_api
+from . import security_views
 
+
+from .health import health_check
 
 urlpatterns = [
-    # API autenticada para o aplicativo desktop Skallora.
+    path("healthz/", health_check, name="health_check"),
+    path("perfil/tema/", views.set_theme_preference, name="set_theme_preference"),
+    # API autenticada para o aplicativo desktop Scallora.
     path("api/desktop/login/", desktop_api.desktop_login, name="desktop_api_login"),
     path("api/desktop/me/", desktop_api.desktop_me, name="desktop_api_me"),
     path("api/desktop/dashboard/", desktop_api.desktop_dashboard, name="desktop_api_dashboard"),
@@ -37,9 +42,23 @@ urlpatterns = [
         views.login,
         name="login"
     ),
+    path("login/segundo-fator/", security_views.login_two_factor, name="login_two_factor"),
+    path("login/recuperar/", security_views.request_login_recovery, name="security_recovery_request"),
+    path("login/recuperar/<uidb64>/<token>/", security_views.confirm_login_recovery, name="security_recovery_confirm"),
 
     path("cadastro/", views.cadastro, name="cadastro"),
+    path("onboarding/", views.onboarding, name="onboarding"),
+    path("perfil/", views.perfil, name="perfil"),
+    path("perfil/seguranca/", security_views.security_settings, name="security_settings"),
+    path("perfil/seguranca/totp/iniciar/", security_views.start_totp_setup, name="security_totp_start"),
+    path("perfil/seguranca/totp/confirmar/", security_views.confirm_totp_setup, name="security_totp_confirm"),
+    path("perfil/seguranca/totp/desativar/", security_views.disable_totp, name="security_totp_disable"),
+    path("perfil/seguranca/dispositivos/<int:device_id>/revogar/", security_views.revoke_trusted_device, name="security_device_revoke"),
+    path("perfil/excluir/", views.excluir_conta, name="excluir_conta"),
+    path("desenvolvimento/testes/", views.painel_testes, name="painel_testes"),
+    path("desenvolvimento/testes/executar/", views.executar_testes_pela_interface, name="executar_testes"),
     path("home/", views.home, name="home"),
+    path("avancado/", views.advanced_metrics, name="advanced_metrics"),
     path("coleta/", views.coleta_geral, name="coleta_geral"),
     path("coleta/categoria-personalizada/", views.criar_categoria_personalizada_view, name="criar_categoria_personalizada"),
     path("logout/", views.logout_view, name="logout"),

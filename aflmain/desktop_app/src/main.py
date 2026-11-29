@@ -19,7 +19,7 @@ def _run_ml_child() -> int:
     if not script.exists():
         print(f"ERRO: script Mercado Livre não encontrado: {script}", flush=True)
         return 2
-    spec = importlib.util.spec_from_file_location("skallora_ml_original", script)
+    spec = importlib.util.spec_from_file_location("scallora_ml_original", script)
     if spec is None or spec.loader is None:
         print("ERRO: não foi possível carregar o coletor Mercado Livre.", flush=True)
         return 2
@@ -59,13 +59,13 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QDialog, QVBoxLayout, QHBoxLayout,
     QFormLayout, QLabel, QLineEdit, QPushButton, QMessageBox, QStackedWidget,
     QFrame, QGridLayout, QTableWidget, QTableWidgetItem, QHeaderView,
-    QComboBox, QSpinBox, QPlainTextEdit, QCheckBox, QGroupBox, QScrollArea,
+    QComboBox, QSpinBox, QPlainTextEdit, QCheckBox, QGroupBox, QScrollArea, QInputDialog,
 )
 
 from api_client import APIClient, APIError
 from ml_output import parse_results
 
-APP_NAME = "Skallora Desktop"
+APP_NAME = "Scallora Desktop"
 
 DARK_STYLE = """
 QWidget { background: #101312; color: #ecf4ef; font-family: Inter, Segoe UI, sans-serif; font-size: 10pt; }
@@ -96,10 +96,10 @@ class LoginDialog(QDialog):
         self.settings = settings
         self.client = None
         self.login_data = None
-        self.setWindowTitle("Entrar no Skallora")
+        self.setWindowTitle("Entrar no Scallora")
         self.setMinimumWidth(430)
         layout = QVBoxLayout(self)
-        title = QLabel("Skallora Desktop")
+        title = QLabel("Scallora Desktop")
         title.setObjectName("pageTitle")
         subtitle = QLabel("Entre com a mesma conta utilizada no site.")
         subtitle.setObjectName("muted")
@@ -131,9 +131,24 @@ class LoginDialog(QDialog):
         layout.addLayout(buttons)
 
     def _login(self):
+        username = self.username_input.text().strip()
+        password = self.password_input.text()
         try:
             client = APIClient(self.url_input.text().strip())
-            data = client.login(self.username_input.text().strip(), self.password_input.text())
+            try:
+                data = client.login(username, password)
+            except APIError as challenge:
+                if challenge.code != "two_factor_required":
+                    raise
+                code, accepted = QInputDialog.getText(
+                    self,
+                    "Verificação em duas etapas",
+                    "Digite o código de seis dígitos do aplicativo autenticador:",
+                    QLineEdit.Password,
+                )
+                if not accepted:
+                    return
+                data = client.login(username, password, totp_code=code.strip())
         except APIError as exc:
             QMessageBox.warning(self, "Não foi possível entrar", str(exc))
             return
@@ -143,7 +158,7 @@ class LoginDialog(QDialog):
         self.login_data = data
         try:
             import keyring
-            keyring.set_password("SkalloraDesktop", self.username_input.text().strip(), client.token)
+            keyring.set_password("ScalloraDesktop", self.username_input.text().strip(), client.token)
         except Exception:
             QMessageBox.information(
                 self,
@@ -529,7 +544,7 @@ class MainWindow(QMainWindow):
         sidebar = QFrame()
         sidebar.setFixedWidth(210)
         side = QVBoxLayout(sidebar)
-        brand = QLabel("SKALLORA")
+        brand = QLabel("SCALLORA")
         brand.setStyleSheet("font-size: 19pt; font-weight: 800; color: #2ecc71; padding: 10px;")
         side.addWidget(brand)
         self.stack = QStackedWidget()
@@ -607,7 +622,7 @@ class MainWindow(QMainWindow):
         process.readyReadStandardOutput.connect(self._read_ml_output)
         process.finished.connect(self._ml_finished)
         process.errorOccurred.connect(lambda error: self._log_ml(f"Erro do processo: {error}"))
-        workdir = Path(os.getenv("LOCALAPPDATA", Path.home())) / "Skallora" / "mercado_livre"
+        workdir = Path(os.getenv("LOCALAPPDATA", Path.home())) / "Scallora" / "mercado_livre"
         workdir.mkdir(parents=True, exist_ok=True)
         process.setWorkingDirectory(str(workdir))
         if getattr(sys, "frozen", False):
@@ -658,7 +673,7 @@ class MainWindow(QMainWindow):
         results = []
         results = parse_results(self.ml_output)
         errors = []
-        for name, price_text, url in results:
+        for name, price_value, url in results:
             try:
                 self.api.post("/api/desktop/products/ingest/", {
                     "execution_id": self.ml_execution_id,
@@ -666,10 +681,10 @@ class MainWindow(QMainWindow):
                     "categoria": f"Busca: {self.ml_term}"[:120],
                     "nome": name,
                     "url_produto": url,
-                    # O script original extrai somente a fração do preço; não
-                    # persistimos esse valor parcial como se fosse preço completo.
+                    "preco_atual": str(price_value) if price_value is not None else None,
                 })
-                self._log_ml(f"Importado: {name} · preço exibido pelo coletor: {price_text}")
+                price_label = f"R$ {price_value:.2f}" if price_value is not None else "preço não identificado"
+                self._log_ml(f"Importado: {name} · {price_label}")
             except APIError as exc:
                 errors.append(f"{name}: {exc}")
         if exit_code == 0:
@@ -701,7 +716,7 @@ class MainWindow(QMainWindow):
             import keyring
             username = self.user_data.get("username", "")
             if username:
-                keyring.delete_password("SkalloraDesktop", username)
+                keyring.delete_password("ScalloraDesktop", username)
         except Exception:
             pass
 
@@ -725,7 +740,7 @@ def main():
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
     app.setStyleSheet(DARK_STYLE)
-    settings = QSettings("Skallora", "Desktop")
+    settings = QSettings("Scallora", "Desktop")
     client = None
     user_data = None
     username = settings.value("username", "")
@@ -733,7 +748,7 @@ def main():
     if username:
         try:
             import keyring
-            saved_token = keyring.get_password("SkalloraDesktop", username)
+            saved_token = keyring.get_password("ScalloraDesktop", username)
             if saved_token:
                 candidate = APIClient(base_url, saved_token)
                 user_data = candidate.get("/api/desktop/me/").get("usuario")

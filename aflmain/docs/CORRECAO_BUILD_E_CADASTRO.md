@@ -1,6 +1,6 @@
 # Correção do build Windows e das migrations do cadastro
 
-Esta revisão corrige dois problemas encontrados após a primeira entrega do Skallora Desktop.
+Esta revisão corrige dois problemas encontrados após a primeira entrega do Scallora Desktop.
 
 ## 1. Build: Python 3.12 não encontrado
 
@@ -63,8 +63,8 @@ Pare e não use `--fake` automaticamente. Isso pode indicar que o banco foi cria
 1. Abra `aflmain/desktop_app` no Windows.
 2. Execute `build_windows.bat`.
 3. O script seleciona Python 3.12 se estiver disponível ou tenta o runtime padrão instalado.
-4. Se a instalação dos requisitos concluir e o PyInstaller finalizar, o executável estará em `desktop_app/dist/Skallora/Skallora.exe`.
-5. Distribua a pasta `dist/Skallora` inteira.
+4. Se a instalação dos requisitos concluir e o PyInstaller finalizar, o executável estará em `desktop_app/dist/Scallora.exe`.
+5. Distribua a pasta `dist/Scallora` inteira.
 
 Se o Python 3.14 for detectado mas algum requisito não puder ser instalado, instale Python 3.12 e execute novamente. A mensagem original do usuário ocorreu na etapa de criação do ambiente virtual, antes da instalação dos pacotes.
 

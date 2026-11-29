@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo =============================================
-echo   BUILD - SKALLORA DESKTOP (WINDOWS)
+echo   BUILD - SCALLORA DESKTOP (WINDOWS)
 echo =============================================
 echo.
 
@@ -44,13 +44,13 @@ if errorlevel 1 goto :error
 python -m pip install -r requirements.txt
 if errorlevel 1 goto :error
 
-python -m PyInstaller --clean --noconfirm Skallora.spec
+python -m PyInstaller --clean --noconfirm Scallora.spec
 if errorlevel 1 goto :error
 
 echo.
 echo Build concluido.
-echo Executavel: %CD%\dist\Skallora\Skallora.exe
-echo Distribua a pasta inteira dist\Skallora, nao apenas o .exe.
+echo Executavel: %CD%\dist\Scallora\Scallora.exe
+echo Distribua a pasta inteira dist\Scallora, nao apenas o .exe.
 echo O computador de destino precisa ter Google Chrome instalado.
 pause
 exit /b 0

@@ -64,12 +64,15 @@ def buscar_mercado_livre_persistente():
                 
                 preco_elem = item.locator(".andes-money-amount__fraction").first
                 preco = preco_elem.inner_text() if preco_elem.count() > 0 else "Preço indisponível"
+                centavos_elem = item.locator(".andes-money-amount__cents").first
+                centavos = centavos_elem.inner_text() if centavos_elem.count() > 0 else ""
+                preco_exibido = f"R$ {preco},{centavos.zfill(2)}" if centavos and preco != "Preço indisponível" else (f"R$ {preco}" if preco != "Preço indisponível" else preco)
                 
                 link_elem = item.locator("a.ui-search-link, a.poly-component__title").first
                 link = link_elem.get_attribute("href") if link_elem.count() > 0 else "#"
                 
                 print(f"{exibidos + 1}. {titulo}")
-                print(f"   Preço: R$ {preco}")
+                print(f"   Preço: {preco_exibido}")
                 print(f"   Link: {link}")
                 print("-" * 50)
                 

@@ -2,7 +2,7 @@ import json
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from .models import Produto, Execucao
+from .models import Produto, Execucao, DataProvenance, DataRelationship
 
 
 class DesktopApiTests(TestCase):
@@ -60,6 +60,37 @@ class DesktopApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 404)
         self.assertEqual(Produto.objects.count(), 0)
+
+    def test_desktop_product_ingest_records_provenance_and_affiliate_relation(self):
+        execution = Execucao.objects.create(owner=self.user, estado="EXECUTANDO")
+        self._auth(self._token())
+        response = self.client.post(
+            "/api/desktop/products/ingest/",
+            data=json.dumps({
+                "execution_id": execution.pk,
+                "marketplace": "MERCADO_LIVRE",
+                "nome": "Produto desktop",
+                "url_produto": "https://www.mercadolivre.com.br/p/MLB444",
+                "link_afiliado": "https://meli.la/affiliate-444",
+                "categoria": "Busca desktop",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        product = Produto.objects.get(owner=self.user, url_produto="https://www.mercadolivre.com.br/p/MLB444")
+        self.assertTrue(DataProvenance.objects.filter(
+            user=self.user, source_system="desktop_catalog_ingest",
+            content_type__model="produto", object_id=product.pk,
+        ).exists())
+        self.assertTrue(DataProvenance.objects.filter(
+            user=self.user, source_system="affiliate_link_capture",
+            content_type__model="afiliado", object_id=product.afiliado.pk,
+        ).exists())
+        self.assertTrue(DataRelationship.objects.filter(
+            user=self.user, relationship_type="product_link",
+            source_object_id=product.pk, target_object_id=product.afiliado.pk,
+        ).exists())
 
     def test_unauthenticated_data_request_is_rejected(self):
         response = self.client.get("/api/desktop/dashboard/")

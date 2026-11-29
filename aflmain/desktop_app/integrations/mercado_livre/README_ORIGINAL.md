@@ -1,9 +1,12 @@
+> **Documento de referência histórica do coletor original.** Não descreve toda a Central de Integrações atual e não representa uma homologação do acesso ao Mercado Livre.
+> O texto sobre “evasão anti-bot” abaixo foi substituído por um aviso operacional: não contornar CAPTCHA, controles de acesso ou bloqueios da plataforma.
+
 # Mercado Livre Scraper com Playwright
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
 
-Script em Python desenvolvido com **Playwright** para realizar buscas automatizadas de produtos no **Mercado Livre**, extraindo título, preço e link de forma rápida e eficiente. O projeto conta com suporte a **sessão persistente** para evitar logins repetitivos e contornar restrições anti-bot.
+Script em Python desenvolvido com **Playwright** para realizar buscas automatizadas de produtos no **Mercado Livre**, extraindo título, preço e link de forma rápida e eficiente. O projeto conta com suporte a **sessão persistente** para evitar logins repetitivos e interagir com páginas acessíveis conforme os termos e controles da plataforma.
 
 ---
 
@@ -11,7 +14,7 @@ Script em Python desenvolvido com **Playwright** para realizar buscas automatiza
 
 * **Busca Automatizada:** Pesquisa qualquer produto direto no site do Mercado Livre.
 * **Sessão Persistente:** Salva cookies, cache e dados de login em uma pasta local (`ml_session_cache`), garantindo que você não precise refazer o login ou resolver CAPTCHAs a cada execução.
-* **Evasão Anti-Bot:** Configurado para ocultar rastros de automação (`navigator.webdriver`) e utilizar o Google Chrome real, reduzindo bloqueios de segurança.
+* **Compatibilidade do navegador:** usa Playwright/Chrome. Não garante acesso, não elimina CAPTCHA e não deve tentar contornar controles anti-bot ou bloqueios da plataforma.
 * **Extração Precisa:** Coleta o título do produto, o valor atualizado e o link direto para a página de compra.
 
 ---
@@ -55,4 +58,4 @@ python mercado_livre_busca.py
 ---
 
 ## Aviso Legal
-Este projeto é para fins educacionais e de automação pessoal. Certifique-se de cumprir os Termos de Serviço e as diretrizes de uso do Mercado Livre ao utilizar ferramentas de raspagem de dados.
+Este projeto é para fins educacionais e de automação pessoal. Use somente de forma compatível com os Termos de Serviço e controles do Mercado Livre. Não contorne CAPTCHA, controles anti-bot, limites de acesso ou bloqueios; interrompa a coleta quando a plataforma impedir a automação. Este coletor não é API oficial nem fluxo de afiliados.
