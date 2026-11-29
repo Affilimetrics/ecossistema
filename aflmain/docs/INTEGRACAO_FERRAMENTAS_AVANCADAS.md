@@ -1,4 +1,4 @@
-# Integração das ferramentas avançadas — Afillimetrics / Skallora
+# Integração das ferramentas avançadas — Scallora
 
 ## 1. Arquitetura única
 

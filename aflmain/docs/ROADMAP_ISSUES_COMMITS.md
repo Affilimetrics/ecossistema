@@ -1,6 +1,6 @@
-# AffiliMetrics --- Roadmap de Issues e Commits
+# Scallora --- Roadmap de Issues e Commits
 
-> **Base:** planilha `Analise_de_Requisitos_AffiliMetrics (2).xlsx`
+> **Base:** planilha original de requisitos (documento-fonte externo ao ZIP; nome do arquivo de origem omitido nesta edição)
 > (abas: Visão Geral & Métricas, Requisitos Funcionais, Requisitos Não
 > Funcionais, Stakeholders e Regra de negocio).
 >
@@ -190,45 +190,67 @@ Os casos foram adicionados, mas não devem ser marcados como aprovados antes da 
 ## Issue 04 --- Modelo canônico de dados e rastreabilidade de origem
 
 **Prioridade:** P0\
-**Commit:**
-`refactor(data): estabelecer modelo canônico e proveniência`\
+**Commit:** `refactor(data): estabelecer modelo canônico e proveniência`\
 **Dependências:** Issue 01; auditoria dos modelos atuais.\
-**Requisitos:** RF005, RF006, RF007, RF009, RF012, RF013 e requisito
-provisório RFXXX.
+**Requisitos:** RF005, RF006, RF007, RF009, RF012, RF013 e requisito provisório RFXXX.\
+**Status:** `[-] Em andamento` — implementação preparada; validação Django/migration pendente.
 
-### Escopo
+### Escopo e implementação registrada em 27/11/2026
 
--   [ ] Mapear os modelos existentes de produtos, links, cliques,
-    visitantes, vendas, conversões, comissões, despesas e investimentos.
--   [ ] Definir origem/plataforma para cada registro.
--   [ ] Definir identificadores externos e chaves de deduplicação por
-    origem.
--   [ ] Definir relacionamentos entre produto, link, clique, conversão,
-    venda e comissão quando a fonte fornecer identificadores
-    suficientes.
--   [ ] Garantir escopo por usuário em consultas e operações.
--   [ ] Definir estados de qualidade do dado: importado, confirmado,
-    pendente, inválido ou duplicado, conforme aplicável.
--   [ ] Criar serviços de consulta compartilhados sem apagar a
-    responsabilidade dos módulos de origem.
--   [ ] Documentar a política de retenção e correção de registros
-    importados.
+-   [x] Auditar produtos, links afiliados, contas/campanhas Meta, desempenho CPA, aquisições/comissões LTV e despesas/comissões ROI; mapear explicitamente as entidades que não existem como evento individual.
+-   [x] Definir origem, plataforma e tipo de entidade nos fluxos instrumentados.
+-   [x] Definir uso de ID externo quando fornecido e chaves SHA-256 apenas de identificadores estáveis conhecidos (URL estável, hash do arquivo + linha, ou identificador local documentado).
+-   [x] Definir vínculos usando FK real e/ou evidência externa exata; recusar associações por nome, data, valor ou semelhança do payload.
+-   [x] Garantir escopo de proveniência e relações por usuário nos serviços compartilhados.
+-   [x] Criar estados de qualidade: `imported`, `confirmed`, `pending`, `invalid` e `duplicate`.
+-   [x] Criar serviços de criação/consulta/duplicidade/vínculos sem substituir os modelos dos módulos de origem.
+-   [x] Documentar ciclo de vida, correção e retenção em `docs/MODELO_CANONICO_DADOS.md`.
 
-### Critérios de aceite
+### Modelos e arquivos adicionados/alterados
 
--   [ ] Uma mesma operação externa não é contabilizada duas vezes por
-    reimportação.
--   [ ] Dados sem vínculo comprovável não são associados por suposição.
--   [ ] Dashboard e módulos usam a mesma definição de cada entidade.
--   [ ] Migrações preservam os dados existentes.
--   [ ] Testes demonstram isolamento entre usuários e plataformas.
+- `core.DataProvenance`: metadados de origem com `external_id`, `deduplication_key`, lote, referência, hash do payload, status e referência genérica ao objeto de negócio.
+- `core.DataRelationship`: vínculo genérico dirigido, com método e evidência obrigatórios.
+- `core/data_provenance.py`: serviços compartilhados e exceções para conflito de identidade/escopo.
+- `core/data_provenance_signals.py` + `core/apps.py`: limpeza de metadados genéricos ao excluir o registro relacionado.
+- `core/admin.py`: visualização somente leitura das proveniências e relações.
+- Documentação complementar atualizada: Bíblias do ROI (`financeiro/`), LTV (`ltv/`) e CPA (`cpa/docs/`), README do desktop, README do projeto, Bíblia central e matriz de testes.
+- `core/migrations/0013_data_provenance_and_relationships.py`: migration aditiva, sem backfill e sem alteração dos dados de negócio existentes.
+- Adaptadores: catálogo Magalu, ingestão desktop, sincronização Meta, importação CPA, LTV e ROI automático/manual.
 
-### Observação
+### Limites confirmados na auditoria
 
-Não somar automaticamente comissão do ROI, venda importada do
-marketplace e aquisição do LTV como se fossem eventos independentes.
-Primeiro estabelecer identidade e proveniência para evitar dupla
-contagem.
+- `cpa.PerformanceRecord` contém agregados diários; não representa cliques/conversões individuais.
+- Não há modelos individuais universais de visitante, clique, conversão ou venda na versão auditada.
+- `core.Produto.vendas_count` é contador agregado; `financeiro.Commission.sale_value` é atributo de uma comissão, não uma venda separada.
+- `financeiro.Commission` e `ltv.Commission` permanecem entidades distintas. Não somar automaticamente ROI, dados de venda do marketplace, aquisição LTV ou comissão LTV.
+- Importações históricas existentes não recebem proveniência retroativa quando não há evidência confiável.
+
+### Critérios de aceite — validação pendente
+
+-   [ ] Uma mesma identidade externa não gera duas proveniências para o mesmo registro em reimportação; conflitos de identidade concorrentes não são reatribuídos.
+-   [ ] Identidade já vinculada a outro objeto gera conflito, sem reatribuição silenciosa.
+-   [ ] Dados sem evidência suficiente permanecem sem vínculo.
+-   [ ] Dashboard e módulos usam definições consistentes para as entidades compartilháveis (a integração de métricas permanece na Issue 06).
+-   [ ] Migration aplicada preserva integralmente os dados existentes.
+-   [ ] Testes multiusuário/plataforma e os adaptadores de importação aprovados.
+
+### Testes adicionados
+
+- `core.test_data_provenance`: identidade idempotente, conflitos, ausência de chave artificial, escopo, qualidade, relação comprovada e limpeza de órfãos.
+- `ads_manager.tests`: proveniência Meta para conta/campanha e vínculo pela FK da campanha.
+- `core.test_desktop_api`: ingestão desktop de produto/link com origem e relação pela FK.
+- `cpa.tests.test_importer.ImportProvenanceTests`: origem do agregado CPA e relação à campanha.
+- `ltv.tests.test_importer`: proveniência da comissão e relação somente quando a FK de aquisição existe.
+- `financeiro.tests.test_provenance`: arquivo/linha, pedido/transação, importação automática/manual, reimportação e linhas idênticas como despesas distintas.
+- Os rótulos foram incluídos em `run_tests.cmd all` e na suíte isolada `dados` do executor local.
+
+### Verificações desta execução
+
+- **Executado:** análise sintática AST dos arquivos Python e varredura de referências de marca após a normalização; integridade do ZIP será registrada no pacote final.
+- **Não executado:** `python manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, aplicação da migration e testes Django. O ambiente desta execução não tem Django instalado (`ModuleNotFoundError: No module named 'django'`) e a instalação por rede não ficou disponível. Portanto, estes critérios permanecem pendentes; nenhum teste Django é declarado aprovado.
+- **Commit Git não criado:** o ZIP entregue não contém a pasta `.git`. Aplicar a mensagem indicada no cabeçalho ao integrar no repositório original, depois da validação local.
+
+Consulte `docs/MODELO_CANONICO_DADOS.md` para inventário dos modelos, regras de identidade, adaptadores, limitações e política de retenção.
 
 ------------------------------------------------------------------------
 
@@ -731,7 +753,7 @@ docs(auth): documentar fluxo de cadastro
 
 ## Resultado esperado
 
-Ao concluir as issues na ordem proposta, o AffiliMetrics deverá atender
+Ao concluir as issues na ordem proposta, o Scallora deverá atender
 à especificação funcional e não funcional da planilha, com dados
 rastreáveis, métricas consistentes, integrações controladas, experiência
 unificada e evidências de qualidade --- preservando os módulos

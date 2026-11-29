@@ -1,6 +1,6 @@
-# LTV Manager — módulo integrado ao Afillimetrics / Skallora
+# LTV Manager — módulo integrado ao Scallora
 
-O LTV Manager foi incorporado ao projeto Django principal. Ele **não deve ser instalado como uma segunda aplicação** nem iniciado com outro `manage.py`: compartilha a autenticação, o banco configurado e o ciclo de deploy do Afillimetrics / Skallora.
+O LTV Manager foi incorporado ao projeto Django principal. Ele **não deve ser instalado como uma segunda aplicação** nem iniciado com outro `manage.py`: compartilha a autenticação, o banco configurado e o ciclo de deploy do Scallora.
 
 A documentação geral de instalação e operação do ecossistema está em [`../../README.md`](../../README.md). A especificação técnica e de reconstrução do módulo está em [`../BIBLIA_RECONSTRUCAO.md`](../BIBLIA_RECONSTRUCAO.md).
 
@@ -13,7 +13,7 @@ A documentação geral de instalação e operação do ecossistema está em [`..
 - ROI Manager: **Avançado → ROI Manager**, rota `/roi/`.
 - Login e logout: os mesmos endpoints do ecossistema (`/login/` e `/logout/`).
 
-O LTV mantém sua navegação interna para dashboard, análise, coortes, aquisições, comissões, marketplaces, produtos, campanhas, canais, importações, automações e relatórios. O link “Voltar ao Workspace Skallora” retorna à Home principal; a navegação lateral inclui links para as outras ferramentas avançadas.
+O LTV mantém sua navegação interna para dashboard, análise, coortes, aquisições, comissões, marketplaces, produtos, campanhas, canais, importações, automações e relatórios. O link “Voltar ao Workspace Scallora” retorna à Home principal; a navegação lateral inclui links para as outras ferramentas avançadas.
 
 ## O que o módulo faz
 

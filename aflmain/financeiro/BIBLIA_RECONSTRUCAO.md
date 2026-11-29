@@ -87,3 +87,15 @@ Verificar: autenticação central, todos os links namespaced, isolamento entre u
 - Não tratar valor bruto da venda como comissão/receita.
 - Não calcular ROI com investimento zero.
 - Não colocar automação local dentro do processo web.
+
+## 13. Proveniência e identidade de importação — Issue 04
+
+O ROI Manager mantém `Expense` e `Commission` como modelos próprios. A Issue 04 acrescenta uma camada de metadados em `core.DataProvenance`; ela não substitui nem renomeia essas tabelas.
+
+- Importação automática de despesas: identidade idempotente pelo SHA-256 do arquivo e número da linha. Linhas diferentes continuam sendo despesas diferentes mesmo que descrição, data e valor coincidam.
+- Importação manual de despesas: o mesmo princípio arquivo + linha é usado na confirmação; uma nova submissão do mesmo arquivo não duplica as linhas já registradas.
+- Importação automática de comissão: usa `external_id` quando existe; na ausência, usa pedido ou transação somente quando fornecidos. Sem um identificador estável, não se afirma deduplicação externa.
+- O hash do payload é metadado de integridade, não identidade. Não associar despesas ou comissões a aquisições, campanhas ou vendas por semelhança de nome, valor ou data.
+- A proveniência é escopada ao usuário e removida junto dos metadados genéricos quando o registro financeiro relacionado é excluído. Não há backfill histórico nesta migration.
+
+A implementação compartilhada e a matriz de testes estão em `../docs/MODELO_CANONICO_DADOS.md` e `../docs/TESTES.md` (Issue 04). A validação Django/migration precisa ser executada no ambiente com as dependências instaladas antes de considerar a issue homologada.

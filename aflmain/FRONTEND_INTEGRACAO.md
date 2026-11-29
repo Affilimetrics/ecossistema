@@ -1,4 +1,4 @@
-# Integração visual do frontend Skallora
+# Integração visual do frontend Scallora
 
 Esta versão aplica a linguagem visual do frontend React anexado às telas Django já existentes. A integração mantém o Django Templates como camada de apresentação e não introduz uma segunda aplicação React em produção.
 

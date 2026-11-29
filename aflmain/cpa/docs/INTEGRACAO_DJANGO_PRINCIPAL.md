@@ -1,6 +1,6 @@
 # CPA Manager — integração no Django principal
 
-O CPA Manager já está incorporado ao Afillimetrics / Skallora. Este documento descreve a arquitetura efetiva e substitui o procedimento de cópia manual do app.
+O CPA Manager já está incorporado ao Scallora. Este documento descreve a arquitetura efetiva e substitui o procedimento de cópia manual do app.
 
 ## Registro e URLs
 

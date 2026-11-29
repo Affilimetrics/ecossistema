@@ -6,6 +6,7 @@ from cryptography.fernet import Fernet
 from unittest.mock import patch
 
 from .models import AdAccount, Campaign, ConnectedAccount
+from core.models import DataProvenance, DataRelationship
 from .services.encryption import decrypt_token, encrypt_token
 from .services.meta import MetaAPIError
 from .services.campaign_sync import synchronize_campaigns
@@ -87,6 +88,34 @@ class DashboardTests(TestCase):
             self.assertTrue(Campaign.objects.filter(pk=existing.pk).exists())
             account.refresh_from_db()
             self.assertIsNone(account.last_campaign_sync_at)
+
+    @override_settings(TOKEN_ENCRYPTION_KEY=Fernet.generate_key().decode())
+    @patch("ads_manager.services.campaign_sync.MetaAdsProvider.list_campaigns", return_value=[
+        {"id": "campaign-external-1", "name": "Campanha rastreada", "objective": "OUTCOME_SALES", "status": "ACTIVE"}
+    ])
+    def test_meta_sync_records_account_campaign_origin_and_internal_relation(self, _list_campaigns):
+        connection = ConnectedAccount.objects.create(
+            user=self.user, provider="META", external_user_id="meta-provenance",
+            encrypted_access_token=encrypt_token("token-test"),
+        )
+        account = AdAccount.objects.create(connection=connection, external_id="act_provenance", name="Conta rastreada")
+
+        campaigns = list(synchronize_campaigns(connection, account, force=True))
+
+        self.assertEqual(len(campaigns), 1)
+        campaign = campaigns[0]
+        self.assertTrue(DataProvenance.objects.filter(
+            user=self.user, source_system="meta_ads_api", entity_type="ad_account",
+            external_id="act_provenance",
+        ).exists())
+        self.assertTrue(DataProvenance.objects.filter(
+            user=self.user, source_system="meta_ads_api", entity_type="ad_campaign",
+            external_id="campaign-external-1", content_type__model="campaign", object_id=campaign.pk,
+        ).exists())
+        self.assertTrue(DataRelationship.objects.filter(
+            user=self.user, relationship_type="account_campaign",
+            source_object_id=account.pk, target_object_id=campaign.pk,
+        ).exists())
 
 
 class TokenEncryptionTests(TestCase):

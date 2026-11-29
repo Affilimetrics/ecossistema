@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: afillimetrics
+    name: scallora
     runtime: python
     buildCommand: ./build.sh
     startCommand: gunicorn aflmain.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120

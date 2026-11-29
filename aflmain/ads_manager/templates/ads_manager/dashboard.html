@@ -31,6 +31,6 @@
   {% if campaign_sync_error %}<p class="subtle note">A Meta não respondeu à última tentativa. Os dados da última sincronização permanecem disponíveis.</p>{% endif %}
 </section>
 <div class="shortcut-grid"><a class="shortcut-card" href="{% url 'ads_manager:campaigns' %}"><span>01 / CAMPANHAS</span><strong>Consultar campanhas →</strong><small>Lista e status das campanhas existentes.</small></a><a class="shortcut-card" href="{% url 'ads_manager:insights' %}"><span>02 / DESEMPENHO</span><strong>Ver métricas →</strong><small>Alcance, impressões, cliques e gastos.</small></a></div>
-<div class="danger-zone"><div><strong>Desconectar Meta</strong><p>Remove a conexão e os dados sincronizados deste usuário no Afillimetrics. Não revoga a autorização nas configurações externas da Meta.</p></div><form method="post" action="{% url 'ads_manager:disconnect_meta' %}">{% csrf_token %}<button class="button button-danger-outline" type="submit">Desconectar</button></form></div>
+<div class="danger-zone"><div><strong>Desconectar Meta</strong><p>Remove a conexão e os dados sincronizados deste usuário no Scallora. Não revoga a autorização nas configurações externas da Meta.</p></div><form method="post" action="{% url 'ads_manager:disconnect_meta' %}">{% csrf_token %}<button class="button button-danger-outline" type="submit">Desconectar</button></form></div>
 {% endif %}
 {% endblock %}

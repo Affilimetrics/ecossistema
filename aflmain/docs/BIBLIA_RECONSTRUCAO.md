@@ -1,4 +1,4 @@
-# Bíblia de Reconstrução — Afillimetrics / Skallora
+# Bíblia de Reconstrução — Scallora
 
 **Revisão:** 26/11/2026  
 **Escopo:** projeto Django principal, Central Magalu, aplicativo desktop e ferramentas avançadas TPB, LTV, CPA e ROI.
@@ -43,7 +43,7 @@ Usuário / navegador
 
 ### `core/`
 
-Responsável por usuários do Afillimetrics, perfil, produtos, links afiliados, execução dos coletores, ofertas, templates, publicação, alertas e API desktop. A página principal é `views.home` (`/home/`). O coletor Magalu permanece sob `magalu_bot/` e não deve ser acoplado à API de anúncios.
+Responsável por usuários do Scallora, perfil, produtos, links afiliados, execução dos coletores, ofertas, templates, publicação, alertas e API desktop. A página principal é `views.home` (`/home/`). O coletor Magalu permanece sob `magalu_bot/` e não deve ser acoplado à API de anúncios.
 
 ### `ads_manager/`
 
@@ -170,7 +170,7 @@ Desktop mantém o `desktop_app/requirements.txt` separado porque é um executáv
 
 Migrations devem ser versionadas, nunca recriadas em produção manualmente.
 
-- `core/`: migrations `0001` a `0011` existentes, incluindo cadastro/perfil (`0010`) e segurança/TOTP (`0011`);
+- `core/`: migrations `0001` a `0013`; cadastro/perfil (`0010`), segurança/TOTP (`0011`), onboarding/tutoriais (`0012`) e proveniência/vínculos (`0013`);
 - `ads_manager/0001_initial.py`: tabelas da conexão, contas e campanhas;
 - `ads_manager/0002_adaccount_last_campaign_sync_at.py`: controle de sincronização por conta.
 - `ltv/`: migrations `0001_initial.py` e `0002_seed_existing_users.py`.
@@ -207,7 +207,7 @@ python manage.py test core ads_manager ltv cpa financeiro
 python manage.py runserver
 ```
 
-Acesse `http://127.0.0.1:8000/`, entre/cadastre uma conta Afillimetrics e abra **Avançado → Tráfego Pago**. Sem as credenciais Meta configuradas, o app principal deve continuar iniciando normalmente; apenas a ação OAuth mostrará a configuração ausente.
+Acesse `http://127.0.0.1:8000/`, entre/cadastre uma conta Scallora e abra **Avançado → Tráfego Pago**. Sem as credenciais Meta configuradas, o app principal deve continuar iniciando normalmente; apenas a ação OAuth mostrará a configuração ausente.
 
 ## 10. Deploy Render
 
@@ -262,7 +262,7 @@ Um teste real de OAuth exige aplicativo Meta configurado, callback autorizado, c
 
 `ltv/` é um aplicativo Django do próprio projeto principal. Não copiar novamente `config/`, `manage.py`, settings, WSGI/ASGI, autenticação, cadastro ou banco do ZIP independente. `aflmain/settings.py` registra `ltv.apps.LtvConfig`; `aflmain/urls.py` monta `ltv.urls` sob `/ltv/` com namespace `ltv`. O login é o login principal (`/login/`), e o logout é o endpoint principal (`/logout/`).
 
-O módulo conserva sua navegação interna e sua identidade visual, mas usa uma sessão autenticada única. A tela do LTV oferece retorno explícito ao Workspace Skallora e atalhos ao TPB, CPA e ROI. A sidebar global expõe o LTV dentro do disclosure **Avançado**.
+O módulo conserva sua navegação interna e sua identidade visual, mas usa uma sessão autenticada única. A tela do LTV oferece retorno explícito ao Workspace Scallora e atalhos ao TPB, CPA e ROI. A sidebar global expõe o LTV dentro do disclosure **Avançado**.
 
 ### 14.2 Integração da Home e fonte de dados
 
@@ -296,7 +296,7 @@ Todas as rotas operacionais são prefixadas por `/ltv/` e namespaced. Usar `{% u
 
 ### 14.4 Identidade de usuário e defaults
 
-Não registrar urls independentes de login/cadastro do LTV. O usuário já autenticado no Afillimetrics é a identidade para o módulo. `login_required` usa `LOGIN_URL` principal. `OwnedModel` vincula registros a `AUTH_USER_MODEL`; formulários filtram relações por `user`; views de edição e exclusão fazem lookup simultâneo por ID e `request.user`.
+Não registrar urls independentes de login/cadastro do LTV. O usuário já autenticado no Scallora é a identidade para o módulo. `login_required` usa `LOGIN_URL` principal. `OwnedModel` vincula registros a `AUTH_USER_MODEL`; formulários filtram relações por `user`; views de edição e exclusão fazem lookup simultâneo por ID e `request.user`.
 
 Novos usuários recebem settings de automação e dimensões padrão pelo `ltv/signals.py`. Usuários que já existiam antes da integração recebem defaults pela migration `0002_seed_existing_users.py`. Essa migration precisa permanecer versionada e idempotente (`get_or_create`). Ela não deve excluir ou sobrescrever dimensões personalizadas.
 
@@ -403,7 +403,7 @@ Gere uma chave Fernet com `python -c "from cryptography.fernet import Fernet; pr
 
 ### 20.2 Dispositivos confiáveis
 
-`TrustedDevice` registra usuário, tipo (navegador/desktop), nome, datas de uso/expiração e revogação. No navegador, o cookie `affilimetrics_trusted_device` contém token aleatório `HttpOnly`, `SameSite=Lax` e `Secure` em HTTPS; o banco recebe somente o SHA-256 do token. O prazo padrão é 30 dias. O usuário pode revogar qualquer dispositivo próprio na rota `/perfil/seguranca/`.
+`TrustedDevice` registra usuário, tipo (navegador/desktop), nome, datas de uso/expiração e revogação. No navegador, o cookie `scallora_trusted_device` contém token aleatório `HttpOnly`, `SameSite=Lax` e `Secure` em HTTPS; o banco recebe somente o SHA-256 do token. O prazo padrão é 30 dias. O usuário pode revogar qualquer dispositivo próprio na rota `/perfil/seguranca/`.
 
 O aplicativo desktop solicita TOTP quando a conta está protegida e a instalação ainda não possui token. O token Bearer assinado é guardado pelo `keyring` e vinculado a um `TrustedDevice` `DESKTOP`; o banco guarda o hash do token e a API verifica estado, proprietário, expiração, revogação e versão de segurança a cada requisição. Revogar no perfil invalida o token imediatamente no servidor.
 
@@ -458,3 +458,42 @@ A especificação/ZIP de origem não forneceu URLs de vídeos; por isso, nenhum 
 A suíte `core.test_onboarding` cobre autenticação da rota, persistência das quatro preferências, validação de valores/plataformas, modal após a etapa inicial, redirecionamentos para tutoriais configurados, ausência de tutorial, conclusão única, acesso Home enquanto pendente, edição posterior em Perfil, isolamento entre usuários e compatibilidade de perfis legados. Ela está incluída em `run_tests.cmd all` e no painel local de testes (`onboarding`). Ver `docs/TESTES.md`.
 
 **Commit previsto após revisão e validação:** `feat(profile): adicionar metas, preferências e onboarding`. A implementação dos campos de meta continua atribuída à Issue 01; a Issue 03 implementa a jornada inicial e o roteamento de tutoriais sobre esses campos. Não marcar a issue como concluída enquanto `manage.py check`, `makemigrations --check --dry-run`, migration em banco de teste e testes Django não passarem.
+
+## 22. Modelo canônico de dados e proveniência — Issue 04
+
+### 22.1 Princípio arquitetural
+
+A camada canônica acrescentada nesta issue é transversal: registra proveniência, identidade de origem, qualidade e vínculos comprovados, sem substituir os modelos dos apps de negócio. `core.DataProvenance` e `core.DataRelationship` usam referências genéricas (`ContentType` + `object_id`) para apontar ao registro original. Cada módulo permanece responsável por sua entidade e regras.
+
+A auditoria confirmou que CPA, ROI e LTV mantêm domínios distintos. `cpa.PerformanceRecord` armazena desempenho agregado por campanha/data (gasto, cliques e conversões); não há eventos individuais universais de clique/visitante/conversão/venda. `core.Produto.vendas_count` também é um contador agregado e `financeiro.Commission.sale_value` é um campo da comissão, não uma tabela de vendas. Não criar eventos ou vínculos por nome, data, valor ou semelhança de payload.
+
+### 22.2 Serviços e garantias
+
+- `core/data_provenance.py`: resolução explícita de proprietário, geração SHA-256 de chave estável, hash do payload, registro idempotente de proveniência, consulta por ID/chave exata, marcação de duplicidade, criação de relações com evidência e consultas/contagens escopadas ao usuário.
+- `core.DataProvenance`: fonte, plataforma, tipo da entidade, referência genérica, ID externo, chave de deduplicação, lote, referência de origem, hash do payload e qualidade (`imported`, `confirmed`, `pending`, `invalid`, `duplicate`). Unicidade é por usuário/fonte/plataforma/entidade/identidade.
+- `core.DataRelationship`: origem/destino genéricos, tipo, método de correspondência e evidência obrigatória. Ambos os registros precisam existir e pertencer ao mesmo usuário; autorrelacionamento e aresta duplicada são bloqueados.
+- `core/data_provenance_signals.py`: remove a proveniência e relações genéricas quando o próprio registro é apagado, evitando referências órfãs. O registro de negócio continua sob responsabilidade do módulo original.
+- `core/apps.py` (`CoreConfig.ready`) registra os signals; `INSTALLED_APPS` aponta para `core.apps.CoreConfig`.
+- O Admin exibe as estruturas de proveniência e vínculos em modo somente leitura.
+
+### 22.3 Fluxos instrumentados
+
+| Fluxo | Registro rastreado | Evidência de identidade ou relação |
+|---|---|---|
+| Catálogo Magalu | `core.Produto` e `core.Afiliado` | URL do produto; FK `Afiliado.produto_id` |
+| Desktop | Produto e link afiliado persistidos pela API desktop | URL do produto; FK do Afiliado |
+| Meta Ads | `ads_manager.AdAccount` e `Campaign` | IDs externos retornados pela API; FK `Campaign.ad_account_id` |
+| CPA CSV/XLSX | `cpa.PerformanceRecord` agregado | ID externo se informado; FK `PerformanceRecord.campaign_id` |
+| LTV CSV/XLSX | `ltv.Commission` e, se já resolvida, sua `Acquisition` | referência externa exata que preenche `acquisition_id` |
+| ROI automático/manual | `financeiro.Expense` e `financeiro.Commission` | hash de arquivo + linha, ou pedido/transação quando informado |
+
+A lista de lacunas, campos e política de retenção está em `docs/MODELO_CANONICO_DADOS.md`.
+
+### 22.4 Migration, compatibilidade e validação
+
+A migration `core/0013_data_provenance_and_relationships.py` é aditiva e não faz backfill presumido. Registros antigos continuam com os valores e IDs originais; apenas novos registros/fluxos instrumentados ganham proveniência quando a origem oferece identificação suficiente. A consulta de proveniência não substitui a consulta dos modelos originais nem altera métricas dos dashboards.
+
+**Atenção de marca/implantação:** o nome do pacote do projeto no ZIP é `Scallora/`, o nome visível é Scallora e o serviço do `render.yaml` passa a se chamar `scallora`. A renomeação do serviço existente no painel do provedor precisa ser confirmada manualmente; alterar o YAML não renomeia automaticamente um recurso externo já provisionado. A mudança do salt de assinatura desktop invalida tokens desktop antigos; a nova instalação usa novo namespace do Gerenciador de Credenciais/QSettings e novo diretório `%LOCALAPPDATA%\Scallora`, sem migração automática de credenciais/perfil local. Consulte `docs/RENOMEACAO_SCALLORA.md`.
+
+**Status desta entrega:** alterações estáticas e sintaxe Python verificadas; `manage.py check`, consistência real da migration e testes Django permanecem pendentes porque o ambiente utilizado não tem Django instalado. Execute a matriz em `docs/TESTES.md` antes de marcar a Issue 04 como concluída.
+

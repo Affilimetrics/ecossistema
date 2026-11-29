@@ -4,6 +4,8 @@ from decimal import Decimal
 from pathlib import Path
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import slugify
+from core.data_provenance import build_deduplication_key, record_provenance
 from financeiro.models import (AutomationSettings, AutomationEvent, ImportedFile,
     Marketplace, Expense, Commission, RecurringExpense)
 
@@ -55,25 +57,66 @@ def import_inbox_file(user, path, kind):
     reader = csv.DictReader(text.splitlines(), delimiter=delimiter)
     rows = list(reader); imported = 0
     with transaction.atomic():
-        for row in rows:
+        for row_number, row in enumerate(rows, start=2):
             row = {str(k or "").strip().lower(): (v or "").strip() for k,v in row.items()}
+            was_existing = False
             if kind == "investimentos":
                 required = ["descricao", "valor", "data", "categoria"]
                 if any(not row.get(k) for k in required): raise ValueError("Colunas obrigatórias: descricao, valor, data, categoria")
                 amount = _money(row["valor"])
-                Expense.objects.get_or_create(user=user, description=row["descricao"], date=_date(row["data"], timezone.localdate()), amount=amount, defaults={"category":row["categoria"]})
+                # Duas linhas podem representar despesas distintas mesmo quando
+                # descrição, data e valor coincidem. A identidade idempotente é
+                # o hash do arquivo + número da linha registrado abaixo.
+                expense = Expense.objects.create(
+                    user=user,
+                    description=row["descricao"],
+                    date=_date(row["data"], timezone.localdate()),
+                    amount=amount,
+                    category=row["categoria"],
+                )
+                record_provenance(
+                    expense,
+                    user=user,
+                    source_system="roi_inbox_import",
+                    entity_type="expense",
+                    deduplication_key=build_deduplication_key(file_sha256=digest, row_number=row_number, entity="expense"),
+                    import_batch_reference=digest,
+                    source_reference=f"{path.name}#linha={row_number}",
+                    payload={"description": expense.description, "date": expense.date.isoformat(), "amount": str(expense.amount), "category": expense.category},
+                )
             elif kind == "comissoes":
                 if not row.get("marketplace") or not row.get("comissao"): raise ValueError("Colunas obrigatórias: marketplace e comissao")
                 market, _ = Marketplace.objects.get_or_create(user=user, name=row["marketplace"][:80])
                 amount = _money(row["comissao"])
                 order = row.get("pedido", "")
                 tx = row.get("transacao", "")
-                if order and Commission.objects.filter(user=user, marketplace=market, order_id=order).exists(): continue
-                if tx and Commission.objects.filter(user=user, marketplace=market, transaction_id=tx).exists(): continue
-                Commission.objects.create(user=user, marketplace=market, order_id=order, transaction_id=tx,
-                    commission_date=_date(row.get("data"), timezone.localdate()), amount=amount,
-                    status={"pendente":"pending", "aprovada":"approved", "aprovado":"approved", "cancelada":"cancelled", "reembolsada":"refunded"}.get((row.get("status") or "pending").lower(), (row.get("status") or "pending").lower()), sale_value=_money(row["valor_venda"]) if row.get("valor_venda") else None, source="importacao_automatica")
-            imported += 1
+                existing = None
+                if order:
+                    existing = Commission.objects.filter(user=user, marketplace=market, order_id=order).first()
+                if existing is None and tx:
+                    existing = Commission.objects.filter(user=user, marketplace=market, transaction_id=tx).first()
+                was_existing = existing is not None
+                if was_existing:
+                    commission = existing
+                else:
+                    commission = Commission.objects.create(user=user, marketplace=market, order_id=order, transaction_id=tx,
+                        commission_date=_date(row.get("data"), timezone.localdate()), amount=amount,
+                        status={"pendente":"pending", "aprovada":"approved", "aprovado":"approved", "cancelada":"cancelled", "reembolsada":"refunded"}.get((row.get("status") or "pending").lower(), (row.get("status") or "pending").lower()), sale_value=_money(row["valor_venda"]) if row.get("valor_venda") else None, source="importacao_automatica")
+                external_identity = commission.external_id or (f"order:{order}" if order else f"transaction:{tx}" if tx else "")
+                record_provenance(
+                    commission,
+                    user=user,
+                    source_system="roi_inbox_import",
+                    platform=slugify(market.name)[:80],
+                    entity_type="commission",
+                    external_id=external_identity,
+                    deduplication_key=(build_deduplication_key(file_sha256=digest, row_number=row_number, entity="commission") if not external_identity else ""),
+                    import_batch_reference=digest,
+                    source_reference=f"{path.name}#linha={row_number}",
+                    payload={"order_id": order, "transaction_id": tx, "amount": str(commission.amount), "sale_value": str(commission.sale_value or ""), "status": commission.status},
+                )
+            if kind == "investimentos" or not was_existing:
+                imported += 1
         ImportedFile.objects.create(user=user, sha256=digest, filename=path.name, kind=kind, imported_count=imported)
     return imported, "Importação concluída."
 

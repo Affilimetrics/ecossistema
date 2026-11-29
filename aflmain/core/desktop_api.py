@@ -1,4 +1,4 @@
-"""API autenticada para o aplicativo desktop Skallora.
+"""API autenticada para o aplicativo desktop Scallora.
 
 A API usa tokens assinados com prazo de validade e vinculados ao hash de sessão
 Django do usuário. Contas com TOTP ativo também vinculam o token a um registro
@@ -21,8 +21,10 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
+from django.utils.text import slugify
 
 from .models import Afiliado, AlertaSistema, Execucao, HistoricoPreco, LogExecucao, Oferta, Produto, TrustedDevice
+from .data_provenance import build_deduplication_key, record_provenance, create_data_relationship
 from .security import (
     clear_login_failures,
     consume_totp_code,
@@ -35,7 +37,7 @@ from .security import (
     totp_is_enabled,
 )
 
-TOKEN_SALT = "skallora.desktop.api.v1"
+TOKEN_SALT = "scallora.desktop.api.v1"
 TOKEN_MAX_AGE = getattr(settings, "DESKTOP_API_TOKEN_MAX_AGE", 60 * 60 * 24 * 30)
 MARKETPLACES = {"MAGALU", "MERCADO_LIVRE", "AMAZON", "OUTROS"}
 FINAL_STATES = {"FINALIZADO", "PARADO", "ERRO"}
@@ -206,7 +208,7 @@ def desktop_login(request):
         desktop_device, _unused_random = create_trusted_device(
             user,
             device_type="DESKTOP",
-            label="Skallora Desktop",
+            label="Scallora Desktop",
             user_agent=request.headers.get("User-Agent", ""),
             lifetime_days=max(1, (TOKEN_MAX_AGE + 86399) // 86400),
         )
@@ -389,10 +391,42 @@ def desktop_ingest_product(request):
             },
         )
         affiliate_link = str(data.get("link_afiliado", "")).strip()
-        Afiliado.objects.update_or_create(
+        affiliate, _ = Afiliado.objects.update_or_create(
             produto=product,
             defaults={"link_afiliado": affiliate_link or None, "status": "OK" if affiliate_link else "REVISAR"},
         )
+        platform_key = slugify(product.marketplace or "")[:80]
+        record_provenance(
+            product,
+            user=user,
+            source_system="desktop_catalog_ingest",
+            platform=platform_key,
+            entity_type="product",
+            deduplication_key=build_deduplication_key(url_produto=product.url_produto),
+            source_reference=product.url_produto[:500],
+            import_batch_reference=f"desktop-execution:{execution.pk}",
+            payload={"marketplace": product.marketplace, "nome": product.nome, "categoria": product.categoria, "preco_atual": str(product.preco_atual or "")},
+        )
+        if affiliate_link:
+            record_provenance(
+                affiliate,
+                user=user,
+                source_system="affiliate_link_capture",
+                platform=platform_key,
+                entity_type="affiliate_link",
+                deduplication_key=build_deduplication_key(product_id=product.pk, relation="affiliate_link"),
+                source_reference=f"core.Afiliado:{affiliate.pk}",
+                import_batch_reference=f"desktop-execution:{execution.pk}",
+                payload={"link_afiliado": affiliate_link, "status": affiliate.status},
+            )
+            create_data_relationship(
+                product,
+                affiliate,
+                user=user,
+                relationship_type="product_link",
+                match_method="internal_fk",
+                evidence_reference=f"core.Afiliado.produto_id={product.pk}",
+            )
         if current_price is not None:
             HistoricoPreco.objects.create(produto=product, preco=current_price)
         execution.produtos_processados += 1

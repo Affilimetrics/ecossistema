@@ -1,4 +1,8 @@
-# ROI Manager — módulo integrado ao Afillimetrics / Skallora
+# ROI Manager — módulo integrado ao Scallora
+
+
+### Proveniência — Issue 04
+Despesas importadas usam identidade baseada no SHA-256 do arquivo e número da linha; comissões usam pedido/transação quando fornecidos, ou identidade do arquivo/linha quando ausente. `financeiro.Commission` permanece distinta de `ltv.Commission`; não inferir vendas ou atribuições. Consulte `../docs/MODELO_CANONICO_DADOS.md`.
 
 O ROI Manager registra despesas, comissões, produtos, campanhas e canais de uma operação de afiliados. Calcula investimento total, comissões aprovadas, lucro/prejuízo e ROI. Este módulo está instalado no Django principal como app `financeiro`, com namespace de rotas `roi`.
 

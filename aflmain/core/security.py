@@ -1,4 +1,4 @@
-"""Serviços de segurança da autenticação central do AffiliMetrics.
+"""Serviços de segurança da autenticação central do Scallora.
 
 Inclui TOTP RFC 6238, armazenamento criptografado de segredos, dispositivos
 confiáveis, bloqueio persistente e recuperação de bloqueio por e-mail.
@@ -37,7 +37,7 @@ from .models import (
 
 logger = logging.getLogger(__name__)
 
-TRUSTED_DEVICE_COOKIE = "affilimetrics_trusted_device"
+TRUSTED_DEVICE_COOKIE = "scallora_trusted_device"
 
 TOTP_PERIOD_SECONDS = 30
 TOTP_DIGITS = 6
@@ -127,7 +127,7 @@ def verify_totp(
 
 
 def provisioning_uri(secret: str, account_name: str) -> str:
-    issuer = "AffiliMetrics"
+    issuer = "Scallora"
     label = quote(f"{issuer}:{account_name}", safe="")
     return (
         f"otpauth://totp/{label}?secret={quote(secret)}&issuer={quote(issuer)}"
@@ -307,7 +307,7 @@ def send_unlock_recovery_email(user, request) -> bool:
     )
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     url = request.build_absolute_uri(reverse("security_recovery_confirm", args=[uid, raw_token]))
-    subject = "Liberação de acesso — AffiliMetrics"
+    subject = "Liberação de acesso — Scallora"
     message = (
         "Recebemos tentativas incorretas de acesso à sua conta e o login foi bloqueado temporariamente.\n\n"
         f"Para liberar o bloqueio, acesse este link (válido por {RECOVERY_TOKEN_MINUTES} minutos e utilizável uma única vez):\n"

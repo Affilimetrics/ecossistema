@@ -6,7 +6,7 @@
 
 > Este documento descreve o módulo LTV integrado ao projeto Django principal. O `config/`, `manage.py`, `.env`, banco e autenticação do ZIP independente de origem não fazem parte da aplicação final. Todos os comandos devem ser executados na raiz `aflmain/` do ecossistema.
 
-O LTV Manager é um módulo Django integrado ao Afillimetrics / Skallora para mensurar o valor acumulado de comissões atribuídas a aquisições ao longo do tempo. Usa o mesmo banco configurado e o mesmo usuário autenticado do ecossistema.
+O LTV Manager é um módulo Django integrado ao Scallora para mensurar o valor acumulado de comissões atribuídas a aquisições ao longo do tempo. Usa o mesmo banco configurado e o mesmo usuário autenticado do ecossistema.
 
 O sistema não deve ser tratado como sistema de garantia de receita. O indicador observado representa somente dados existentes, aprovados e atribuídos. Pendente não é realizado. Projeção não é faturamento confirmado.
 
@@ -371,7 +371,7 @@ Ordem segura de evolução:
 5. Adicionar Celery/Redis ou worker apropriado para execução distribuída quando necessário.
 6. Acrescentar alertas configuráveis e trilha de auditoria completa.
 7. Refinar modelo estatístico somente depois de acumular histórico suficiente.
-8. Definir API versionada para integrar ao ROI Manager/Skallora.
+8. Definir API versionada para integrar ao ROI Manager/Scallora.
 
 ## 15. Procedimento de reconstrução
 
@@ -379,7 +379,7 @@ Ordem segura de evolução:
 2. Instalar apenas `aflmain/requirements.txt`.
 3. Configurar apenas `aflmain/.env`; opcionalmente definir `AUTOMATION_INTERVAL_SECONDS` (padrão `900`) para a frequência de verificação do processo de automação.
 4. Executar `python manage.py migrate`, aplicando `ltv/0001_initial` e `ltv/0002_seed_existing_users`.
-5. Usar o login já existente no Afillimetrics; não criar usuário/cadastro em separado para LTV.
+5. Usar o login já existente no Scallora; não criar usuário/cadastro em separado para LTV.
 6. Validar `python manage.py check`, `python manage.py makemigrations --check --dry-run` e `python manage.py test core ads_manager ltv cpa financeiro`.
 7. Conferir os CSS/JS em `/static/ltv/`.
 8. Conferir dashboard, CRUD, prévia/importação, coortes, relatórios e exportação sob o prefixo `/ltv/`.
@@ -395,19 +395,19 @@ Ordem segura de evolução:
 - classificação de vendas baseada em modelos ML;
 - alertas por Telegram/WhatsApp/e-mail;
 - previsão de churn ou LTV individual por modelo avançado;
-- integração de API com ROI Manager/Skallora.
+- integração de API com ROI Manager/Scallora.
 
 Esses itens são pontos de evolução, não funcionalidades disponíveis no pacote atual.
 
 
-## 17. Integração ao Afillimetrics / Skallora
+## 17. Integração ao Scallora
 
 ### 17.1 Registro do app e navegação
 
 - `aflmain/settings.py` contém `ltv.apps.LtvConfig` em `INSTALLED_APPS` e o context processor do módulo.
 - `aflmain/urls.py` monta `ltv.urls` sob `/ltv/` com namespace `ltv`.
 - A sidebar global apresenta `Avançado → LTV Manager`, ao lado de `Avançado → Tráfego Pago`.
-- A base visual LTV permanece em `ltv/templates/ltv/base.html`; fornece um caminho de retorno ao Workspace Skallora e um link ao TPB.
+- A base visual LTV permanece em `ltv/templates/ltv/base.html`; fornece um caminho de retorno ao Workspace Scallora e um link ao TPB.
 - Os arquivos estáticos ficam em `ltv/static/ltv/css/` e `ltv/static/ltv/js/`; os templates usam `{% static 'ltv/...' %}` para evitar colisões.
 
 ### 17.2 Autenticação compartilhada
@@ -424,7 +424,7 @@ Não expor `accounts/login/`, `accounts/register/` ou `accounts/logout/` que exi
 
 ### 17.5 Dependências e deploy
 
-Não existe requirements LTV, `.env` LTV ou processo de servidor separado. O `requirements.txt`, `build.sh` e `render.yaml` do Afillimetrics são os únicos caminhos de instalação/deploy. As bibliotecas necessárias para importação e banco (`openpyxl`, `dj-database-url`, `psycopg`, `whitenoise`) já são dependências do projeto principal; `python-dotenv` não é usado pelo módulo integrado. A variável opcional `AUTOMATION_INTERVAL_SECONDS` define a frequência padrão de verificação do comando, com padrão `900`, e já consta em `.env.example`.
+Não existe requirements LTV, `.env` LTV ou processo de servidor separado. O `requirements.txt`, `build.sh` e `render.yaml` do Scallora são os únicos caminhos de instalação/deploy. As bibliotecas necessárias para importação e banco (`openpyxl`, `dj-database-url`, `psycopg`, `whitenoise`) já são dependências do projeto principal; `python-dotenv` não é usado pelo módulo integrado. A variável opcional `AUTOMATION_INTERVAL_SECONDS` define a frequência padrão de verificação do comando, com padrão `900`, e já consta em `.env.example`.
 
 ### 17.6 Comando de automação no projeto principal
 

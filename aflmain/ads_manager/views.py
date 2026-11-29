@@ -237,5 +237,5 @@ def disconnect_meta(request):
     if connection:
         connection.delete()  # Remove token e cache locais; não revoga permissões diretamente na Meta.
     request.session.pop("selected_ad_account_id", None)
-    messages.success(request, "Conexão Meta removida do Afillimetrics. Para revogar a autorização externa, remova o app nas configurações da Meta.")
+    messages.success(request, "Conexão Meta removida do Scallora. Para revogar a autorização externa, remova o app nas configurações da Meta.")
     return redirect("ads_manager:dashboard")

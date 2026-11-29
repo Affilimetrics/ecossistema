@@ -39,7 +39,7 @@ class ImportUploadForm(forms.Form):
 
 
 class IntegrationTokenForm(forms.Form):
-    name = forms.CharField(max_length=100, label="Nome da integração", help_text="Ex.: Projeto principal / Skallora")
+    name = forms.CharField(max_length=100, label="Nome da integração", help_text="Ex.: Projeto principal / Scallora")
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():

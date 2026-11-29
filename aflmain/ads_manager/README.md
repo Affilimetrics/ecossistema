@@ -1,10 +1,14 @@
 # ads_manager — Tráfego Pago (TPB)
 
-Este é o app Django integrado a Afillimetrics/Skallora a partir do ZIP TPB atual.
+
+### Proveniência — Issue 04
+A sincronização Meta registra a origem de contas e campanhas usando IDs devolvidos pela API e a FK `Campaign.ad_account_id`. Consulte `../docs/MODELO_CANONICO_DADOS.md`; os `choices` para outros provedores não significam que seus conectores estejam implementados.
+
+Este é o app Django integrado a Scallora a partir do ZIP TPB atual.
 
 - Prefixo: `/trafego-pago/`
 - Namespace: `ads_manager`
-- Autenticação: usuário/sessão Django do Afillimetrics (`/login/`)
+- Autenticação: usuário/sessão Django do Scallora (`/login/`)
 - Banco: o mesmo `DATABASE_URL`/SQLite do projeto principal
 - Provedor operacional nesta versão: Meta Ads, em modo somente leitura
 - Criptografia de tokens: variável Fernet `TOKEN_ENCRYPTION_KEY`

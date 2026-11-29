@@ -4,7 +4,7 @@
 
 ## 1. Propósito e limites
 
-CPA Manager é um app Django integrado ao Afillimetrics / Skallora para registro e análise de investimento em mídia, cliques e conversões. Seu núcleo calcula custo por clique (CPC) e custo por aquisição/conversão (CPA), com visão temporal e comparação por campanha.
+CPA Manager é um app Django integrado ao Scallora para registro e análise de investimento em mídia, cliques e conversões. Seu núcleo calcula custo por clique (CPC) e custo por aquisição/conversão (CPA), com visão temporal e comparação por campanha.
 
 Esta versão é funcional para registro manual e importação CSV/XLSX. Não possui conectores reais de anúncios ou marketplaces, não autentica contas externas e não sincroniza campanhas automaticamente.
 
@@ -118,7 +118,7 @@ Para reconstruir o ecossistema: usar o único venv e `requirements.txt` em `aflm
 3. Adicionar rate limiting e auditoria avançada às chaves Bearer já existentes.
 4. Integrar APIs oficiais de anúncios com OAuth, paginação, rate limits e backoff.
 5. Receber eventos individuais de conversão quando a fonte oferecer IDs confiáveis.
-6. Criar mapeamento explícito de campanhas entre CPA Manager, LTV Manager e projeto principal (ROI Manager/Skallora).
+6. Criar mapeamento explícito de campanhas entre CPA Manager, LTV Manager e projeto principal (ROI Manager/Scallora).
 7. Só depois adicionar ROAS/ROI com receita comprovada e regras contábeis explícitas.
 
 ## 11. Itens não implementados que não devem ser anunciados como prontos
@@ -131,7 +131,7 @@ Para reconstruir o ecossistema: usar o único venv e `requirements.txt` em `aflm
 - Moedas múltiplas, ROAS ou lucro líquido.
 
 
-## 12. Integração no Afillimetrics / Skallora
+## 12. Integração no Scallora
 
 - App em `INSTALLED_APPS`: `cpa.apps.CpaConfig`.
 - Rotas: `/cpa/` e namespace `cpa:`. Login/logout usam as views centrais. Não registrar rotas de cadastro ou logout independentes.
@@ -150,3 +150,14 @@ python manage.py test cpa core.test_advanced_tools
 ```
 
 As métricas do CPA continuam independentes das despesas do ROI e das comissões/aquisições do LTV. Nenhum vínculo contábil ou de atribuição é presumido.
+
+## 13. Proveniência CPA — Issue 04
+
+A importação confirmada de `cpa.PerformanceRecord` registra proveniência em `core.DataProvenance`. O registro CPA continua sendo agregado por campanha/data, com gasto, cliques, conversões e impressões; não representa eventos individuais de clique, visitante ou conversão.
+
+- O `external_id` é usado quando a origem do arquivo fornece um identificador estável.
+- Sem ID externo, não se cria chave de deduplicação por nome, data, campanha ou valores. Nesse caso, a proveniência registra a importação, mas não promete idempotência entre reimportações.
+- `cpa.Campaign → PerformanceRecord` usa a FK `PerformanceRecord.campaign_id` e referência documental do vínculo.
+- Não converter automaticamente cliques/conversões CPA em aquisição LTV, venda ou comissão ROI. Atributos semelhantes não constituem evidência de atribuição.
+
+A implementação transversal, as limitações do inventário e os testes encontram-se em `../../docs/MODELO_CANONICO_DADOS.md` e `../../docs/TESTES.md` (Issue 04). Executar as verificações Django e testes de importação antes da homologação.

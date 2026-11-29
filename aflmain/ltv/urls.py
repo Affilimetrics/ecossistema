@@ -1,4 +1,4 @@
-"""URLs do LTV Manager, montadas sob /ltv/ no ecossistema Skallora."""
+"""URLs do LTV Manager, montadas sob /ltv/ no ecossistema Scallora."""
 app_name = "ltv"
 
 from django.urls import path

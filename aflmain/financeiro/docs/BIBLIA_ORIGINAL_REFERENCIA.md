@@ -10,7 +10,7 @@ Documento técnico de referência para reconstruir, manter, revisar ou ampliar o
 
 **Nome:** ROI Manager  
 **Domínio:** gestão financeira e análise de retorno de operações de marketing de afiliados.  
-**Estado arquitetural:** aplicação Django independente, preparada para futura integração com o ecossistema Skallora, mas sem dependência dele nesta fase.
+**Estado arquitetural:** aplicação Django independente, preparada para futura integração com o ecossistema Scallora, mas sem dependência dele nesta fase.
 
 O sistema não promete lucro nem garante resultado comercial. Seu papel é consolidar dados financeiros confiáveis para que o usuário entenda quanto investiu, quanto recebeu em comissões aprovadas e qual foi o retorno observado.
 
@@ -369,7 +369,7 @@ Se a página aparecer sem CSS:
 5. Faça sincronização incremental e idempotente.
 6. Registre status, horário, quantidade e erros sem incluir tokens.
 7. Mantenha a aplicação utilizável quando a API externa estiver indisponível.
-8. Exponha serviços/API internos reutilizáveis para a integração futura com Skallora.
+8. Exponha serviços/API internos reutilizáveis para a integração futura com Scallora.
 
 ## 12. Migrações e recuperação de dados
 
@@ -396,7 +396,7 @@ Possíveis fases futuras, sem presumir que já estejam implementadas:
 - Importadores específicos por marketplace, com layouts e validação separados.
 - Conectores oficiais mediante credenciais e permissões.
 - Worker remoto e agendamento confiável para operação contínua.
-- API interna para comunicação com o Skallora.
+- API interna para comunicação com o Scallora.
 - Auditoria mais completa para edição de registros, importações e reclassificações.
 - PostgreSQL e configuração de produção.
 

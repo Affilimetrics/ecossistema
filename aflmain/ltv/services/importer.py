@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from openpyxl import load_workbook
 from ltv.models import Acquisition, AttributionHistory, Campaign, Channel, Commission, Marketplace, Product
+from core.data_provenance import record_provenance, create_data_relationship
 
 ALIASES = {
     "external_id": {"id", "id_externo", "external_id", "commission_id", "pedido_id", "order_id", "transacao"},
@@ -237,7 +238,7 @@ def commit_import(batch, user):
     from django.db import transaction
     imported = updated = skipped = errors = 0
     with transaction.atomic():
-        for row in batch.preview_json:
+        for row_number, row in enumerate(batch.preview_json, start=2):
             if row.get("errors"):
                 errors += 1
                 continue
@@ -270,44 +271,73 @@ def commit_import(batch, user):
                     bool(matched_acquisition) and existing.acquisition_id != matched_acquisition.pk,
                 ])
                 if not changed:
+                    commission = existing
                     skipped += 1
-                    continue
-                previous_acquisition = existing.acquisition
-                existing.amount = amount
-                existing.sale_date = sale_date
-                existing.status = row["status"]
-                existing.approved_at = approved_at
-                if marketplace: existing.marketplace = marketplace
-                if product: existing.product = product
-                if campaign: existing.campaign = campaign
-                if channel: existing.channel = channel
-                existing.acquisition = new_acquisition
-                if row.get("attribution_evidence"):
-                    existing.attribution_evidence = row["attribution_evidence"]
-                if row.get("notes"):
-                    existing.notes = row["notes"]
-                existing.save()
-                if previous_acquisition != existing.acquisition and existing.acquisition:
+                else:
+                    previous_acquisition = existing.acquisition
+                    existing.amount = amount
+                    existing.sale_date = sale_date
+                    existing.status = row["status"]
+                    existing.approved_at = approved_at
+                    if marketplace: existing.marketplace = marketplace
+                    if product: existing.product = product
+                    if campaign: existing.campaign = campaign
+                    if channel: existing.channel = channel
+                    existing.acquisition = new_acquisition
+                    if row.get("attribution_evidence"):
+                        existing.attribution_evidence = row["attribution_evidence"]
+                    if row.get("notes"):
+                        existing.notes = row["notes"]
+                    existing.save()
+                    if previous_acquisition != existing.acquisition and existing.acquisition:
+                        AttributionHistory.objects.create(
+                            commission=existing, previous_acquisition=previous_acquisition,
+                            new_acquisition=existing.acquisition, changed_by=user,
+                            reason=row.get("attribution_evidence") or "Vínculo por correspondência exata da referência externa de aquisição."
+                        )
+                    commission = existing
+                    updated += 1
+            else:
+                commission = Commission.objects.create(
+                    user=user, external_id=external_id, source=source, acquisition=matched_acquisition,
+                    marketplace=marketplace, product=product, campaign=campaign, channel=channel,
+                    amount=amount, sale_date=sale_date, approved_at=approved_at,
+                    status=row["status"], attribution_evidence=row.get("attribution_evidence", ""), notes=row.get("notes", "")
+                )
+                if matched_acquisition:
                     AttributionHistory.objects.create(
-                        commission=existing, previous_acquisition=previous_acquisition,
-                        new_acquisition=existing.acquisition, changed_by=user,
+                        commission=commission, new_acquisition=matched_acquisition, changed_by=user,
                         reason=row.get("attribution_evidence") or "Vínculo por correspondência exata da referência externa de aquisição."
                     )
-                updated += 1
-                continue
+                imported += 1
 
-            commission = Commission.objects.create(
-                user=user, external_id=external_id, source=source, acquisition=matched_acquisition,
-                marketplace=marketplace, product=product, campaign=campaign, channel=channel,
-                amount=amount, sale_date=sale_date, approved_at=approved_at,
-                status=row["status"], attribution_evidence=row.get("attribution_evidence", ""), notes=row.get("notes", "")
+            platform_key = slugify(source_market or "geral")[:80]
+            record_provenance(
+                commission,
+                user=user,
+                source_system="ltv_commission_import",
+                platform=platform_key,
+                entity_type="commission",
+                external_id=external_id,
+                import_batch_reference=str(batch.pk),
+                source_reference=f"ltv.ImportBatch:{batch.pk}:linha:{row_number}",
+                payload={
+                    "external_id": external_id,
+                    "amount": str(amount),
+                    "sale_date": sale_date.isoformat(),
+                    "status": row["status"],
+                    "acquisition_id": commission.acquisition_id,
+                },
             )
-            if matched_acquisition:
-                AttributionHistory.objects.create(
-                    commission=commission, new_acquisition=matched_acquisition, changed_by=user,
-                    reason=row.get("attribution_evidence") or "Vínculo por correspondência exata da referência externa de aquisição."
+            if commission.acquisition_id:
+                create_data_relationship(
+                    commission.acquisition,
+                    commission,
+                    user=user,
+                    relationship_type="acquisition_commission",
+                    match_method="internal_fk",
+                    evidence_reference=f"ltv.Commission.acquisition_id={commission.acquisition_id}",
                 )
-            imported += 1
         batch.imported_rows = imported
         batch.updated_rows = updated
         batch.skipped_rows = skipped

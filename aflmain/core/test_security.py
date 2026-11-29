@@ -56,7 +56,7 @@ class TOTPPrimitiveTests(TestCase):
     def test_provisioning_uri_is_standard_otpauth_totp(self):
         uri = provisioning_uri("JBSWY3DPEHPK3PXP", "pessoa@example.com")
         self.assertTrue(uri.startswith("otpauth://totp/"))
-        self.assertIn("issuer=AffiliMetrics", uri)
+        self.assertIn("issuer=Scallora", uri)
         self.assertIn("algorithm=SHA1", uri)
         self.assertIn("digits=6", uri)
         self.assertIn("period=30", uri)
@@ -65,7 +65,7 @@ class TOTPPrimitiveTests(TestCase):
 @override_settings(
     TOTP_ENCRYPTION_KEY=TEST_TOTP_KEY,
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-    DEFAULT_FROM_EMAIL="AffiliMetrics <no-reply@example.test>",
+    DEFAULT_FROM_EMAIL="Scallora <no-reply@example.test>",
 )
 class AccountSecurityTests(TestCase):
     def setUp(self):
@@ -108,7 +108,7 @@ class AccountSecurityTests(TestCase):
             "device_label": "Notebook pessoal",
         })
         self.assertEqual(response.status_code, 302)
-        self.assertIn("affilimetrics_trusted_device", response.cookies)
+        self.assertIn("scallora_trusted_device", response.cookies)
         device = TrustedDevice.objects.get(owner=self.user, device_type="BROWSER")
         self.assertEqual(device.label, "Notebook pessoal")
 

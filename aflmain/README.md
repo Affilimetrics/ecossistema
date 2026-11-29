@@ -1,4 +1,18 @@
-# Afillimetrics — Ecossistema de Automação para Afiliados
+# Scallora — Ecossistema de Automação para Afiliados
+
+
+## Atualização 27/11/2026 — Issue 04 e marca Scallora
+
+- A Issue 04 adiciona a camada de proveniência/identidade e vínculos comprovados em `core.DataProvenance` e `core.DataRelationship`, pela migration `core/0013_data_provenance_and_relationships.py`. Ela não substitui os modelos originais dos apps nem faz backfill por suposição.
+- A documentação canônica do inventário, adaptadores, identidades e limitações está em `docs/MODELO_CANONICO_DADOS.md`; a rastreabilidade dos testes está em `docs/TESTES.md`.
+- O nome do projeto é **Scallora**. O pacote de distribuição foi renomeado para `Scallora/`; os títulos, serviço de deploy, branding desktop e namespaces locais foram atualizados.
+- O pacote Python `aflmain` permanece como identificador técnico usado pelos entrypoints Django/WSGI/ASGI e pelo comando Gunicorn. Não é nome comercial. Não o renomeie sem uma migração coordenada de imports e deploy.
+- A renomeação invalida tokens assinados anteriormente emitidos pela API desktop. O aplicativo novo usa `ScalloraDesktop` no Windows Credential Manager, `QSettings("Scallora", "Desktop")` e `%LOCALAPPDATA%\\Scallora`; credenciais do Windows, preferências de tema/sidebar e perfil de navegador antigos não são migrados automaticamente. Será necessário autenticar novamente e, se aplicável, refazer o login do coletor Mercado Livre.
+- O cookie de dispositivo confiável passa a usar o nome `scallora_trusted_device`; navegadores podem solicitar novo reconhecimento de dispositivo. A configuração TOTP já registrada no servidor não é apagada pela renomeação.
+- O serviço `name: scallora` em `render.yaml` é um identificador de infraestrutura: confirme/renomeie o serviço já existente no painel do provedor antes do deploy. Alterar YAML não garante renomear recursos externos já provisionados.
+- A migration 0013 e os testes Django ainda precisam ser validados com as dependências instaladas. Execute `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python manage.py migrate --plan`, `python manage.py migrate` e `run_tests.cmd all`.
+
+**Commit previsto da Issue 04:** `refactor(data): estabelecer modelo canônico e proveniência`. O ZIP não contém `.git`, por isso nenhum commit foi criado nesta entrega.
 
 ## Atualização 26/11/2026 — Issue 03: metas, preferências e onboarding
 
@@ -95,13 +109,13 @@ Trocas de página agora exibem blur discreto + spinner central. Estados de execu
 
 ## Documentação anterior
 
-# Afillimetrics — Smart Affiliate Bot
+# Scallora — Smart Affiliate Bot
 
 > Plataforma Django para coleta de produtos e links de afiliado, organização de ofertas e futura distribuição por Telegram/WhatsApp, com arquitetura preparada para múltiplos marketplaces.
 
 ## Visão geral
 
-O Afillimetrics usa o Django como centro operacional. O Selenium/Chrome é responsável somente pela automação do marketplace; os resultados são persistidos no banco e podem alimentar o gerador de ofertas e os canais de divulgação.
+O Scallora usa o Django como centro operacional. O Selenium/Chrome é responsável somente pela automação do marketplace; os resultados são persistidos no banco e podem alimentar o gerador de ofertas e os canais de divulgação.
 
 ```text
 Usuário
@@ -217,7 +231,7 @@ Depois de instalar as dependências, execute:
 python manage.py migrate
 ```
 
-Isso cria as tabelas nativas do Django (`auth_user`, sessões, migrations etc.) e as tabelas do Afillimetrics.
+Isso cria as tabelas nativas do Django (`auth_user`, sessões, migrations etc.) e as tabelas do Scallora.
 
 Se aparecer:
 
@@ -770,7 +784,7 @@ O projeto suporta PostgreSQL usando `DATABASE_URL`.
 Exemplo:
 
 ```env
-DATABASE_URL=postgresql://usuario:senha@host:5432/afillimetrics
+DATABASE_URL=postgresql://usuario:senha@host:5432/scallora
 ```
 
 O Django escolhe automaticamente o PostgreSQL quando essa variável existe. Sem ela, o desenvolvimento local usa SQLite.
@@ -952,7 +966,7 @@ Isso mantém o coletor independente dos canais de divulgação e evita acoplamen
 
 # Licença / uso
 
-Projeto destinado ao uso privado e desenvolvimento da plataforma Afillimetrics. Verifique os termos de uso e as políticas dos marketplaces e provedores de mensagens antes de operar automações em produção.
+Projeto destinado ao uso privado e desenvolvimento da plataforma Scallora. Verifique os termos de uso e as políticas dos marketplaces e provedores de mensagens antes de operar automações em produção.
 
 ## Política de captura de links de afiliado
 
@@ -1094,18 +1108,18 @@ Como o projeto ainda não possui métricas reais de clique/conversão por produt
 - Paginação permanece independente por alvo e volta à página 1 quando os resultados se esgotam.
 
 
-## Aplicativo desktop Skallora (integração)
+## Aplicativo desktop Scallora (integração)
 
 O projeto agora inclui o cliente Windows em `desktop_app/` e uma API autenticada em `/api/desktop/`. A documentação detalhada de arquitetura, integração Mercado Livre, uso da Central Magalu, build e limitações está em `docs/IMPLEMENTACAO_DESKTOP.md`.
 
-A pasta `desktop_app/integrations/mercado_livre/mercado_livre_busca.py` mantém o script Mercado Livre recebido como anexo, sem alterações. Para compilar no Windows, execute `desktop_app/build_windows.bat` e distribua a pasta `desktop_app/dist/Skallora/` completa.
+A pasta `desktop_app/integrations/mercado_livre/mercado_livre_busca.py` mantém o script Mercado Livre recebido como anexo, sem alterações. Para compilar no Windows, execute `desktop_app/build_windows.bat` e distribua a pasta `desktop_app/dist/Scallora/` completa.
 
 **Nota sobre banco:** esta versão inclui as migrations versionadas `core/migrations/0001` até `0009`, incluindo a tabela `PerfilUsuario` e o modelo `ProgressoColeta`. Em instalações existentes, faça backup do banco e execute `python manage.py migrate`. Não use `flush` nem apague `db.sqlite3` para resolver falhas de migration.
 
 
 # 25. Tráfego Pago (TPB) — integração Meta Ads
 
-O módulo vem do ZIP `TPB---Ferramenta-isolada-by-Scallora-main`, versão atual enviada em 16/11/2026, e está integrado ao mesmo Django, autenticação e banco do Afillimetrics.
+O módulo vem do ZIP `TPB---Ferramenta-isolada-by-Scallora-main`, versão atual enviada em 16/11/2026, e está integrado ao mesmo Django, autenticação e banco do Scallora.
 
 ## 25.1 Navegação e rotas
 
@@ -1122,7 +1136,7 @@ A sidebar tem o agrupador recolhível **Avançado**. Ao expandi-lo, aparece **Tr
 | `/trafego-pago/metricas/` | Insights agregados dos últimos 30 dias |
 | `/trafego-pago/auth/meta/desconectar/` | Remove a conexão local (POST) |
 
-As rotas do módulo usam o namespace `ads_manager:`. O login é o do Afillimetrics (`/login/`); o cadastro e as sessões independentes do protótipo TPB não foram incorporados.
+As rotas do módulo usam o namespace `ads_manager:`. O login é o do Scallora (`/login/`); o cadastro e as sessões independentes do protótipo TPB não foram incorporados.
 
 ## 25.2 Fonte única das campanhas
 

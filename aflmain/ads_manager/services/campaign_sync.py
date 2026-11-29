@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from core.data_provenance import record_provenance, create_data_relationship
 
 from ads_manager.models import Campaign
 from ads_manager.providers.meta_provider import MetaAdsProvider
@@ -30,12 +31,22 @@ def synchronize_campaigns(connection, account, *, force=False):
     synchronized_ids = []
 
     with transaction.atomic():
+        record_provenance(
+            account,
+            user=connection.user,
+            source_system="meta_ads_api",
+            platform="meta",
+            entity_type="ad_account",
+            external_id=account.external_id,
+            source_reference=f"ads_manager.AdAccount:{account.pk}",
+            payload={"name": account.name, "currency": account.currency, "timezone": account.timezone_name},
+        )
         for item in remote_campaigns:
             external_id = str(item.get("id") or "").strip()
             if not external_id:
                 continue
             synchronized_ids.append(external_id)
-            Campaign.objects.update_or_create(
+            campaign, _ = Campaign.objects.update_or_create(
                 ad_account=account,
                 external_id=external_id,
                 defaults={
@@ -48,6 +59,25 @@ def synchronize_campaigns(connection, account, *, force=False):
                     "external_created_at": parse_datetime(item.get("created_time") or "") if item.get("created_time") else None,
                     "synced_at": now,
                 },
+            )
+            record_provenance(
+                campaign,
+                user=connection.user,
+                source_system="meta_ads_api",
+                platform="meta",
+                entity_type="ad_campaign",
+                external_id=external_id,
+                source_reference=f"ads_manager.AdAccount:{account.pk}/campaign:{external_id}",
+                import_batch_reference=f"ad-account:{account.external_id}",
+                payload={key: item.get(key) for key in ("id", "name", "objective", "status", "effective_status", "daily_budget", "lifetime_budget", "created_time")},
+            )
+            create_data_relationship(
+                account,
+                campaign,
+                user=connection.user,
+                relationship_type="account_campaign",
+                match_method="internal_fk",
+                evidence_reference=f"ads_manager.Campaign.ad_account_id={account.pk}",
             )
 
         existing = Campaign.objects.filter(ad_account=account)

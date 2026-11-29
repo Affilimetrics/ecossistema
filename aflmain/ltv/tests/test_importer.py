@@ -9,6 +9,7 @@ from django.utils import timezone
 from ltv.models import (
     Acquisition, Campaign, Commission, ImportBatch, Marketplace, Product,
 )
+from core.models import DataProvenance, DataRelationship
 from ltv.services.importer import (
     _get_related, _parse_money, commit_import, preview_import,
 )
@@ -70,3 +71,10 @@ class ImportCommitTests(TestCase):
         self.assertEqual(commission.acquisition_id, self.acquisition.pk)
         self.assertEqual(Product.objects.filter(user=self.user, name="Produto A").count(), 1)
         self.assertEqual(Campaign.objects.filter(user=self.user, name="Campanha A").count(), 1)
+        self.assertEqual(DataProvenance.objects.filter(
+            user=self.user, source_system="ltv_commission_import", external_id="order-100"
+        ).count(), 1)
+        self.assertTrue(DataRelationship.objects.filter(
+            user=self.user, relationship_type="acquisition_commission",
+            target_object_id=commission.pk,
+        ).exists())

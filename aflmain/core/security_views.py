@@ -46,7 +46,7 @@ from .security import (
 )
 
 User = get_user_model()
-TRUSTED_DEVICE_COOKIE = "affilimetrics_trusted_device"
+TRUSTED_DEVICE_COOKIE = "scallora_trusted_device"
 PENDING_SESSION_KEYS = (
     "pending_2fa_user_id",
     "pending_2fa_next",

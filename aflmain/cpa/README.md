@@ -1,4 +1,8 @@
-# CPA Manager — módulo integrado ao Afillimetrics / Skallora
+# CPA Manager — módulo integrado ao Scallora
+
+
+### Proveniência — Issue 04
+A importação registra `PerformanceRecord` como agregado diário. Quando há ID externo, ele é usado como identidade; a campanha se relaciona ao registro pela FK persistida. Isso não cria eventos individuais de clique/visitante/conversão nem vincula automaticamente comissões LTV/ROI. Consulte `../docs/MODELO_CANONICO_DADOS.md`.
 
 O CPA Manager é um aplicativo Django instalado no projeto principal. Ele registra e analisa investimento em mídia, cliques, conversões e impressões, com foco em CPC e CPA. Seu dashboard e o resumo da Home usam a mesma função de agregação e as mesmas tabelas.
 

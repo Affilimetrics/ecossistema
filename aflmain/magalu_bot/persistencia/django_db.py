@@ -1,6 +1,9 @@
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 from django.utils import timezone
+from django.db import transaction
+from django.utils.text import slugify
+from core.data_provenance import build_deduplication_key, record_provenance, create_data_relationship
 from core.models import Produto, Afiliado, Execucao, LogExecucao, HistoricoPreco, ProgressoColeta
 
 
@@ -48,30 +51,71 @@ def salvar_produto_resultado(execucao_id, categoria, url_produto, dados, numero=
     comissao_porcentagem = decimal_or_none(dados.get("comissao_porcentagem")) or Decimal("0.00")
     comissao_valor = decimal_or_none(dados.get("comissao_valor")) or Decimal("0.00")
 
-    produto, _ = Produto.objects.update_or_create(
-        owner_id=owner_id,
-        url_produto=url_produto,
-        defaults={
-            "marketplace": dados.get("marketplace") or "MAGALU",
-            "categoria": categoria or "",
-            "nome": nome,
-            "preco_anterior": preco_anterior,
-            "preco_atual": preco_atual,
-            "imagem_url": dados.get("imagem_url") or "",
-            "comissao_porcentagem": comissao_porcentagem,
-            "comissao_valor": comissao_valor,
-        },
-    )
-    Afiliado.objects.update_or_create(
-        produto=produto,
-        defaults={"link_afiliado": link, "status": status},
-    )
-    if preco_atual is not None:
-        HistoricoPreco.objects.create(produto=produto, preco=preco_atual)
-    if execucao_id:
-        Execucao.objects.filter(pk=execucao_id).update(
-            produtos_processados=numero or 0,
+    with transaction.atomic():
+        produto, _ = Produto.objects.update_or_create(
+            owner_id=owner_id,
+            url_produto=url_produto,
+            defaults={
+                "marketplace": dados.get("marketplace") or "MAGALU",
+                "categoria": categoria or "",
+                "nome": nome,
+                "preco_anterior": preco_anterior,
+                "preco_atual": preco_atual,
+                "imagem_url": dados.get("imagem_url") or "",
+                "comissao_porcentagem": comissao_porcentagem,
+                "comissao_valor": comissao_valor,
+            },
         )
+        afiliado, _ = Afiliado.objects.update_or_create(
+            produto=produto,
+            defaults={"link_afiliado": link, "status": status},
+        )
+
+        # Só existe proveniência quando há proprietário identificável.
+        # A URL do produto é a mesma identidade estável usada pelo modelo.
+        if produto.owner_id:
+            platform = slugify(produto.marketplace or "")[:80]
+            record_provenance(
+                produto,
+                user=produto.owner,
+                source_system="collector_catalog",
+                platform=platform,
+                entity_type="product",
+                deduplication_key=build_deduplication_key(url_produto=produto.url_produto),
+                source_reference=produto.url_produto[:500],
+                payload={
+                    "marketplace": produto.marketplace,
+                    "categoria": produto.categoria,
+                    "nome": produto.nome,
+                    "preco_atual": str(produto.preco_atual or ""),
+                },
+            )
+            if link:
+                record_provenance(
+                    afiliado,
+                    user=produto.owner,
+                    source_system="affiliate_link_capture",
+                    platform=platform,
+                    entity_type="affiliate_link",
+                    deduplication_key=build_deduplication_key(product_id=produto.pk, relation="affiliate_link"),
+                    source_reference=f"core.Afiliado:{afiliado.pk}",
+                    payload={"link_afiliado": link, "status": status},
+                )
+                create_data_relationship(
+                    produto,
+                    afiliado,
+                    user=produto.owner,
+                    relationship_type="product_link",
+                    match_method="internal_fk",
+                    evidence_reference=f"core.Afiliado.produto_id={produto.pk}",
+                )
+
+        if preco_atual is not None:
+            HistoricoPreco.objects.create(produto=produto, preco=preco_atual)
+        if execucao_id:
+            Execucao.objects.filter(pk=execucao_id).update(
+                produtos_processados=numero or 0,
+            )
     return produto
 
 

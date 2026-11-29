@@ -6,7 +6,7 @@ from . import security_views
 
 
 urlpatterns = [
-    # API autenticada para o aplicativo desktop Skallora.
+    # API autenticada para o aplicativo desktop Scallora.
     path("api/desktop/login/", desktop_api.desktop_login, name="desktop_api_login"),
     path("api/desktop/me/", desktop_api.desktop_me, name="desktop_api_me"),
     path("api/desktop/dashboard/", desktop_api.desktop_dashboard, name="desktop_api_dashboard"),

@@ -2,7 +2,7 @@
 
 # ROI Manager
 
-Aplicação web independente para controle financeiro de operações de afiliados. O projeto organiza investimentos, comissões, produtos e campanhas, calcula o retorno sobre investimento (ROI) e oferece rotinas locais de importação CSV e despesas recorrentes. Foi estruturado para funcionar isoladamente agora e permitir integração futura com o ecossistema Skallora.
+Aplicação web independente para controle financeiro de operações de afiliados. O projeto organiza investimentos, comissões, produtos e campanhas, calcula o retorno sobre investimento (ROI) e oferece rotinas locais de importação CSV e despesas recorrentes. Foi estruturado para funcionar isoladamente agora e permitir integração futura com o ecossistema Scallora.
 
 > **Ambiente documentado:** Windows 10/11, Prompt de Comando (CMD), Python 3.11 ou superior e Django 5.2.
 

@@ -1,4 +1,5 @@
 import csv
+import hashlib
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from django.contrib import messages
@@ -7,6 +8,7 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from core.data_provenance import build_deduplication_key, record_provenance, find_provenance_target
 from .forms import ExpenseForm, CommissionForm, ProductForm, CampaignForm
 from .models import Expense, Commission, Product, Campaign, Marketplace, Channel, FinancialAudit, AutomationSettings, RecurringExpense, AutomationEvent
 from .services.indicadores import dashboard_metrics
@@ -159,26 +161,49 @@ def export_commissions(request):
 def import_expenses(request):
     report = None
     session_key = "roi_expense_import_preview"
+    source_meta_key = "roi_expense_import_source"
 
     if request.method == "POST" and request.POST.get("confirmar") == "1":
         preview_rows = request.session.get(session_key, [])
-        if not preview_rows:
-            messages.error(request, "A prévia expirou. Envie o arquivo novamente.")
+        source_meta = request.session.get(source_meta_key, {})
+        file_digest = str(source_meta.get("sha256") or "")
+        if not preview_rows or len(file_digest) != 64:
+            messages.error(request, "A prévia ou a referência do arquivo expirou. Envie o arquivo novamente.")
         else:
-            objects = [
-                Expense(
-                    user=request.user,
-                    description=row["descricao"],
-                    amount=Decimal(row["valor"]),
-                    date=date.fromisoformat(row["data"]),
-                    category=row["categoria"],
-                )
-                for row in preview_rows
-            ]
+            imported_count = skipped_count = 0
             with transaction.atomic():
-                Expense.objects.bulk_create(objects)
+                for row_number, row in enumerate(preview_rows, start=2):
+                    dedupe_key = build_deduplication_key(file_sha256=file_digest, row_number=row_number, entity="financeiro.Expense")
+                    existing = find_provenance_target(
+                        user=request.user,
+                        source_system="roi_manual_expense_csv",
+                        entity_type="expense",
+                        deduplication_key=dedupe_key,
+                    )
+                    if existing is not None:
+                        skipped_count += 1
+                        continue
+                    expense = Expense.objects.create(
+                        user=request.user,
+                        description=row["descricao"],
+                        amount=Decimal(row["valor"]),
+                        date=date.fromisoformat(row["data"]),
+                        category=row["categoria"],
+                    )
+                    record_provenance(
+                        expense,
+                        user=request.user,
+                        source_system="roi_manual_expense_csv",
+                        entity_type="expense",
+                        deduplication_key=dedupe_key,
+                        import_batch_reference=file_digest,
+                        source_reference=f"{source_meta.get('filename', 'arquivo.csv')}#linha={row_number}",
+                        payload={"description": expense.description, "amount": str(expense.amount), "date": expense.date.isoformat(), "category": expense.category},
+                    )
+                    imported_count += 1
             request.session.pop(session_key, None)
-            messages.success(request, f"{len(objects)} investimento(s) importado(s) com sucesso.")
+            request.session.pop(source_meta_key, None)
+            messages.success(request, f"{imported_count} investimento(s) importado(s); {skipped_count} linha(s) já processada(s).")
             return redirect("roi:expenses")
 
     elif request.method == "POST" and request.FILES.get("arquivo"):
@@ -187,7 +212,9 @@ def import_expenses(request):
             messages.error(request, "Arquivo excede o limite de 2 MB.")
         else:
             try:
-                decoded = uploaded.read().decode("utf-8-sig")
+                raw_content = uploaded.read()
+                file_digest = hashlib.sha256(raw_content).hexdigest()
+                decoded = raw_content.decode("utf-8-sig")
                 first_line = decoded.splitlines()[0] if decoded.splitlines() else ""
                 delimiter = ";" if first_line.count(";") >= first_line.count(",") else ","
                 reader = csv.DictReader(decoded.splitlines(), delimiter=delimiter)
@@ -221,6 +248,7 @@ def import_expenses(request):
                         errors.append(f"Linha {line}: {exc}")
 
                 request.session[session_key] = valid_rows
+                request.session[source_meta_key] = {"sha256": file_digest, "filename": uploaded.name[:255]}
                 report = {
                     "validos": len(valid_rows),
                     "erros": errors,
@@ -229,6 +257,7 @@ def import_expenses(request):
                 }
             except (UnicodeDecodeError, ValueError, IndexError) as exc:
                 request.session.pop(session_key, None)
+                request.session.pop(source_meta_key, None)
                 messages.error(request, f"Não foi possível validar o CSV: {exc}")
 
     return render(request, "roi/financeiro/import.html", {"report": report})

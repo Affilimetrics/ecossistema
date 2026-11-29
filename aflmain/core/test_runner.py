@@ -14,6 +14,7 @@ ALL_TEST_LABELS = [
     "core.test_security",
     "core.test_profile",
     "core.test_onboarding",
+    "core.test_data_provenance",
     "core.tests",
     "core.test_advanced_tools",
     "core.test_desktop_api",
@@ -27,6 +28,7 @@ ALL_TEST_LABELS = [
     "cpa.tests.test_importer",
     "financeiro.tests.test_frontend",
     "financeiro.tests.test_roi",
+    "financeiro.tests.test_provenance",
     "desktop_app.tests.test_ml_output",
 ]
 
@@ -52,6 +54,18 @@ TEST_SUITES = {
         "description": "Dados pessoais, e-mail, metas, fuso, preferências, senha e foto de perfil.",
         "labels": ["core.test_profile.ProfileTests"],
     },
+    "dados": {
+        "title": "Modelo canônico e proveniência de dados",
+        "description": "Identidade externa, idempotência, vínculos comprovados, qualidade e isolamento entre usuários.",
+        "labels": [
+            "core.test_data_provenance",
+            "core.test_desktop_api",
+            "ads_manager.tests",
+            "cpa.tests.test_importer",
+            "ltv.tests.test_importer",
+            "financeiro.tests.test_provenance",
+        ],
+    },
     "onboarding": {
         "title": "Metas, preferências e onboarding",
         "description": "Preferências iniciais, escolha de experiência, tutoriais configuráveis, conclusão e isolamento por usuário.",
@@ -65,7 +79,7 @@ TEST_SUITES = {
     "core": {
         "title": "Core, dashboard e API Desktop",
         "description": "Fluxos principais, ferramentas avançadas, isolamento de dados e API desktop.",
-        "labels": ["core.tests", "core.test_advanced_tools", "core.test_desktop_api", "core.test_security", "core.test_onboarding", "core.test_testing_portal", "core.test_test_runner"],
+        "labels": ["core.tests", "core.test_advanced_tools", "core.test_desktop_api", "core.test_security", "core.test_onboarding", "core.test_data_provenance", "core.test_testing_portal", "core.test_test_runner"],
     },
     "magalu": {
         "title": "Magalu e validação de afiliados",
@@ -90,7 +104,7 @@ TEST_SUITES = {
     "roi": {
         "title": "ROI Manager",
         "description": "Cálculos financeiros, interfaces, importação e dimensões por usuário.",
-        "labels": ["financeiro.tests.test_frontend", "financeiro.tests.test_roi"],
+        "labels": ["financeiro.tests.test_frontend", "financeiro.tests.test_roi", "financeiro.tests.test_provenance"],
     },
     "desktop": {
         "title": "Ferramentas Desktop e Mercado Livre",
@@ -119,7 +133,7 @@ def executar_suite_isolada(suite_key: str) -> dict:
         raise ValueError("Suíte de testes desconhecida.")
 
     suite = TEST_SUITES[suite_key]
-    with tempfile.TemporaryDirectory(prefix="affilimetrics-tests-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="scallora-tests-") as temp_dir:
         database_file = Path(temp_dir) / "isolated.sqlite3"
         env = os.environ.copy()
         env["DATABASE_URL"] = _sqlite_database_url(database_file)

@@ -1,4 +1,4 @@
-# Initial schema for the LTV Manager module integrated into Afillimetrics / Skallora.
+# Initial schema for the LTV Manager module integrated into Scallora.
 import decimal
 import django.core.validators
 import django.db.models.deletion

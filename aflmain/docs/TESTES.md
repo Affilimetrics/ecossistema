@@ -1,4 +1,4 @@
-# Plano e execução de testes — AffiliMetrics
+# Plano e execução de testes — Scallora
 
 **Atualizado em:** 26/11/2026  
 **Escopo desta revisão:** Issues 01, 02 e 03 do roadmap — cadastro, perfil, autenticação, TOTP, dispositivos confiáveis, bloqueio de tentativas, recuperação de acesso, metas, preferências e onboarding.
@@ -187,3 +187,45 @@ Ao adicionar uma funcionalidade, inclua o teste novo na suíte apropriada, atual
 - O teste deve criar seus próprios dados e não depender de ordem de execução.
 - Prefira `TestCase` quando houver interação com banco e `SimpleTestCase` para funções sem banco.
 - Garanta que dados de um usuário não sejam visíveis, alteráveis ou excluídos por outro usuário.
+
+## 11. Matriz de testes — Issue 04: modelo canônico e proveniência
+
+| Área / critério | Teste incluído |
+|---|---|
+| Mesma identidade externa no mesmo objeto é idempotente | `DataProvenanceTests.test_same_external_identity_is_idempotent_for_same_business_record` |
+| Não reatribuir ID externo a outro objeto | `DataProvenanceTests.test_external_identity_cannot_be_reassigned_to_another_record` |
+| Escopo de fonte/plataforma e conta | `DataProvenanceTests.test_external_identity_is_scoped_by_source_and_platform`, `test_queries_are_scoped_to_user`, `test_user_cannot_register_anothers_record` |
+| Não inventar dedupe sem ID/chave estável | `DataProvenanceTests.test_missing_external_identity_does_not_create_an_invented_dedupe_key`, `test_invalid_deduplication_key_is_rejected` |
+| Consulta por identidade exata e estado de qualidade | `DataProvenanceTests.test_explicit_deduplication_key_can_be_looked_up_without_value_matching`, `test_duplicate_status_must_point_to_canonical_record_in_same_account`, `test_quality_summary_reports_counts_for_current_user` |
+| Proveniência do catálogo Magalu e link afiliado | `DataProvenanceTests.test_collector_persists_product_and_affiliate_link_provenance` |
+| Ingestão desktop com proveniência do produto/link e FK | `DesktopApiTests.test_desktop_product_ingest_records_provenance_and_affiliate_relation` em `core.test_desktop_api` |
+| Vínculo com FK, evidência, escopo e autorrelacionamento | suíte `DataRelationshipTests` em `core.test_data_provenance` |
+| Remoção de metadados quando o objeto de negócio é excluído | `DataRelationshipTests.test_deleting_business_record_removes_generic_metadata` |
+| Conta/campanha do TPB vindas da Meta | teste de sincronização com mock em `ads_manager.tests` |
+| Importação CPA e vínculo campanha → agregado | `ImportProvenanceTests.test_confirmed_csv_row_creates_aggregate_provenance_and_campaign_relation` em `cpa.tests.test_importer` |
+| Comissão LTV, ID externo e aquisição vinculada somente por FK exata | `ltv.tests.test_importer` — casos de proveniência adicionados à suíte de importação |
+| Despesa ROI automática/manual com identidade hash de arquivo + linha; pedido/transação da comissão | `ROIImportProvenanceTests` em `financeiro.tests.test_provenance` e `test_manual_expense_import_uses_file_and_row_and_is_idempotent` |
+| Linhas iguais de despesas preservadas como eventos importados separados | `ROIImportProvenanceTests.test_identical_expense_rows_remain_distinct_by_file_line_identity` |
+
+**Comandos isolados recomendados:**
+
+Na página de desenvolvimento **`/desenvolvimento/testes/`**, a suíte **Dados** (chave interna `dados`) reúne os testes da camada central e dos adaptadores Magalu, Desktop, TPB/Meta, CPA, LTV e ROI. A suíte fica disponível somente em `DEBUG=True` e executa em SQLite temporário; não deve ser habilitada em produção.
+
+```bat
+run_tests.cmd core.test_data_provenance
+run_tests.cmd cpa.tests.test_importer
+run_tests.cmd ltv.tests.test_importer
+run_tests.cmd ads_manager.tests
+run_tests.cmd financeiro.tests.test_provenance
+run_tests.cmd all
+```
+
+**Estado de execução em 27/11/2026:** testes foram adicionados e registrados no executor, mas não foram executados nesta sessão por ausência de Django no ambiente. AST/sintaxe Python não substitui execução Django, criação real do banco, verificação de migration ou comportamento transacional. Não marcar os casos como aprovados até executar os comandos em ambiente com dependências instaladas.
+
+### Escopo que estes testes não provam
+
+- Não testam chamadas reais à API Meta nem credenciais de produção; integração externa é mockada.
+- Não criam eventos individuais de clique, visitante, venda ou conversão que não existem nos modelos atuais.
+- Não provam conciliação financeira entre os modelos ROI/LTV/CPA. Essa regra depende das decisões de negócio e integrações das Issues 05 e 06.
+- Não fazem backfill histórico nem provam que arquivos antigos sem identificador possam ser deduplicados com segurança.
+

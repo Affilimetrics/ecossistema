@@ -1,5 +1,9 @@
 from django.db import models
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
 from django.conf import settings
+from django.utils import timezone
+from django.core.validators import MinValueValidator, MaxValueValidator
 from decimal import Decimal, ROUND_HALF_UP
 from .fields import EncryptedTextField
 
@@ -480,3 +484,209 @@ class SecurityEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_type} ({self.owner_id or 'sem conta'})"
+
+
+class DataProvenance(models.Model):
+    """Identidade e linhagem de um registro recebido de uma origem externa.
+
+    O registro de negócio continua pertencendo ao app de origem. Esta tabela
+    guarda somente a identidade externa, a proveniência e o estado de qualidade.
+    Não armazena o payload completo nem substitui o modelo relacionado.
+    """
+
+    QUALITY_STATUSES = (
+        ("imported", "Importado, ainda não confirmado"),
+        ("confirmed", "Confirmado"),
+        ("pending", "Pendente de validação"),
+        ("invalid", "Inválido"),
+        ("duplicate", "Duplicado"),
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="data_provenance",
+    )
+    source_system = models.SlugField(max_length=80, help_text="Código estável da origem que forneceu o registro.")
+    platform = models.SlugField(max_length=80, blank=True, default="", help_text="Marketplace ou plataforma, quando identificável.")
+    entity_type = models.SlugField(max_length=60, help_text="Tipo do objeto na origem, por exemplo product ou commission.")
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveBigIntegerField()
+    content_object = GenericForeignKey("content_type", "object_id")
+
+    external_id = models.CharField(max_length=180, blank=True, default="")
+    deduplication_key = models.CharField(max_length=64, blank=True, default="", help_text="SHA-256 de uma identidade estável fornecida explicitamente.")
+    import_batch_reference = models.CharField(max_length=100, blank=True, default="")
+    source_reference = models.CharField(max_length=500, blank=True, default="")
+    payload_sha256 = models.CharField(max_length=64, blank=True, default="")
+
+    quality_status = models.CharField(max_length=16, choices=QUALITY_STATUSES, default="imported", db_index=True)
+    quality_note = models.TextField(blank=True, default="")
+    duplicate_of = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="duplicates",
+    )
+
+    first_seen_at = models.DateTimeField(default=timezone.now)
+    last_seen_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-last_seen_at", "-pk"]
+        indexes = [
+            models.Index(fields=["user", "source_system", "entity_type"], name="core_dp_user_source_idx"),
+            models.Index(fields=["user", "quality_status"], name="core_dp_user_quality_idx"),
+            models.Index(fields=["content_type", "object_id"], name="core_dp_object_ref_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "source_system", "platform", "entity_type", "external_id"],
+                condition=~models.Q(external_id=""),
+                name="core_dp_extid_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "source_system", "platform", "entity_type", "deduplication_key"],
+                condition=~models.Q(deduplication_key=""),
+                name="core_dp_dedupe_uniq",
+            ),
+        ]
+        verbose_name = "proveniência de dado"
+        verbose_name_plural = "proveniências de dados"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        from core.data_provenance import resolve_record_owner_id
+
+        super().clean()
+        if self.content_object is None:
+            raise ValidationError({"object_id": "O registro de origem precisa existir."})
+        record_owner_id = resolve_record_owner_id(self.content_object)
+        if not self.user_id or record_owner_id != self.user_id:
+            raise ValidationError("A proveniência e o registro de negócio precisam pertencer ao mesmo usuário.")
+        if self.duplicate_of_id:
+            if self.duplicate_of.user_id != self.user_id:
+                raise ValidationError({"duplicate_of": "O registro canônico pertence a outro usuário."})
+            same_scope = (
+                self.duplicate_of.source_system == self.source_system
+                and self.duplicate_of.platform == self.platform
+                and self.duplicate_of.entity_type == self.entity_type
+                and self.duplicate_of.content_type_id == self.content_type_id
+            )
+            if not same_scope:
+                raise ValidationError({"duplicate_of": "O registro canônico precisa pertencer à mesma fonte, plataforma, entidade e tipo de objeto."})
+            if self.duplicate_of_id == self.pk or self.duplicate_of.quality_status == "duplicate":
+                raise ValidationError({"duplicate_of": "A referência deve apontar para outro registro não duplicado."})
+            if self.quality_status != "duplicate":
+                raise ValidationError({"quality_status": "Defina o estado como duplicado ao informar duplicate_of."})
+        elif self.quality_status == "duplicate":
+            raise ValidationError({"duplicate_of": "Informe o registro canônico que originou esta classificação de duplicidade."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean(validate_unique=False, validate_constraints=False)
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        identity = self.external_id or self.deduplication_key[:12] or f"obj:{self.object_id}"
+        return f"{self.source_system}/{self.entity_type}: {identity}"
+
+
+class DataRelationship(models.Model):
+    """Vínculo explícito entre dois objetos, sempre com evidência rastreável."""
+
+    RELATIONSHIP_TYPES = (
+        ("product_link", "Produto → link de afiliado"),
+        ("product_click", "Produto → clique"),
+        ("click_visitor", "Clique → visitante"),
+        ("click_conversion", "Clique → conversão"),
+        ("visitor_conversion", "Visitante → conversão"),
+        ("conversion_sale", "Conversão → venda"),
+        ("sale_commission", "Venda → comissão"),
+        ("product_sale", "Produto → venda"),
+        ("product_commission", "Produto → comissão"),
+        ("acquisition_commission", "Aquisição → comissão"),
+        ("campaign_performance", "Campanha → agregado de desempenho"),
+        ("account_campaign", "Conta de anúncios → campanha"),
+        ("campaign_conversion", "Campanha → conversão"),
+        ("campaign_commission", "Campanha → comissão"),
+        ("other", "Outro vínculo documentado"),
+    )
+    MATCH_METHODS = (
+        ("external_id", "Identificador externo exato"),
+        ("tracking_code", "Código de rastreamento exato"),
+        ("campaign_id", "Identificador de campanha comprovado"),
+        ("internal_fk", "Chave estrangeira interna persistida"),
+        ("manual_documented", "Atribuição manual documentada"),
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="data_relationships",
+    )
+    source_content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, related_name="data_relationship_sources")
+    source_object_id = models.PositiveBigIntegerField()
+    source_object = GenericForeignKey("source_content_type", "source_object_id")
+    target_content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, related_name="data_relationship_targets")
+    target_object_id = models.PositiveBigIntegerField()
+    target_object = GenericForeignKey("target_content_type", "target_object_id")
+
+    relationship_type = models.CharField(max_length=32, choices=RELATIONSHIP_TYPES)
+    match_method = models.CharField(max_length=24, choices=MATCH_METHODS)
+    evidence_reference = models.CharField(max_length=500, help_text="ID, tracking ou referência documental que sustenta o vínculo.")
+    confidence = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["user", "relationship_type"], name="core_dr_user_type_idx"),
+            models.Index(fields=["source_content_type", "source_object_id"], name="core_dr_source_ref_idx"),
+            models.Index(fields=["target_content_type", "target_object_id"], name="core_dr_target_ref_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "source_content_type", "source_object_id", "target_content_type", "target_object_id", "relationship_type"],
+                name="core_dr_edge_identity_uniq",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(source_content_type=models.F("target_content_type"), source_object_id=models.F("target_object_id")),
+                name="core_dr_no_self_link",
+            ),
+        ]
+        verbose_name = "vínculo entre dados"
+        verbose_name_plural = "vínculos entre dados"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        from core.data_provenance import resolve_record_owner_id
+
+        super().clean()
+        source = self.source_object
+        target = self.target_object
+        if source is None or target is None:
+            raise ValidationError("Os dois registros do vínculo precisam existir.")
+        if source._meta.label_lower == target._meta.label_lower and source.pk == target.pk:
+            raise ValidationError("Um registro não pode ser relacionado a ele próprio.")
+        source_owner = resolve_record_owner_id(source)
+        target_owner = resolve_record_owner_id(target)
+        if not self.user_id or source_owner != self.user_id or target_owner != self.user_id:
+            raise ValidationError("Os dois registros e o vínculo precisam pertencer ao mesmo usuário.")
+        if not self.evidence_reference.strip():
+            raise ValidationError({"evidence_reference": "Informe a evidência que comprova a associação."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean(validate_unique=False, validate_constraints=False)
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.get_relationship_type_display()} ({self.user_id})"

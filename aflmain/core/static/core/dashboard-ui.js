@@ -1,8 +1,8 @@
 (function () {
   const storage = {
-    theme: 'skallora-theme',
-    sidebar: 'skallora-sidebar',
-    advanced: 'skallora-advanced-nav',
+    theme: 'scallora-theme',
+    sidebar: 'scallora-sidebar',
+    advanced: 'scallora-advanced-nav',
   };
 
   function setTheme(theme) {
@@ -79,7 +79,7 @@
       button.addEventListener('click', function () {
         setTheme(document.documentElement.dataset.appTheme === 'dark' ? 'light' : 'dark');
         // Redraw existing Google Charts with colors matching the selected theme.
-        window.dispatchEvent(new Event('skallora:themechange'));
+        window.dispatchEvent(new Event('scallora:themechange'));
       });
     });
 

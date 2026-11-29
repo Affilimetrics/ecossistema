@@ -4,7 +4,7 @@
 
 ## 1. Arquitetura atual
 
-CPA Manager, ROI Manager e LTV Manager estão instalados no mesmo projeto Django Afillimetrics / Skallora, compartilham autenticação central e banco de dados físico. Cada ferramenta, entretanto, conserva modelos, tabelas, regras e rotas namespaced próprios. Não há serviço, banco, settings ou servidor separado para cada uma.
+CPA Manager, ROI Manager e LTV Manager estão instalados no mesmo projeto Django Scallora, compartilham autenticação central e banco de dados físico. Cada ferramenta, entretanto, conserva modelos, tabelas, regras e rotas namespaced próprios. Não há serviço, banco, settings ou servidor separado para cada uma.
 
 A integração entre a Home e cada módulo é feita por serviços internos, com uma fonte de dados por métrica: CPA usa `cpa.analytics.build_dashboard_data`; ROI usa `financeiro.services.indicadores.dashboard_metrics`; LTV usa `ltv.analytics.metrics.dashboard_metrics`. A Home não persiste cópias dos valores.
 

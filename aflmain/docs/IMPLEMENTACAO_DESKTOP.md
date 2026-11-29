@@ -1,4 +1,4 @@
-# Implementação do Skallora Desktop — arquitetura, integração e operação
+# Implementação do Scallora Desktop — arquitetura, integração e operação
 
 > Esta documentação descreve o que foi adicionado nesta entrega, os limites que permanecem e o procedimento para executar e compilar no Windows. O desktop é uma nova interface de operação; o Django continua sendo a fonte central de dados.
 
@@ -32,7 +32,7 @@ aflmain/
 │   │   └── README_ORIGINAL.md       # documentação original preservada
 │   ├── tests/test_ml_output.py
 │   ├── requirements.txt
-│   ├── Skallora.spec
+│   ├── Scallora.spec
 │   ├── build_windows.bat
 │   └── README.md
 └── docs/
@@ -121,7 +121,7 @@ O aplicativo inicia um processo filho do próprio programa (`--ml-child`) e entr
 O perfil persistente é criado em:
 
 ```text
-%LOCALAPPDATA%\Skallora\mercado_livre\ml_session_cache
+%LOCALAPPDATA%\Scallora\mercado_livre\ml_session_cache
 ```
 
 ### 5.2 Importação dos produtos
@@ -201,10 +201,10 @@ cd desktop_app
 O resultado esperado é:
 
 ```text
-desktop_app/dist/Skallora/Skallora.exe
+desktop_app/dist/Scallora.exe
 ```
 
-Distribua a pasta `dist/Skallora` inteira, não apenas o executável. O build usa PyInstaller em modo `onedir`, que facilita diagnosticar dependências nativas de Qt/Playwright.
+Distribua a pasta `dist/Scallora` inteira, não apenas o executável. O build usa PyInstaller em modo `onedir`, que facilita diagnosticar dependências nativas de Qt/Playwright.
 
 ## 8. Testes disponíveis
 

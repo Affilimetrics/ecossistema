@@ -37,7 +37,7 @@ class APIClient:
                 timeout=self.timeout,
             )
         except requests.RequestException as exc:
-            raise APIError(f"Não foi possível conectar ao Skallora: {exc}") from exc
+            raise APIError(f"Não foi possível conectar ao Scallora: {exc}") from exc
         try:
             data = response.json()
         except ValueError as exc:

@@ -15,6 +15,7 @@ from .analytics import build_dashboard_data
 from .forms import CampaignForm, PerformanceRecordForm, ImportUploadForm, IntegrationTokenForm
 from .models import Campaign, PerformanceRecord, ImportBatch, Platform, Channel, IntegrationToken
 from .services.importer import read_rows, json_safe_rows, imported_dimension
+from core.data_provenance import record_provenance, create_data_relationship
 
 
 @login_required
@@ -155,7 +156,7 @@ def import_view(request):
                     ).select_related("campaign"):
                         existing_records[(source, existing.external_id)] = existing
 
-            for row in batch.preview:
+            for row_number, row in enumerate(batch.preview, start=2):
                 if row.get("errors"):
                     errors += 1; continue
                 platform_name = str(row.get("platform") or "").strip()
@@ -181,17 +182,46 @@ def import_view(request):
                 record = existing_records.get((source_key, ext)) if ext else None
                 values = {"campaign": campaign, "date": datetime.strptime(row["date"], "%Y-%m-%d").date(), "spend": Decimal(row["spend"]), "clicks": int(row["clicks"]), "conversions": int(row["conversions"]), "impressions": row.get("impressions"), "notes": "Importado via arquivo"}
                 if record:
+                    target_record = record
                     changed = any(getattr(record, key) != value for key, value in values.items())
                     if changed:
                         for key, value in values.items(): setattr(record, key, value)
                         record.save(); updated += 1
                     else: ignored += 1
                 else:
-                    new_record = PerformanceRecord.objects.create(user=request.user, source=source_key, external_id=ext, **values)
+                    target_record = PerformanceRecord.objects.create(user=request.user, source=source_key, external_id=ext, **values)
                     if ext:
                         # Mantém a semântica de reimportação mesmo se o mesmo ID aparecer duas vezes no arquivo.
-                        existing_records[(source_key, ext)] = new_record
+                        existing_records[(source_key, ext)] = target_record
                     imported += 1
+
+                platform_key = slugify(platform_name or "generic")[:80]
+                record_provenance(
+                    target_record,
+                    user=request.user,
+                    source_system="cpa_file_import",
+                    platform=platform_key,
+                    entity_type="ad_performance_aggregate",
+                    external_id=ext,
+                    import_batch_reference=str(batch.pk),
+                    source_reference=f"cpa.ImportBatch:{batch.pk}:linha:{row_number}",
+                    payload={
+                        "campaign_id": campaign.pk,
+                        "date": values["date"].isoformat(),
+                        "spend": str(values["spend"]),
+                        "clicks": values["clicks"],
+                        "conversions": values["conversions"],
+                        "impressions": values["impressions"],
+                    },
+                )
+                create_data_relationship(
+                    campaign,
+                    target_record,
+                    user=request.user,
+                    relationship_type="campaign_performance",
+                    match_method="internal_fk",
+                    evidence_reference=f"cpa.PerformanceRecord.campaign_id={campaign.pk}",
+                )
             batch.rows_imported=imported; batch.rows_updated=updated; batch.rows_ignored=ignored; batch.rows_error=errors
             batch.status="confirmed"; batch.confirmed_at=timezone.now(); batch.save()
         messages.success(request, f"Importação concluída: {imported} novos, {updated} atualizados, {ignored} sem alteração e {errors} com erro.")
