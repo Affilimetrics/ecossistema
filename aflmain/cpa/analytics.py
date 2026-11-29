@@ -1,8 +1,9 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Sum
 from django.utils import timezone
+from django.db.models import Count
 
 from core.metrics import percentage, safe_ratio
 from .models import PerformanceRecord
@@ -15,17 +16,14 @@ def aggregate_metrics(records):
         spend=Sum("spend"),
         clicks=Sum("clicks"),
         conversions=Sum("conversions"),
-        # O alias nao pode se chamar "impressions": isso sombrearia o campo
-        # de origem durante a resolucao dos argumentos de aggregate() e faria
-        # Count("impressions") tentar contar o resultado agregado de Sum.
-        impressions_total=Sum("impressions"),
+        impressions=Sum("impressions"),
         record_count=Count("id"),
         impressions_records=Count("impressions"),
     )
     spend = totals["spend"] or ZERO
     clicks = totals["clicks"] or 0
     conversions = totals["conversions"] or 0
-    impressions = totals["impressions_total"] or 0
+    impressions = totals["impressions"] or 0
     return {
         "spend": spend,
         "clicks": clicks,

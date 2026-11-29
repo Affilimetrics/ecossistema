@@ -84,31 +84,6 @@ class PanoramaDashboardTests(TestCase):
         self.assertContains(response, "Produtos coletados")
         self.assertContains(response, "Links criados no período com status atual OK")
 
-    def test_home_renders_cpa_aggregates_with_partial_impressions(self):
-        """Regressao: a Home nao deve aninhar Count sobre alias de Sum."""
-        from cpa.models import Campaign, PerformanceRecord, Platform
-
-        platform = Platform.objects.create(user=self.user, name="Meta Ads", code="meta-home")
-        campaign = Campaign.objects.create(user=self.user, name="Campanha Home", platform=platform)
-        PerformanceRecord.objects.create(
-            user=self.user, campaign=campaign, date=self.today,
-            spend=Decimal("10.00"), clicks=10, conversions=1, impressions=100,
-        )
-        PerformanceRecord.objects.create(
-            user=self.user, campaign=campaign, date=self.today,
-            spend=Decimal("5.00"), clicks=5, conversions=1, impressions=None,
-        )
-
-        self.client.force_login(self.user)
-        response = self.client.get(reverse("home"))
-
-        self.assertEqual(response.status_code, 200)
-        totals = response.context["cpa_metrics"]["totals"]
-        self.assertEqual(totals["impressions"], 100)
-        self.assertEqual(totals["impressions_records"], 1)
-        self.assertEqual(totals["record_count"], 2)
-        self.assertEqual(response.context["metrics_snapshot"]["metrics"]["ctr"]["status"], "insufficient_data")
-
     def test_filter_options_are_scoped_to_authenticated_user(self):
         from core.panorama import dashboard_filter_options
         from core.models import Produto

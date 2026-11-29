@@ -1498,8 +1498,3 @@ Na raiz de distribuição (um nível acima desta pasta), execute `INICIAR_SCALLO
 ### Correção de consistência de migrations — 29/11/2026
 
 Após a correção da colisão E304/E305 LTV × Integrações, o segundo bootstrap no Windows confirmou `manage.py check` aprovado, mas revelou divergências no autodetector de migrations. Os validadores Financeiro foram alinhados a `Decimal("0.01")` e os oito FKs LTV passaram a declarar `related_name` explícito e igual ao histórico de migrations. Não foi criada migration nem alterado banco/dados por essa correção. Consulte `docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md`; a execução de `makemigrations --check`, `migrate` e suítes após esta versão ainda precisa ser confirmada no Windows.
-
-
-### Correção da Home / agregação de impressões (29/11/2026)
-
-O erro `FieldError: Cannot compute Count('impressions')` em `/home/` foi causado por colisão entre o alias de `Sum("impressions")` e o campo usado por `Count("impressions")` em `cpa.analytics.aggregate_metrics`. O alias interno agora é `impressions_total`; o contrato público `totals["impressions"]` foi preservado e a disponibilidade de CTR continua condicionada à cobertura de impressões. Foram adicionados testes CPA, dashboard detalhado e HTTP para Home. Relatório: `docs/AUDITORIA_CORRECAO_HOME_CPA_20261129.md`. Os testes Django ainda precisam ser executados no ambiente de desenvolvimento; não foram executados nesta preparação por ausência de Django/DNS no ambiente isolado.

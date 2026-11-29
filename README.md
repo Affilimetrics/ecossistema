@@ -101,8 +101,3 @@ Migrations novas: `integrations.0003`, `integrations.0004`, `ads_manager.0003`, 
 
 
 Auditoria da correção pós-bootstrap E304/E305: [`aflmain/docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md`](aflmain/docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md).
-
-
-### Correção de erro na Home (29/11/2026)
-
-A agregação de impressões do módulo CPA foi corrigida para eliminar a colisão de alias ORM que impedia a abertura de `/home/`. A chave pública `impressions` foi preservada; cobertura e CTR continuam respeitando registros sem impressões. Detalhes e limites de homologação: `aflmain/docs/AUDITORIA_CORRECAO_HOME_CPA_20261129.md`.

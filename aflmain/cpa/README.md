@@ -88,10 +88,3 @@ A Home principal passa `start_date/end_date` e `platform_label` ao agregador CPA
 ### Integração da ajuda contextual — Issue 09
 
 Os indicadores técnicos principais do dashboard usam o include compartilhado `core/templates/core/_metric_help.html`, com estilos em `core/static/core/metric-help.css`. A explicação não altera fórmulas ou fontes do módulo; as métricas permanecem limitadas aos registros e definições documentados. Consulte `docs/METRICAS_AVANCADAS_RF013.md` no projeto principal.
-
-
-## Correção de agregação de impressões (29/11/2026)
-
-`cpa.analytics.aggregate_metrics()` soma as impressões por meio do alias `impressions_total` e conta separadamente os registros não nulos por `impressions_records`. Não reutilizar `impressions` como alias de `Sum("impressions")`: o alias sombreia o campo de origem durante a resolução de `aggregate()` no Django e causa `FieldError` ao tentar executar `Count("impressions")`. A métrica CTR permanece indisponível (`None`/`insufficient_data`) quando qualquer registro do recorte não possui impressões.
-
-Regressões cobertas por `cpa.tests.test_analytics.MetricsTests.test_impressions_sum_and_non_null_coverage_are_aggregated_independently`, `test_ctr_is_available_when_every_record_has_impressions`, `test_dashboard_details_use_same_safe_aggregate`, `test_ctr_remains_unavailable_when_all_impressions_are_missing`, `test_ctr_is_zero_when_there_are_impressions_but_no_clicks` e `test_ctr_is_undefined_when_impressions_are_zero` e o teste da rota Home em `core.test_dashboard.PanoramaDashboardTests.test_home_renders_cpa_aggregates_with_partial_impressions`. Execute `run_tests.cmd cpa` e `run_tests.cmd dashboard`.

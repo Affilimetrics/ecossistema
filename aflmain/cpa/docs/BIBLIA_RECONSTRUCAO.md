@@ -173,10 +173,3 @@ CPC/CPA e conversões por clique usam `core.metrics.safe_ratio`/`percentage` com
 `core.panorama.build_panorama_context` chama `core.analytics.build_metrics_snapshot` com data inicial/final, plataforma por nome e `cpa_default_last_30_days=False`. A mudança impede que **Histórico** da Home seja silenciosamente reduzido aos últimos 30 dias. `cpa.analytics.build_dashboard_data` só aplica condições de data quando o respectivo limite existe e, em chamadas ilimitadas com detalhe, lista apenas dias com registros, sem criar sequência artificial.
 
 O dashboard CPA independente preserva seu default de últimos 30 dias. O modelo `PerformanceRecord` não possui nicho; com nicho selecionado na Home, a camada central omite totais CPA e marca `insufficient_data`. Não inferir nicho por nome de campanha. Teste adicionado em `core.test_dashboard.PanoramaDashboardTests.test_all_history_disables_cpa_last_30_days_default`; a execução Django aguarda ambiente com dependências.
-
-
-## Correção preventiva — agregação CPA / CTR (29/11/2026)
-
-A consulta consolidada em `cpa/analytics.py::aggregate_metrics` não pode usar `impressions` como alias de `Sum("impressions")` ao mesmo tempo em que executa `Count("impressions")`. O ORM resolve os aliases do `aggregate()` e o nome colide com o campo de origem; o resultado é `FieldError: Cannot compute Count('impressions'): 'impressions' is an aggregate`. O alias de soma correto é `impressions_total`; `impressions_records` continua contando valores não nulos no campo original. O dicionário de saída preserva a chave pública `impressions`, para não quebrar os consumidores existentes.
-
-Regra de negócio preservada: CTR só é calculado quando todos os registros do período possuem impressões; registros com `impressions=NULL` não viram zero e tornam a cobertura insuficiente. A correção afeta todos os consumidores de `build_dashboard_data`, incluindo Home / Visão Panorâmica, CPA, fachada central de métricas avançadas e relatórios que reutilizam o serviço.
