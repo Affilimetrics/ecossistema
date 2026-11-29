@@ -42,3 +42,8 @@ Somente a rota oficial Amazon Creators API já existente gera link automaticamen
 - Bootstrap local único: executar `INICIAR_SCALLORA.bat` na raiz do ZIP. O script cria `.venv`, instala `requirements.txt`, gera chaves locais ausentes sem sobrescrever segredos já existentes, força SQLite local isolado, executa `check`, `makemigrations --check`, `migrate --plan`, `migrate`, cria superuser interativamente se não existir e inicia `runserver`.
 
 Não homologado nesta preparação: teste Django/migrations reais, navegação nos cinco browsers, carga 1.000 usuários, disponibilidade mensal, TLS/proxy em host real, backup/restore, Redis distribuído e APIs externas. Consulte `docs/PRODUCAO_CREDENCIAIS_MULTI_CONTA_ISSUE12.md`.
+
+
+## Home / Visão Panorâmica — regressão CPA corrigida (29/11/2026)
+
+A Home consome `build_panorama_context()` → `build_metrics_snapshot()` → `cpa.analytics.build_dashboard_data()` → `aggregate_metrics()`. A agregação de impressões foi corrigida em CPA: soma no alias interno `impressions_total`, contagem de cobertura em `impressions_records`, mantendo a chave de saída `totals["impressions"]`. A Home não deve falhar quando não há registros CPA, quando há registros sem impressões ou quando a cobertura está completa. O CTR só fica disponível na última situação (e com denominador válido); impressões iguais a zero deixam o CTR indefinido. Cobertura automatizada: `PanoramaDashboardTests.test_home_renders_global_filters_and_panorama_sections` e `test_home_renders_cpa_aggregates_with_partial_impressions`.

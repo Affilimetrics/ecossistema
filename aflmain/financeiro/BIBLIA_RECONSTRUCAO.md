@@ -119,3 +119,8 @@ O termômetro exige datas dentro de um mesmo mês e cobertura de pelo menos uma 
 A Central de Notificações não altera os modelos financeiros. O app `notifications` consome `financeiro.services.indicadores.dashboard_metrics` e `PerfilUsuario.meta_retorno_mensal`. Para manter a semântica de `core.panorama._build_financial_thermometer`, o alerta de meta exige `returned >= investment` e `returned >= goal`; alcançar a meta nominal sem cobrir o custo não é estado verde. A condição de prejuízo é uma transição observada de resultado positivo para negativo no mesmo mês.
 
 Não substituir esse resultado operacional pela expressão “lucro líquido consolidado”: `DEC-02` continua aberta. O worker `evaluate_financial_notifications` deve ser programado fora do web worker, e a outbox de e-mail pertence ao app `notifications`; somente alertas de prejuízo podem ser enfileirados (RF016).
+
+
+### Compatibilidade do estado das migrations — 29/11/2026
+
+`Expense.amount` e `RecurringExpense.amount` usam `MinValueValidator(Decimal("0.01"))`, igual aos validadores serializados em `financeiro.0001_initial`. Evitar `0.01` como float: embora represente a mesma regra de domínio, sua serialização pode ser detectada pelo `makemigrations --check --dry-run` como alteração de campo. Esta normalização é apenas de representação Python/migration state; não altera coluna, precisão, registros ou regras financeiras.

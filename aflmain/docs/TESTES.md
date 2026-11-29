@@ -58,6 +58,8 @@ A tabela abaixo informa os rótulos Django correspondentes; pode ser usada diret
 | Magalu / links de afiliado | `run_tests.cmd magalu_bot.tests.test_afiliados` | Domínios aceitos/rejeitados, extração de link e leitura de comissão. |
 | Tráfego Pago (TPB) | `run_tests.cmd ads_manager.tests` | Login compartilhado, isolamento de contas, snapshots de campanhas, falha de sincronização e criptografia de tokens. |
 | LTV Manager | `run_tests.cmd ltv` | Prévia/importação, idempotência, métricas, coortes, login, isolamento de aquisições e accessors reversos distintos LTV/Integrações. |
+| Contrato de migrations Financeiro | `run_tests.cmd financeiro` | Compara os validadores `Decimal` de Expense/RecurringExpense com o estado serializado da migration mais recente. |
+| Contrato modelo/migration LTV | `run_tests.cmd ltv.tests.test_model_relationships` | Confirma `Marketplace` LTV separado de `integrations.MarketplaceRecord` e os oito `related_name` de proprietário compatíveis com as migrations existentes. |
 | CPA Manager | `run_tests.cmd cpa.tests.test_analytics cpa.tests.test_importer` | Importação CSV/XLSX, normalização, métricas, API com token e isolamento de campanhas. |
 | ROI Manager | `run_tests.cmd financeiro.tests.test_frontend financeiro.tests.test_roi` | Cálculos de ROI, telas, importação e dimensões do usuário. |
 | Desktop / parser Mercado Livre | `run_tests.cmd desktop_app.tests.test_ml_output` | Leitura de produtos e rejeição de saídas/links inválidos. |
@@ -510,3 +512,30 @@ run_tests.cmd all
 ```
 
 A saída do terminal do usuário demonstrou que a instalação das dependências e a preparação do `.env` concluíram. O bloqueio ocorreu no primeiro `manage.py check`; portanto, não há evidência de migrations aplicadas no banco nessa execução.
+
+
+## Adendo de validação — divergências detectadas no segundo bootstrap (29/11/2026)
+
+O segundo log real do Windows confirmou `System check identified no issues`. Em seguida, `makemigrations --check --dry-run` detectou diferenças em `financeiro.Expense.amount`, `financeiro.RecurringExpense.amount` e nos FKs `user` de sete modelos LTV (`Acquisition`, `AutomationRun`, `Campaign`, `Channel`, `Commission`, `ImportBatch` e `Product`). O BAT interrompeu antes de `migrate`; portanto, essa tentativa não aplicou migrations.
+
+Correção feita no código: validadores de despesas passaram a usar `Decimal("0.01")`, conforme `financeiro.0001_initial`; `ltv.OwnedModel` agora compartilha apenas timestamps, e todos os modelos concretos declaram explicitamente os mesmos `related_name` já registrados nas migrations (`Marketplace` mantém o nome especial aplicado por `ltv.0003`). Não foi criada migration adicional, pois o objetivo é alinhar o estado dos modelos ao histórico versionado, sem alterar schema ou dados. O novo teste `LTVOwnerRelatedNameMigrationCompatibilityTests` cobre os oito modelos.
+
+**Ainda pendente de execução Django após esta correção:** `manage.py check`, `makemigrations --check --dry-run`, `migrate --plan`, `migrate` e as suítes `run_tests.cmd ltv`, `issue12` e `all`. A compilação Python, validação JS e análise estática do grafo de migrations não substituem esses comandos.
+
+
+## 21. Regressão da Home — agregação CPA/Impressões (29/11/2026)
+
+| Caso | Teste | Resultado esperado |
+|---|---|---|
+| Home sem dados CPA | `PanoramaDashboardTests.test_home_renders_global_filters_and_panorama_sections` | HTTP 200 e seções da Visão Panorâmica renderizadas; agregações vazias não geram erro |
+| Home com impressões parciais | `PanoramaDashboardTests.test_home_renders_cpa_aggregates_with_partial_impressions` | HTTP 200; soma considera valores informados, contagem de cobertura considera apenas não nulos, CTR fica `insufficient_data` |
+| CPA com impressões parciais | `MetricsTests.test_impressions_sum_and_non_null_coverage_are_aggregated_independently` | não confundir ausência com zero; soma e cobertura separadas |
+| CPA sem impressões preenchidas | `MetricsTests.test_ctr_remains_unavailable_when_all_impressions_are_missing` | CTR indisponível e cobertura 0 |
+| CPA com impressões completas | `MetricsTests.test_ctr_is_available_when_every_record_has_impressions` | CTR é calculado quando todos os registros possuem impressões |
+| CPA sem cliques, com impressões positivas | `MetricsTests.test_ctr_is_zero_when_there_are_impressions_but_no_clicks` | CTR observado é 0%, não ausência de dados |
+| CPA com impressões iguais a zero | `MetricsTests.test_ctr_is_undefined_when_impressions_are_zero` | denominador zero não gera divisão nem CTR falso |
+| Dashboard CPA detalhado | `MetricsTests.test_dashboard_details_use_same_safe_aggregate` | totais, série diária e campanhas usam a mesma agregação corrigida |
+
+Correção: `Sum("impressions")` usa o alias `impressions_total`; `Count("impressions")` permanece apontado ao campo real. A resposta pública continua usando `totals["impressions"]` para compatibilidade.
+
+**Estado desta preparação:** os novos testes foram escritos e revisados estaticamente, mas **NÃO EXECUTADOS neste ambiente**: não havia Django instalado e a tentativa de instalar `Django>=5.2,<7` falhou por indisponibilidade de DNS (`Temporary failure in name resolution`). A homologação de runtime deve ser feita no ambiente local com Django 6.1.3, usando `run_tests.cmd cpa`, `run_tests.cmd dashboard`, `run_tests.cmd metricas` e `run_tests.cmd all`. Não declarar a Home nem todas as rotas homologadas antes dessa execução.

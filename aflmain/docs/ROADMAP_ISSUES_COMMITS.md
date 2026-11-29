@@ -798,3 +798,15 @@ existentes e evitando regressões.
 ### Adendo de correção — 29/11/2026
 
 A primeira execução no Windows reportou `fields.E304` e `fields.E305`: `ltv.Marketplace.user` herdava de `OwnedModel` o accessor `marketplace_records`, que já pertencia a `integrations.MarketplaceRecord.user`. A migration `ltv.0003_marketplace_user_related_name` resolve a colisão sem alterar dados. O teste `ltv.tests.test_model_relationships` entrou nos rótulos `ltv`, `issue12` e `all` do `run_tests.cmd`. O conflito está corrigido no código; check, `makemigrations --check`, `migrate --plan`, `migrate` e teste ainda precisam passar no ambiente do usuário após substituir a pasta pelo ZIP corrigido.
+
+
+### Adendo 2 — alinhamento de estado de models/migrations após segundo bootstrap (29/11/2026)
+
+O usuário executou novamente o bootstrap. `manage.py check` passou após a correção anterior, mas `makemigrations --check --dry-run` detectou diferenças de serialização nos validadores de `Expense`/`RecurringExpense` (float versus `Decimal`) e nos `related_name` herdados por sete modelos LTV. A correção do pacote alinha `financeiro.models` ao valor `Decimal("0.01")` já serializado e declara os FKs de usuário LTV explicitamente conforme `ltv.0001`/`ltv.0003`. Não foi criada migration adicional nem alterado histórico. O teste `ltv.tests.test_model_relationships` cobre o contrato completo dos oito modelos. Ver `docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md`.
+
+Esta correção não cria uma Issue numerada nova; é uma correção de consistência/homologação do Commit 12. A execução Django após ela permanece pendente.
+
+
+## Correção de manutenção posterior à Issue 12 — 29/11/2026
+
+Esta correção não cria Issue 13 nem altera o escopo aprovado das 12 issues. Foi reparada a colisão de alias ORM em `cpa.analytics.aggregate_metrics` que impedia `GET /home/` (`FieldError` em `Count("impressions")`), preservando o contrato de saída e a regra de cobertura do CTR. Foram adicionados testes para dados vazios, nulos, parciais, completos e denominador zero, dashboard CPA detalhado e Home. Nenhuma migration foi criada. A correção e os limites da verificação estão em `docs/AUDITORIA_CORRECAO_HOME_CPA_20261129.md`. Os testes Django de runtime ainda precisam ser executados no ambiente Windows do projeto.

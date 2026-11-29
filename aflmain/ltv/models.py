@@ -7,7 +7,9 @@ from django.utils import timezone
 
 
 class OwnedModel(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="%(class)s_records")
+    # Campos compartilhados de auditoria. O FK de proprietário é declarado
+    # explicitamente em cada modelo concreto para manter os related_names
+    # estáveis e compatíveis com as migrations históricas.
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -36,6 +38,7 @@ class Marketplace(OwnedModel):
 
 
 class Channel(OwnedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="channel_records")
     name = models.CharField(max_length=100)
     code = models.SlugField(max_length=80)
     active = models.BooleanField(default=True)
@@ -49,6 +52,7 @@ class Channel(OwnedModel):
 
 
 class Product(OwnedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="product_records")
     name = models.CharField(max_length=180)
     marketplace = models.ForeignKey(Marketplace, null=True, blank=True, on_delete=models.SET_NULL, related_name="products")
     external_id = models.CharField(max_length=160, blank=True)
@@ -64,6 +68,7 @@ class Product(OwnedModel):
 
 
 class Campaign(OwnedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="campaign_records")
     STATUS_CHOICES = [("active", "Ativa"), ("paused", "Pausada"), ("finished", "Finalizada")]
     name = models.CharField(max_length=180)
     marketplace = models.ForeignKey(Marketplace, null=True, blank=True, on_delete=models.SET_NULL, related_name="campaigns")
@@ -81,6 +86,7 @@ class Campaign(OwnedModel):
 
 
 class Acquisition(OwnedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="acquisition_records")
     ATTRIBUTION_CHOICES = [
         ("external_id", "Identificador externo comprovado"),
         ("tracking", "Código de rastreamento"),
@@ -109,6 +115,7 @@ class Acquisition(OwnedModel):
 
 
 class Commission(OwnedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="commission_records")
     STATUS_CHOICES = [
         ("pending", "Pendente"),
         ("approved", "Aprovada"),
@@ -157,6 +164,7 @@ class AttributionHistory(models.Model):
 
 
 class ImportBatch(OwnedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="importbatch_records")
     STATUS_CHOICES = [("preview", "Prévia"), ("completed", "Concluída"), ("failed", "Falhou")]
     filename = models.CharField(max_length=255)
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="preview")
@@ -182,6 +190,7 @@ class AutomationSettings(models.Model):
 
 
 class AutomationRun(OwnedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="automationrun_records")
     TYPE_CHOICES = [("maintenance", "Manutenção analítica"), ("snapshot", "Snapshot diário"), ("alerts", "Verificação de alertas"), ("sync", "Sincronização externa")]
     STATUS_CHOICES = [("running", "Executando"), ("success", "Concluída"), ("warning", "Concluída com alertas"), ("failed", "Falhou")]
     run_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default="maintenance")

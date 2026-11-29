@@ -10,6 +10,7 @@ if /I "%~1"=="metricas" goto run_metricas
 if /I "%~1"=="dashboard" goto run_dashboard
 if /I "%~1"=="cpa" goto run_cpa
 if /I "%~1"=="roi" goto run_roi
+if /I "%~1"=="financeiro" goto run_financeiro
 if /I "%~1"=="ltv" goto run_ltv
 if /I "%~1"=="notificacoes" goto run_notificacoes
 if /I "%~1"=="avancado" goto run_advanced
@@ -28,7 +29,7 @@ python manage.py test core.test_dashboard core.test_metrics cpa.tests.test_analy
 goto finish
 
 :run_metricas
-python manage.py test core.test_metrics cpa.tests.test_analytics ltv.tests.test_metrics financeiro.tests.test_frontend financeiro.tests.test_roi --verbosity 2 --noinput
+python manage.py test core.test_metrics cpa.tests.test_analytics ltv.tests.test_metrics financeiro.tests.test_frontend financeiro.tests.test_roi financeiro.tests.test_migration_contract --verbosity 2 --noinput
 goto finish
 
 :run_cpa
@@ -36,11 +37,15 @@ python manage.py test cpa.tests.test_analytics cpa.tests.test_importer --verbosi
 goto finish
 
 :run_roi
-python manage.py test financeiro.tests.test_frontend financeiro.tests.test_roi financeiro.tests.test_provenance --verbosity 2 --noinput
+python manage.py test financeiro.tests.test_frontend financeiro.tests.test_roi financeiro.tests.test_provenance financeiro.tests.test_migration_contract --verbosity 2 --noinput
 goto finish
 
 :run_ltv
 python manage.py test ltv.tests.test_metrics ltv.tests.test_importer ltv.tests.test_model_relationships --verbosity 2 --noinput
+goto finish
+
+:run_financeiro
+python manage.py test financeiro.tests --verbosity 2 --noinput
 goto finish
 
 :run_notificacoes
@@ -64,7 +69,7 @@ python manage.py test core.test_issue12_production integrations.tests ads_manage
 goto finish
 
 :run_all
-python manage.py test core.test_issue12_production core.test_authentication core.test_security core.test_profile core.test_onboarding core.test_data_provenance core.test_metrics core.test_dashboard integrations.tests core.tests core.test_advanced_tools core.test_desktop_api core.test_testing_portal core.test_test_runner magalu_bot.tests.test_afiliados ads_manager.tests ltv.tests.test_importer ltv.tests.test_metrics ltv.tests.test_model_relationships cpa.tests.test_analytics cpa.tests.test_importer financeiro.tests.test_frontend financeiro.tests.test_roi financeiro.tests.test_provenance notifications.tests reports.tests core.test_advanced_metrics core.test_issue11_products desktop_app.tests.test_ml_output --verbosity 2 --noinput
+python manage.py test core.test_issue12_production core.test_authentication core.test_security core.test_profile core.test_onboarding core.test_data_provenance core.test_metrics core.test_dashboard integrations.tests core.tests core.test_advanced_tools core.test_desktop_api core.test_testing_portal core.test_test_runner magalu_bot.tests.test_afiliados ads_manager.tests ltv.tests.test_importer ltv.tests.test_metrics ltv.tests.test_model_relationships cpa.tests.test_analytics cpa.tests.test_importer financeiro.tests.test_frontend financeiro.tests.test_roi financeiro.tests.test_provenance financeiro.tests.test_migration_contract notifications.tests reports.tests core.test_advanced_metrics core.test_issue11_products desktop_app.tests.test_ml_output --verbosity 2 --noinput
 
 :finish
 set "TEST_EXIT_CODE=%ERRORLEVEL%"

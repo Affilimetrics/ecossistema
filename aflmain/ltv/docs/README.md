@@ -83,7 +83,7 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 - `ltv/automation/tasks.py`: snapshots e manutenção analítica.
 - `ltv/management/commands/run_automations.py`: comando de execução.
 - `ltv/migrations/`: esquema, provisionamento de defaults e correção do accessor reverso do marketplace (`0003_marketplace_user_related_name`).
-- `ltv.Marketplace.user` usa `user.ltv_marketplace_records`; `integrations.MarketplaceRecord.user` mantém `user.marketplace_records`.
+- `OwnedModel` compartilha somente timestamps; cada FK `user` é declarado nos modelos concretos, com `related_name` explícito igual ao estado de migrations. `ltv.Marketplace.user` usa `user.ltv_marketplace_records`; `integrations.MarketplaceRecord.user` mantém `user.marketplace_records`.
 - `ltv/templates/ltv/`: telas do módulo.
 - `ltv/static/ltv/`: CSS e JavaScript isolados no namespace estático `ltv/`.
 - `docs/modelo_importacao_comissoes.csv`: modelo de cabeçalho de importação.
@@ -96,4 +96,4 @@ Os testes do LTV cobrem fórmulas de métricas, maturidade de coortes, isolament
 
 ### Correção de relacionamento reverso — 29/11/2026
 
-A classe `ltv.Marketplace` não herda mais o nome ORM `marketplace_records` do campo abstrato `OwnedModel.user`; seu accessor é `ltv_marketplace_records`. A migration `0003_marketplace_user_related_name` registra a mudança sem recriar a FK nem modificar os dados. O teste de regressão fica em `ltv.tests.test_model_relationships`.
+A classe `OwnedModel` compartilha somente timestamps. Os oito modelos LTV declaram `user` explicitamente, com nomes reversos compatíveis com as migrations: `marketplace` usa `ltv_marketplace_records`; os demais usam `channel_records`, `product_records`, `campaign_records`, `acquisition_records`, `commission_records`, `importbatch_records` e `automationrun_records`. `0003_marketplace_user_related_name` mantém o accessor de Marketplace LTV separado de `integrations.MarketplaceRecord`. `ltv.tests.test_model_relationships` verifica a separação e a compatibilidade dos oito nomes com o estado histórico.

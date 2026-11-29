@@ -179,7 +179,7 @@ Migrations devem ser versionadas, nunca recriadas em produção manualmente. Inv
 - `notifications/`: `0001_initial.py`.
 - `reports/`: `0001_initial.py`.
 
-As migrations `ltv.0003` e `cpa.0003` alteram apenas nomes ORM de relacionamentos reversos para evitar colisões entre apps; não renomeiam colunas nem removem registros. Em particular, `user.ltv_marketplace_records` pertence a `ltv.Marketplace`, enquanto `user.marketplace_records` permanece em `integrations.MarketplaceRecord`.
+As migrations `ltv.0003` e `cpa.0003` alteram apenas nomes ORM de relacionamentos reversos para evitar colisões entre apps; não renomeiam colunas nem removem registros. Em particular, `user.ltv_marketplace_records` pertence a `ltv.Marketplace`, enquanto `user.marketplace_records` permanece em `integrations.MarketplaceRecord`. Os demais FKs LTV usam `related_name` explícito, declarado em cada modelo concreto para coincidir com o estado histórico das migrations; `OwnedModel` compartilha apenas timestamps.
 
 Em banco existente:
 
@@ -841,3 +841,13 @@ Migrations da Issue 12: `integrations.0003_issue12_per_user_multi_accounts`, `in
 - TLS 1.3, Redis compartilhado, browsers, largura 280 px em todas as telas, latências RNF008 e “Resposta do sistema”, RNF017 PDF 30 s, carga de 1.000 usuários RNF014, disponibilidade ≥98%, backups/restore e deploy/rollback: **NÃO TESTADOS, EXIGEM AMBIENTE DE HOMOLOGAÇÃO** (`DEC-05`).
 
 Ver `docs/PRODUCAO_CREDENCIAIS_MULTI_CONTA_ISSUE12.md`, `docs/DEPLOY_NGINX_WEBSOCKET.md`, `docs/TESTES.md` seção 19 e `docs/AUDITORIA_DOCUMENTAL_COMMIT12.md`.
+
+
+### 30.9 Alinhamento do estado de models e migrations — 29/11/2026
+
+O segundo bootstrap confirmou que `manage.py check` já passa, mas o autodetector de migrations listava diferenças de representação. `financeiro.Expense.amount` e `RecurringExpense.amount` precisam manter `MinValueValidator(Decimal("0.01"))`, igual a `financeiro.0001_initial`; não trocar por float. Em LTV, `OwnedModel` compartilha somente timestamps; cada um dos oito modelos declara seu FK `user` com `related_name` explícito já constante das migrations. `Marketplace` permanece com `ltv_marketplace_records` desde `ltv.0003`, distinto de `integrations.MarketplaceRecord.user` (`marketplace_records`). Essa decisão evita migrations artificiais de metadados e preserva as tabelas/dados. O teste de contrato está em `ltv.tests.test_model_relationships`. O log do usuário confirmou `check` aprovado e a interrupção em `makemigrations --check`, antes de `migrate`; após o alinhamento, a revalidação real ainda é necessária. Auditoria: `docs/AUDITORIA_CORRECAO_BOOTSTRAP_20261129.md`.
+
+
+## Correção posterior — Home / agregação CPA (29/11/2026)
+
+A falha relatada em `GET /home/` (`FieldError: Cannot compute Count('impressions')`) foi localizada em `cpa.analytics.aggregate_metrics`. A soma passou a usar o alias interno `impressions_total`, mantendo `Count("impressions")` para medir cobertura e preservando a chave pública `impressions`. Foram incluídos testes de cobertura completa/parcial e de renderização da Home. Não há migration. Consulte `docs/AUDITORIA_CORRECAO_HOME_CPA_20261129.md`. A compilação e inspeção estática foram executadas; os testes Django de runtime estão **NÃO EXECUTADOS neste ambiente** por ausência de Django e indisponibilidade DNS na instalação.
