@@ -69,7 +69,6 @@ const LEVEL_CONFIG: Record<
   HealthLevel,
   {
     label: string;
-    hubBorderHex: string;
     badgeBg: string;
     badgeText: string;
     badgeBorder: string;
@@ -79,7 +78,6 @@ const LEVEL_CONFIG: Record<
 > = {
   critical: {
     label: "Crítico",
-    hubBorderHex: "#ef4444", // red-500
     badgeBg: "bg-red-500/8 dark:bg-red-500/12",
     badgeText: "text-red-700 dark:text-red-400",
     badgeBorder: "border-red-500/20",
@@ -88,7 +86,6 @@ const LEVEL_CONFIG: Record<
   },
   warning: {
     label: "Atenção",
-    hubBorderHex: "#f59e0b", // amber-500
     badgeBg: "bg-amber-500/8 dark:bg-amber-500/12",
     badgeText: "text-amber-700 dark:text-amber-400",
     badgeBorder: "border-amber-500/20",
@@ -97,7 +94,6 @@ const LEVEL_CONFIG: Record<
   },
   healthy: {
     label: "Saudável",
-    hubBorderHex: "#10b981", // emerald-500
     badgeBg: "bg-emerald-500/8 dark:bg-emerald-500/12",
     badgeText: "text-emerald-700 dark:text-emerald-400",
     badgeBorder: "border-emerald-500/20",
@@ -106,7 +102,6 @@ const LEVEL_CONFIG: Record<
   },
   excellent: {
     label: "Excelente",
-    hubBorderHex: "#10b981", // emerald-500
     badgeBg: "bg-emerald-500/8 dark:bg-emerald-500/12",
     badgeText: "text-emerald-700 dark:text-emerald-400",
     badgeBorder: "border-emerald-500/20",
@@ -182,23 +177,18 @@ const AnimatedNumber = ({
 const GaugeArc = ({
   score,
   level,
-  hubBorderColor,
 }: {
   score: number;
   level: HealthLevel;
-  hubBorderColor: string;
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const clampedScore = Math.max(0, Math.min(100, score));
 
-  // Geometria solicitada: viewBox 240x160, pivô em (120, 130), raio ~96, espessura ~16
   const cx = 120;
   const cy = 130;
   const radius = 94;
   const stroke = 16;
-  const hubRadius = 28;
 
-  // Converte score (0..100) em ponto (x, y) no semicírculo superior
   const polarToCartesian = (pct: number, r = radius) => {
     const angleRad = Math.PI * (1 - pct / 100);
     return {
@@ -213,33 +203,31 @@ const GaugeArc = ({
     return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${radius} ${radius} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
   };
 
-  // Vão uniforme de ~1.5° (0.83% de 180°) entre as 3 zonas
   const gapPct = 0.83;
   const zones = [
     {
       id: "red" as const,
       start: 0,
       end: 40 - gapPct / 2,
-      color: "#ef4444", // red-500
+      color: "#ef4444",
       active: clampedScore < 40,
     },
     {
       id: "yellow" as const,
       start: 40 + gapPct / 2,
       end: 70 - gapPct / 2,
-      color: "#f59e0b", // amber-500
+      color: "#f59e0b",
       active: clampedScore >= 40 && clampedScore < 70,
     },
     {
       id: "green" as const,
       start: 70 + gapPct / 2,
       end: 100,
-      color: "#10b981", // emerald-500
+      color: "#10b981",
       active: clampedScore >= 70,
     },
   ];
 
-  // Rótulos externos nos limites das zonas (0, 40, 70, 100)
   const boundaryMarkers = [
     { value: 0, pct: 0, anchor: "end" as const, dx: -4, dy: 3 },
     { value: 40, pct: 40, anchor: "end" as const, dx: -2, dy: -2 },
@@ -247,7 +235,6 @@ const GaugeArc = ({
     { value: 100, pct: 100, anchor: "start" as const, dx: 4, dy: 3 },
   ];
 
-  // Ângulo alvo: -90° (esquerda, score 0) até +90° (direita, score 100)
   const targetAngle = -90 + clampedScore * 1.8;
   const needleAngle = useMotionValue(prefersReducedMotion ? targetAngle : -90);
 
@@ -264,8 +251,6 @@ const GaugeArc = ({
     return () => controls.stop();
   }, [targetAngle, needleAngle, prefersReducedMotion]);
 
-  // Calcula os vértices (x, y) do polígono da agulha diretamente a partir do ângulo,
-  // evitando depender de transformOrigin em elementos SVG internos.
   const needlePoints = useTransform(needleAngle, (deg) => {
     const rad = ((deg - 90) * Math.PI) / 180;
     const cos = Math.cos(rad);
@@ -273,11 +258,9 @@ const GaugeArc = ({
     const perpX = -sin;
     const perpY = cos;
 
-    // Ponta chega exatamente até a borda interna da faixa colorida (radius - stroke / 2 - 2)
-    const tipLength = radius - stroke / 2 - 2; // 84px
-    // Contrapeso curto do lado oposto do pivô (aparece levemente atrás do hub se necessário ou estabiliza o eixo)
-    const tailLength = 14;
-    const halfBaseWidth = 4.5;
+    const tipLength = radius - stroke / 2 - 2;
+    const tailLength = 10;
+    const halfBaseWidth = 4;
 
     const tipX = cx + tipLength * cos;
     const tipY = cy + tipLength * sin;
@@ -303,14 +286,14 @@ const GaugeArc = ({
       aria-valuemax={100}
       aria-valuenow={clampedScore}
       aria-label="Score geral da operação"
-      className="relative w-full max-w-[260px] mx-auto select-none"
+      className="relative w-full max-w-[260px] mx-auto select-none flex flex-col items-center"
     >
       <span className="sr-only">
         {clampedScore} de 100, nível {levelLabel}
       </span>
 
       <svg
-        viewBox="0 0 240 160"
+        viewBox="0 0 240 145"
         width="100%"
         className="block overflow-visible"
         aria-hidden="true"
@@ -347,7 +330,7 @@ const GaugeArc = ({
           );
         })}
 
-        {/* 3. Agulha afilada que nasce no pivô (120, 130) — desenhada ANTES do hub para sair por trás */}
+        {/* 3. Agulha afilada no pivô (120, 130) */}
         <motion.polygon
           points={needlePoints}
           fill="currentColor"
@@ -356,27 +339,24 @@ const GaugeArc = ({
           className="text-gray-900 dark:text-gray-100 stroke-white dark:stroke-gray-900"
         />
 
-        {/* 4. Hub circular no pivô (raio 28) com borda na cor da zona atual */}
+        {/* 4. Pequeno pino central do ponteiro (sem círculo externo ao redor do número) */}
         <circle
           cx={cx}
           cy={cy}
-          r={hubRadius}
-          stroke={hubBorderColor}
-          strokeWidth={2}
-          className="fill-white dark:fill-gray-900 transition-colors duration-300"
+          r={4.5}
+          className="fill-gray-900 dark:fill-gray-100"
         />
       </svg>
 
-      {/* Número centralizado exatamente sobre o hub (pivô em 50% X, 81.25% Y do viewBox 240x160) */}
+      {/* Número limpo abaixo do ponteiro, sem círculo ao redor */}
       <div
         aria-hidden="true"
-        style={{ left: "50%", top: "81.25%" }}
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center"
+        className="-mt-1 flex items-baseline justify-center gap-0.5"
       >
-        <span className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-50 leading-none">
+        <span className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-50 leading-none">
           <AnimatedNumber target={clampedScore} duration={0.95} />
         </span>
-        <span className="text-[10px] font-medium text-gray-400 dark:text-gray-500 leading-none mt-0.5">
+        <span className="text-xs font-medium text-gray-400 dark:text-gray-500 leading-none">
           /100
         </span>
       </div>
@@ -474,16 +454,12 @@ export default function FinancialThermometer({
         </span>
       </div>
 
-      {/* Velocímetro com Agulha Central e Hub */}
+      {/* Velocímetro com Agulha Central sem círculo externo ao redor do número */}
       <div className="my-3 flex flex-col items-center">
-        <GaugeArc
-          score={clampedScore}
-          level={level}
-          hubBorderColor={config.hubBorderHex}
-        />
+        <GaugeArc score={clampedScore} level={level} />
 
         {/* Legenda das 3 faixas com intervalos */}
-        <div className="flex items-center justify-center gap-3.5 mt-1.5 text-[10px] text-gray-500 dark:text-gray-400">
+        <div className="flex items-center justify-center gap-3.5 mt-2 text-[10px] text-gray-500 dark:text-gray-400">
           <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-red-500" />
             <span>0–39</span>
@@ -498,7 +474,7 @@ export default function FinancialThermometer({
           </span>
         </div>
 
-        <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2.5 leading-relaxed max-w-[270px]">
+        <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2.5 leading-relaxed max-w-[320px]">
           {config.summary}
         </p>
       </div>

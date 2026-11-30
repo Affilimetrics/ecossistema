@@ -12,11 +12,7 @@
  *  - POST /api/desktop/magalu/resume/   → retoma
  *  - POST /api/desktop/magalu/stop/     → parada segura
  *
- * Limitações atuais do backend (sem endpoint equivalente em /api/desktop):
- *  - Listar/criar categorias personalizadas (hoje só via páginas Django com
- *    sessão + CSRF). As categorias nativas vêm de CATEGORIAS_PRINCIPAIS.
- *  - Marketplaces além do Magalu: o Mercado Livre roda no app desktop.
- */
+
 
 import type {
   Category,
